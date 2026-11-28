@@ -27,6 +27,8 @@ data class MotorQuote(
     val totalEarnings: Int = 1403,
     val earningsBreakdown: EarningsBreakdown = EarningsBreakdown(),
     val addOns: List<MotorAddOn> = emptyList(),
+    /** Raw `Addon_List` map from `premium_list_db` keyed by `addon_standalone` key. */
+    val addonPrices: Map<String, Int> = emptyMap(),
     val benefits: List<String> = emptyList(),
     val idvValue: Int = 733600,
     val minIdv: Int = 71414,

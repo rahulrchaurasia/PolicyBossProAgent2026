@@ -82,6 +82,7 @@ data class PremiumInitiateRequest(
     @SerialName("is_fastlane_registration") val isFastlaneRegistration: String,
     @SerialName("visitor_id") val visitorId: String = "",
     @SerialName("addon_applied") val addonApplied: String = NO,
+    @SerialName("zd_no_of_claim") val zdNoOfClaim: String = "",
     @SerialName("vehicle_expected_idv") val vehicleExpectedIdv: Int = 0,
     @SerialName("pa_unnamed_passenger_si") val paUnnamedPassengerSi: String = "0",
     @SerialName("voluntary_deductible") val voluntaryDeductible: String = "0",

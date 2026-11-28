@@ -24,7 +24,9 @@ data class PremiumInitiateInput(
      */
     val hasClaim: Boolean = false,
     val isPaOd: Boolean = false,
-    val vehicleExpectedIdv: Int = 0
+    val vehicleExpectedIdv: Int = 0,
+    val addonApplied: Boolean = false,
+    val zdNoOfClaim: String = ""
 )
 
 fun NewCarUiState.toPremiumInitiateInput(vehicle: VehicleInfoDomain): PremiumInitiateInput =
@@ -47,6 +49,15 @@ fun NewCarUiState.toPremiumInitiateInput(vehicle: VehicleInfoDomain): PremiumIni
             appliedQuoteFilter.selectedIdv.toInt()
         } else {
             0
+        },
+        addonApplied = appliedQuoteFilter.selectedAddOnIds.isNotEmpty(),
+        zdNoOfClaim = if (appliedQuoteFilter.selectedAddOnIds.contains(
+                com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.MotorQuoteFilterData.ZERO_DEP_ADDON_ID
+            )
+        ) {
+            appliedQuoteFilter.selectedZeroDepClaimLimit.shortLabel
+        } else {
+            ""
         }
     )
 

@@ -231,4 +231,35 @@ class MotorQuoteFilterAdditionalCoverTest {
         }
         assertEquals("₹90,000", updatedLabel)
     }
+
+    @Test
+    fun `addOnItems contains all 17 exact addon_standalone keys and initial selection is empty`() {
+        val items = MotorQuoteFilterData.addOnItems
+        assertEquals(17, items.size)
+        assertEquals(
+            listOf(
+                "addon_zero_dep_cover",
+                "addon_road_assist_cover",
+                "addon_engine_protector_cover",
+                "addon_consumable_cover",
+                "addon_key_lock_cover",
+                "addon_tyre_coverage_cover",
+                "addon_ncb_protection_cover",
+                "addon_invoice_price_cover",
+                "addon_daily_allowance_cover",
+                "addon_personal_belonging_loss_cover",
+                "addon_emergency_transport_hotel",
+                "addon_accident_shield_cover",
+                "addon_hydrostatic_lock_cover",
+                "addon_inconvenience_allowance_cover",
+                "addon_mandatory_deduction_protect",
+                "addon_passenger_assistance_cover",
+                "addon_legal_assistance_cover"
+            ),
+            items.map { it.id }
+        )
+
+        val defaultFilter = QuoteFilterState()
+        assertTrue(defaultFilter.selectedAddOnIds.isEmpty())
+    }
 }

@@ -387,8 +387,9 @@ class VehicleInfoIntegrationTest {
               "RegistrationNumber": "MH01BB0197",
               "product_id": 1,
               "ss_id": 150253,
-              "source": "PB-BETA",
+              "source": "PB-BETA-MOBILE",
               "session_id": "${VehicleInfoRequest.SESSION_ID}",
+              "device_id": "bdc7764932a19615",
               "g-recaptcha-response": ""
             }
             """.trimIndent()
@@ -479,7 +480,7 @@ class VehicleInfoIntegrationTest {
     }
 
     @Test
-    fun `repository sends compact registration, product 1 and PB-BETA source`() = runTest {
+    fun `repository sends compact registration, product 1 and PB-BETA-MOBILE source`() = runTest {
         val api = CountingModelListApi(Response.success(testJson.parseToJsonElement("[]")))
         val repo = CarInsuranceRepository(api, testAppDataManager(), testJson, VehicleInfoSessionProvider())
 
@@ -489,7 +490,7 @@ class VehicleInfoIntegrationTest {
         val request = api.lastVehicleRequest!!
         assertEquals("MH01BB0197", request.registrationNumber)
         assertEquals(1, request.productId)
-        assertEquals("PB-BETA", request.source)
+        assertEquals("PB-BETA-MOBILE", request.source)
         assertEquals(0, request.ssId) // no logged-in session in this test
         val encoded = testJson.encodeToJsonElement(VehicleInfoRequest.serializer(), request)
         assertEquals("MH01BB0197", (encoded as kotlinx.serialization.json.JsonObject)["RegistrationNumber"]?.jsonPrimitive?.content)

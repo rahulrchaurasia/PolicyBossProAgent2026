@@ -235,6 +235,9 @@ fun QuoteSummaryCard(
                 if (count > 0) "$count Selected" else "Select"
             }
 
+            val addonsSelectedCount = uiState.appliedQuoteFilter.selectedAddOnIds.size
+            val addonsSummary = if (addonsSelectedCount > 0) "$addonsSelectedCount Addons" else "Select Addons"
+
             QuoteControlsCard(
                 make = uiState.make,
                 model = uiState.model,
@@ -245,8 +248,8 @@ fun QuoteSummaryCard(
                 isNewCar = isNewCar,
                 carValueLabel = if (!uiState.appliedQuoteFilter.isIdvExplicitlyChanged) "Set IDV"
                     else "₹${MotorQuote.formatIndianCurrency(uiState.appliedQuoteFilter.selectedIdv.toInt())}",
-                addonsCount = 17, // Matches 17 Addons reference layout
-                addonsValue = "17 Addons",
+                addonsCount = addonsSelectedCount,
+                addonsValue = addonsSummary,
                 additionalCoverValue = additionalCoverSummary,
                 selectedCpaOption = uiState.cpaCoverageOption,
                 onVariantClick = { onAction(NewCarAction.OnShowVariantSheet(true)) },

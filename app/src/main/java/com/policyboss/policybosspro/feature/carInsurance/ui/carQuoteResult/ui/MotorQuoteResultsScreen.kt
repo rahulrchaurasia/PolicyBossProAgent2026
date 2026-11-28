@@ -267,6 +267,7 @@ fun MotorQuoteResultsScreen(
                             isZextraBundleEnabled = uiState.isZextraBundleEnabled,
                             showAddOns = !uiState.isTpOnlyFilter,
                             showIdv = !uiState.isTpOnlyFilter,
+                            selectedFilterAddOnIds = uiState.appliedQuoteFilter.selectedAddOnIds,
                             isAddOnsExpanded = uiState.expandedAddOnQuoteIds.contains(recommended.id),
                             isCompared = uiState.selectedQuotesForComparison.contains(recommended.id),
                             onToggleAddOnsExpanded = {
@@ -317,6 +318,7 @@ fun MotorQuoteResultsScreen(
                             isZextraBundleEnabled = uiState.isZextraBundleEnabled,
                             showAddOns = !uiState.isTpOnlyFilter,
                             showIdv = !uiState.isTpOnlyFilter,
+                            selectedFilterAddOnIds = uiState.appliedQuoteFilter.selectedAddOnIds,
                             isAddOnsExpanded = uiState.expandedAddOnQuoteIds.contains(quote.id),
                             isCompared = uiState.selectedQuotesForComparison.contains(quote.id),
                             onToggleAddOnsExpanded = {

@@ -26,6 +26,8 @@ import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumIniti
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumListResponseDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumSearchRequest
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumSummaryResponseDto
+import com.policyboss.policybosspro.feature.carInsurance.data.model.SaveUserDataRequest
+import com.policyboss.policybosspro.feature.carInsurance.data.model.SaveUserDataResponseDto
 import com.policyboss.policybosspro.feature.carInsurance.model.DeclinedInsurer
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuote
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumPollStatus
@@ -88,6 +90,9 @@ open class ThrowingCarInsuranceApi : CarInsuranceApi {
 
     override suspend fun premiumList(request: PremiumSearchRequest): Response<PremiumListResponseDto> =
         error("Fake repository overrides premiumList")
+
+    override suspend fun saveUserData(request: SaveUserDataRequest): Response<SaveUserDataResponseDto> =
+        error("Fake repository overrides saveUserData")
 }
 
 fun samplePremiumInitiateResult(crn: String = "11380001") = PremiumInitiateResult(

@@ -113,7 +113,7 @@ fun AddOnsFilterSection(
         items.forEachIndexed { index, item ->
             val isSelected = selectedAddOnIds.contains(item.id)
 
-            if (item.id == "zero_dep") {
+            if (item.id == MotorQuoteFilterData.ZERO_DEP_ADDON_ID) {
                 ZeroDepAddOnRow(
                     item = item,
                     isSelected = isSelected,

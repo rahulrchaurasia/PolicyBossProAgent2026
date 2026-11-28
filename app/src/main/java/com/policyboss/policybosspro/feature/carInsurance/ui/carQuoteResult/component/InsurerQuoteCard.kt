@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.policyboss.policybosspro.R
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuote
+import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.MotorQuoteFilterData
 import com.policyboss.policybosspro.ui.components.button.PrimaryCTAButton
 import com.policyboss.policybosspro.ui.theme.AppColors
 
@@ -73,7 +74,9 @@ fun InsurerQuoteCard(
     /** TP-only: no add-ons. */
     showAddOns: Boolean = true,
     /** TP-only: no car value (IDV). */
-    showIdv: Boolean = true
+    showIdv: Boolean = true,
+    /** Selected add-on keys from the filter; when non-empty, shows price or N/A per insurer. */
+    selectedFilterAddOnIds: Set<String> = emptySet()
 ) {
     Surface(
         modifier = modifier
@@ -356,6 +359,13 @@ fun InsurerQuoteCard(
             Spacer(modifier = Modifier.height(10.dp))
 
             // Expandable Add-ons Section (hidden for TP-only)
+            val selectedFilterAddOns = if (selectedFilterAddOnIds.isNotEmpty()) {
+                MotorQuoteFilterData.addOnItems.filter { it.id in selectedFilterAddOnIds }
+            } else {
+                emptyList()
+            }
+            val displayAddOnCount = if (selectedFilterAddOns.isNotEmpty()) selectedFilterAddOns.size else quote.addOns.size
+
             if (showAddOns) Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -371,8 +381,8 @@ fun InsurerQuoteCard(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = if (isAddOnsExpanded && quote.addOns.isNotEmpty()) {
-                                "Add-ons (${quote.addOns.size})"
+                            text = if (isAddOnsExpanded && displayAddOnCount > 0) {
+                                "Add-ons ($displayAddOnCount)"
                             } else {
                                 "Add-ons"
                             },
@@ -399,7 +409,7 @@ fun InsurerQuoteCard(
                     }
 
                     AnimatedVisibility(
-                        visible = isAddOnsExpanded && quote.addOns.isNotEmpty(),
+                        visible = isAddOnsExpanded && displayAddOnCount > 0,
                         enter = fadeIn() + expandVertically(),
                         exit = fadeOut() + shrinkVertically()
                     ) {
@@ -409,38 +419,67 @@ fun InsurerQuoteCard(
                                 .padding(top = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            quote.addOns.forEach { addOn ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { onToggleAddOn(addOn.id) },
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
+                            if (selectedFilterAddOns.isNotEmpty()) {
+                                selectedFilterAddOns.forEach { item ->
+                                    val price = quote.addonPrices[item.id]
+                                    val priceText = if (price != null && price > 0) {
+                                        "₹${MotorQuote.formatIndianCurrency(price)}"
+                                    } else {
+                                        "N/A"
+                                    }
                                     Row(
-                                        modifier = Modifier.weight(1f),
-                                        verticalAlignment = Alignment.CenterVertically
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.ic_check_circle),
-                                            contentDescription = "Selected",
-                                            tint = if (addOn.isSelected) AppColors.SuccessGreen else AppColors.Slate300,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
                                         Text(
-                                            text = addOn.name,
+                                            text = item.title,
                                             fontSize = 12.sp,
-                                            color = AppColors.Slate700
+                                            color = AppColors.Slate700,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(
+                                            text = priceText,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (priceText == "N/A") AppColors.Slate500 else AppColors.Slate900
                                         )
                                     }
+                                }
+                            } else {
+                                quote.addOns.forEach { addOn ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { onToggleAddOn(addOn.id) },
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.weight(1f),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                painter = painterResource(R.drawable.ic_check_circle),
+                                                contentDescription = "Selected",
+                                                tint = if (addOn.isSelected) AppColors.SuccessGreen else AppColors.Slate300,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(
+                                                text = addOn.name,
+                                                fontSize = 12.sp,
+                                                color = AppColors.Slate700
+                                            )
+                                        }
 
-                                    Text(
-                                        text = "₹${MotorQuote.formatIndianCurrency(addOn.price)}",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = AppColors.Slate900
-                                    )
+                                        Text(
+                                            text = "₹${MotorQuote.formatIndianCurrency(addOn.price)}",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = AppColors.Slate900
+                                        )
+                                    }
                                 }
                             }
                         }

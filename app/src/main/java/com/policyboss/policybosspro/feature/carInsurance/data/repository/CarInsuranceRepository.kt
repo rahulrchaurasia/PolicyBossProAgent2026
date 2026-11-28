@@ -18,6 +18,7 @@ import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toPremiumPr
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toPremiumQuoteList
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumListResponseDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumSearchRequest
+import com.policyboss.policybosspro.feature.carInsurance.data.model.SaveUserDataRequest
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumPollStatus
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumProgress
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumQuotePollEvent
@@ -127,7 +128,6 @@ open class CarInsuranceRepository @Inject constructor(
                     registrationNumber = compactNumber,
                     ssId = rawSsId.toIntOrNull() ?: 0,
                     sessionId = vehicleInfoSessionProvider.getSessionId()
-                        .ifBlank { NetworkConstants.SESSION_ID }
                 )
                 logVehicleInfoRequest(request, rawSsId)
 
@@ -258,6 +258,53 @@ open class CarInsuranceRepository @Inject constructor(
             call = { carInsuranceApi.premiumList(it) },
             map = { body: PremiumListResponseDto -> body.toPremiumQuoteList(searchReferenceNumber) }
         )
+
+    /**
+     * Saves user-selected standalone add-ons (`POST quote/save_user_data`) before re-initiating quotes.
+     */
+    open suspend fun saveAddonFilter(
+        searchReferenceNumber: String,
+        selectedAddOnIds: Set<String>
+    ): Resource<Long> = withContext(Dispatchers.IO) {
+        if (searchReferenceNumber.isBlank()) {
+            return@withContext Resource.Error("Quote reference is missing. Please try again.")
+        }
+        try {
+            val addonStandalone = selectedAddOnIds.associateWith { "yes" }
+            val request = SaveUserDataRequest(
+                dataType = "addon",
+                searchReferenceNumber = searchReferenceNumber,
+                addonStandalone = addonStandalone
+            )
+            VehicleApiLogger.d(
+                "--> POST ${CarInsuranceApi.SAVE_USER_DATA_URL}\n" +
+                    "srn=$searchReferenceNumber, addons=${addonStandalone.keys}"
+            )
+            val startedAt = System.currentTimeMillis()
+            val response = carInsuranceApi.saveUserData(request)
+            val tookMs = System.currentTimeMillis() - startedAt
+            val body = response.body()
+            if (!response.isSuccessful || body == null) {
+                val errorBody = runCatching { response.errorBody()?.string() }.getOrNull().orEmpty()
+                VehicleApiLogger.e(
+                    "<-- save_user_data FAILED HTTP ${response.code()} ${response.message()} (${tookMs}ms)\n" +
+                        "errorBody=${errorBody.ifBlank { "<empty>" }}"
+                )
+                return@withContext Resource.Error(
+                    "Unable to save add-ons (${response.code()}). Please try again."
+                )
+            }
+            VehicleApiLogger.d("<-- save_user_data HTTP ${response.code()} (${tookMs}ms) id=${body.id}")
+            Resource.Success(body.id ?: 0L)
+        } catch (e: CancellationException) {
+            VehicleApiLogger.d("save_user_data cancelled")
+            throw e
+        } catch (e: Exception) {
+            val error = NetworkError.fromThrowable(e)
+            VehicleApiLogger.e("<-- save_user_data EXCEPTION: ${error.errorMessage}", e)
+            Resource.Error(error.errorMessage)
+        }
+    }
 
     /**
      * Polls `premium_list_db` until every insurer has answered, emitting each merged snapshot so

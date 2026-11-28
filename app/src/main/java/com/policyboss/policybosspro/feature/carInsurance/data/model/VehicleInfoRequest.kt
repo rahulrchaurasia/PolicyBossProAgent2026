@@ -24,13 +24,16 @@ data class VehicleInfoRequest(
     @SerialName("source")
     val source: String = SOURCE,
     @SerialName("session_id")
-    val sessionId: String = NetworkConstants.SESSION_ID,
+    val sessionId: String = SESSION_ID,
+    @SerialName("device_id")
+    val deviceId: String = DEVICE_ID,
     @SerialName("g-recaptcha-response")
     val recaptchaResponse: String = ""
 ) {
     companion object {
         const val CAR_PRODUCT_ID = 1
-        const val SOURCE = "PB-BETA"
+        const val SOURCE = "PB-BETA-MOBILE"
+        const val DEVICE_ID = "bdc7764932a19615"
 
         // Centralized reference aliases from NetworkConstants for convenience and backward compatibility
         const val SECRET_KEY = NetworkConstants.SECRET_KEY
