@@ -1185,6 +1185,10 @@ class NewCarViewModel @Inject constructor(
                 val idvChangedBeforeApply = _uiState.value.appliedQuoteFilter.isIdvExplicitlyChanged
                 val addonsBeforeApply = _uiState.value.appliedQuoteFilter.selectedAddOnIds
                 val claimLimitBeforeApply = _uiState.value.appliedQuoteFilter.selectedZeroDepClaimLimit
+                val liabilityBeforeApply = _uiState.value.appliedQuoteFilter.selectedLiabilityCoverIds
+                val unNamedBeforeApply = _uiState.value.appliedQuoteFilter.selectedUnNamedPassengerCover
+                val electricalBeforeApply = _uiState.value.appliedQuoteFilter.electricalAccessoriesAmount
+                val nonElectricalBeforeApply = _uiState.value.appliedQuoteFilter.nonElectricalAccessoriesAmount
                 _uiState.update { current ->
                     val clampedIdv = current.draftQuoteFilter.selectedIdv.coerceIn(
                         current.draftQuoteFilter.minIdv,
@@ -1235,10 +1239,15 @@ class NewCarViewModel @Inject constructor(
                 val idvNowChanged = newState.appliedQuoteFilter.isIdvExplicitlyChanged
                 val idvNowValue = newState.appliedQuoteFilter.selectedIdv
                 val idvChanged = idvNowChanged != idvChangedBeforeApply || (idvNowChanged && idvNowValue != idvBeforeApply)
+                val additionalCoverChanged =
+                    newState.appliedQuoteFilter.selectedLiabilityCoverIds != liabilityBeforeApply ||
+                    newState.appliedQuoteFilter.selectedUnNamedPassengerCover != unNamedBeforeApply ||
+                    newState.appliedQuoteFilter.electricalAccessoriesAmount != electricalBeforeApply ||
+                    newState.appliedQuoteFilter.nonElectricalAccessoriesAmount != nonElectricalBeforeApply
 
                 if (addonsChanged) {
                     saveAddonsAndRequote(addonsNow)
-                } else if (idvChanged) {
+                } else if (idvChanged || additionalCoverChanged) {
                     refreshQuotesInPlace()
                 }
             }

@@ -201,13 +201,13 @@ object MotorQuoteFilterData {
         ),
         AddOnFilterItem(
             id = "addon_personal_belonging_loss_cover",
-            title = "Personal Belonging Loss",
+            title = "Loss of Personal Belonging",
             description = "Covers loss or damage to personal belongings inside the insured car.",
             category = "Protection"
         ),
         AddOnFilterItem(
             id = "addon_emergency_transport_hotel",
-            title = "Emergency Transport & Hotel",
+            title = "Emerg Transport & Hotel",
             description = "Covers emergency transport and overnight hotel expenses after breakdown or accident.",
             category = "Convenience"
         ),

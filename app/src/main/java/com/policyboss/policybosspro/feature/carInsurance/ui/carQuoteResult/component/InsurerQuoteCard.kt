@@ -76,7 +76,9 @@ fun InsurerQuoteCard(
     /** TP-only: no car value (IDV). */
     showIdv: Boolean = true,
     /** Selected add-on keys from the filter; when non-empty, shows price or N/A per insurer. */
-    selectedFilterAddOnIds: Set<String> = emptySet()
+    selectedFilterAddOnIds: Set<String> = emptySet(),
+    /** Whether to show the 7-row Additional Cover breakdown (with ₹ price or N/A). */
+    showAdditionalCoverBreakdown: Boolean = false
 ) {
     Surface(
         modifier = modifier
@@ -604,6 +606,12 @@ fun InsurerQuoteCard(
                         )
                     }
                 }
+                // Tier 3 — Additional Cover Breakdown (shown when any Additional Cover is selected or priced)
+                if (showAdditionalCoverBreakdown) {
+                    AdditionalCoverBreakdownSection(
+                        additionalCoverPrices = quote.additionalCoverPrices
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -703,6 +711,55 @@ fun InsurerQuoteCard(
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
                     color = AppColors.Slate700
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdditionalCoverBreakdownSection(
+    additionalCoverPrices: Map<String, Int>,
+    modifier: Modifier = Modifier
+) {
+    val rows = listOf(
+        "owner_driver_pa" to "Owner Driver PA Cover:",
+        "paid_driver_liability" to "Paid Driver Legal Liability:",
+        "paid_driver_pa" to "Paid Driver PA Cover:",
+        "limited_tp_damage" to "Limited 3rd Party Damage of 6,000:",
+        "unnamed_passenger" to "Un-Named Passenger Cover:",
+        "electrical_accessories" to "Electrical Accessories:",
+        "non_electrical_accessories" to "Non-Electrical Accessories:"
+    )
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        rows.forEach { (key, label) ->
+            val price = additionalCoverPrices[key]
+            val valueText = if (price != null && price > 0) {
+                "₹${MotorQuote.formatIndianCurrency(price)}"
+            } else {
+                "N/A"
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 12.sp,
+                    color = AppColors.Slate500,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = valueText,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (valueText == "N/A") AppColors.Slate700 else AppColors.Slate900
                 )
             }
         }

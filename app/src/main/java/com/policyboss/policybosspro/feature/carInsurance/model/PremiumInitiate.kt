@@ -24,6 +24,12 @@ data class PremiumInitiateInput(
      */
     val hasClaim: Boolean = false,
     val isPaOd: Boolean = false,
+    val isLlpd: Boolean = false,
+    val isOptedStandaloneCpa: Boolean = false,
+    val isTppd: Boolean = false,
+    val paUnnamedPassengerSi: String = "0",
+    val electricalAccessory: Int = 0,
+    val nonElectricalAccessory: Int = 0,
     val vehicleExpectedIdv: Int = 0,
     val addonApplied: Boolean = false,
     val zdNoOfClaim: String = ""
@@ -45,6 +51,15 @@ fun NewCarUiState.toPremiumInitiateInput(vehicle: VehicleInfoDomain): PremiumIni
             else -> shouldShowClaimAndNcb && hasClaim
         },
         isPaOd = if (isCompany) false else appliedQuoteFilter.selectedLiabilityCoverIds.contains("owner_driver_pa"),
+        isLlpd = appliedQuoteFilter.selectedLiabilityCoverIds.contains("paid_driver_liability"),
+        isOptedStandaloneCpa = appliedQuoteFilter.selectedLiabilityCoverIds.contains("paid_driver_pa"),
+        isTppd = appliedQuoteFilter.selectedLiabilityCoverIds.contains("limited_tp_damage"),
+        paUnnamedPassengerSi = appliedQuoteFilter.selectedUnNamedPassengerCover
+            ?.takeIf { !it.equals("No", ignoreCase = true) }
+            ?.filter { it.isDigit() }
+            ?.ifBlank { "0" } ?: "0",
+        electricalAccessory = appliedQuoteFilter.electricalAmountInt,
+        nonElectricalAccessory = appliedQuoteFilter.nonElectricalAmountInt,
         vehicleExpectedIdv = if (appliedQuoteFilter.isIdvExplicitlyChanged) {
             appliedQuoteFilter.selectedIdv.toInt()
         } else {

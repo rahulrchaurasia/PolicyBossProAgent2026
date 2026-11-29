@@ -103,6 +103,7 @@ private fun InsurerPremiumDto.toMotorQuote(minIdv: Int, maxIdv: Int): MotorQuote
         earningsBreakdown = NO_EARNINGS,
         addOns = plan?.addonBreakup.orEmpty().toAddOns(),
         addonPrices = addonPrices,
+        additionalCoverPrices = parseAdditionalCoverPrices(breakup),
         benefits = emptyList(),
         idvValue = customRequest?.get("vehicle_expected_idv").toIntOrZero(),
         minIdv = cardMinIdv,
@@ -170,6 +171,33 @@ private fun parseAddonPrices(
             if (price > 0) result[key] = price
         }
     }
+    return result
+}
+
+private fun parseAdditionalCoverPrices(
+    breakup: com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumBreakupDto?
+): Map<String, Int> {
+    if (breakup == null) return emptyMap()
+    val liability = breakup.liability
+    val ownDamage = breakup.ownDamage
+    fun Map<String, JsonElement>.firstPositive(vararg keys: String): Int? =
+        keys.firstNotNullOfOrNull { k -> get(k)?.toIntOrZero()?.takeIf { it > 0 } }
+
+    val result = mutableMapOf<String, Int>()
+    liability.firstPositive("tp_cover_owner_driver_pa", "tp_GR36A-PA", "tp_owner_driver_pa")
+        ?.let { result["owner_driver_pa"] = it }
+    liability.firstPositive("tp_cover_paid_driver_ll", "tp_paid_driver_ll", "tp_llpd")
+        ?.let { result["paid_driver_liability"] = it }
+    liability.firstPositive("tp_cover_paid_driver_pa", "tp_paid_driver_pa")
+        ?.let { result["paid_driver_pa"] = it }
+    liability.firstPositive("tp_tppd_discount", "tp_limited_tppd", "tp_cover_tppd")
+        ?.let { result["limited_tp_damage"] = it }
+    liability.firstPositive("tp_cover_unnamed_passenger_pa", "tp_unnamed_passenger_pa")
+        ?.let { result["unnamed_passenger"] = it }
+    ownDamage.firstPositive("od_elect_access", "od_electrical_accessories")
+        ?.let { result["electrical_accessories"] = it }
+    ownDamage.firstPositive("od_non_elect_access", "od_non_electrical_accessories")
+        ?.let { result["non_electrical_accessories"] = it }
     return result
 }
 

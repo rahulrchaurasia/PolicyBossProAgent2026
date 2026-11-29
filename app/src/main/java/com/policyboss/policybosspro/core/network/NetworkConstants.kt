@@ -40,7 +40,7 @@ object NetworkConstants {
      * Primary active SESSION_ID used across all quote request bodies.
      * Easily modify this value here whenever a new daily/session key is issued.
      */
-    const val SESSION_ID = "6OGgwOAmtAW-Tw_ZMqQwGYQNdOttvGT4"
+    const val SESSION_ID = "Zy8mLRdPifKbQq_ZdqDQswkmWIJvZ0gp"
 
     /**
      * Network request timeouts in seconds.
