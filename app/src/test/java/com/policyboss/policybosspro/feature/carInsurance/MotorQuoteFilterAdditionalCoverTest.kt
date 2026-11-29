@@ -262,4 +262,28 @@ class MotorQuoteFilterAdditionalCoverTest {
         val defaultFilter = QuoteFilterState()
         assertTrue(defaultFilter.selectedAddOnIds.isEmpty())
     }
+
+    @Test
+    fun `OD Only hides liability and passenger covers and counts only accessories`() {
+        val filterWithHiddenLiability = QuoteFilterState(
+            isIdvExplicitlyChanged = false,
+            selectedAddOnIds = emptySet(),
+            selectedLiabilityCoverIds = setOf("owner_driver_pa", "paid_driver_liability"),
+            selectedUnNamedPassengerCover = "₹ 50,000",
+            electricalAccessoriesAmount = "15000",
+            nonElectricalAccessoriesAmount = "0",
+            antiTheftDevice = false,
+            payAsYouDrive = false,
+            voluntaryExcess = "No"
+        )
+        val odState = com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiState(
+            policyType = com.policyboss.policybosspro.feature.carInsurance.model.PolicyType.OD_ONLY,
+            draftQuoteFilter = filterWithHiddenLiability
+        )
+        assertTrue(odState.isOdOnlyFilter)
+        assertFalse(odState.showLiabilityAndPassengerCovers)
+        assertTrue(odState.showAccessoriesFilter)
+        // Only electrical accessory (15,000) is counted; hidden liability & passenger covers are excluded
+        assertEquals(1, odState.draftFilterCount)
+    }
 }

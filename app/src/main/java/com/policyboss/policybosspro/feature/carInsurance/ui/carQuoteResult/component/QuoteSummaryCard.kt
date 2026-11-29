@@ -221,6 +221,11 @@ fun QuoteSummaryCard(
                     val tpCount = uiState.appliedQuoteFilter.additionalCoverFilterCount
                     return@run if (tpCount > 0) "$tpCount Selected" else "Select"
                 }
+                // OD Only hides liability + passenger covers, so only accessories count
+                if (uiState.isOdOnlyFilter) {
+                    val odCount = uiState.appliedQuoteFilter.accessoriesFilterCount
+                    return@run if (odCount > 0) "$odCount Selected" else "Select"
+                }
                 var count = uiState.appliedQuoteFilter.selectedLiabilityCoverIds.size
                 val unNamed = uiState.appliedQuoteFilter.selectedUnNamedPassengerCover
                 if (!unNamed.isNullOrBlank() && unNamed != "No") {

@@ -50,14 +50,16 @@ fun NewCarUiState.toPremiumInitiateInput(vehicle: VehicleInfoDomain): PremiumIni
             policyType == PolicyType.TP_ONLY -> true
             else -> shouldShowClaimAndNcb && hasClaim
         },
-        isPaOd = if (isCompany) false else appliedQuoteFilter.selectedLiabilityCoverIds.contains("owner_driver_pa"),
-        isLlpd = appliedQuoteFilter.selectedLiabilityCoverIds.contains("paid_driver_liability"),
-        isOptedStandaloneCpa = appliedQuoteFilter.selectedLiabilityCoverIds.contains("paid_driver_pa"),
-        isTppd = appliedQuoteFilter.selectedLiabilityCoverIds.contains("limited_tp_damage"),
-        paUnnamedPassengerSi = appliedQuoteFilter.selectedUnNamedPassengerCover
-            ?.takeIf { !it.equals("No", ignoreCase = true) }
-            ?.filter { it.isDigit() }
-            ?.ifBlank { "0" } ?: "0",
+        isPaOd = if (isCompany || isOdOnlyFilter) false else cpaCoverageOption == CpaCoverageOption.INSURER_CPA,
+        isLlpd = if (isOdOnlyFilter) false else appliedQuoteFilter.selectedLiabilityCoverIds.contains("paid_driver_liability"),
+        isOptedStandaloneCpa = if (isOdOnlyFilter) false else appliedQuoteFilter.selectedLiabilityCoverIds.contains("paid_driver_pa"),
+        isTppd = if (isOdOnlyFilter) false else appliedQuoteFilter.selectedLiabilityCoverIds.contains("limited_tp_damage"),
+        paUnnamedPassengerSi = if (isOdOnlyFilter) "0" else {
+            appliedQuoteFilter.selectedUnNamedPassengerCover
+                ?.takeIf { !it.equals("No", ignoreCase = true) }
+                ?.filter { it.isDigit() }
+                ?.ifBlank { "0" } ?: "0"
+        },
         electricalAccessory = appliedQuoteFilter.electricalAmountInt,
         nonElectricalAccessory = appliedQuoteFilter.nonElectricalAmountInt,
         vehicleExpectedIdv = if (appliedQuoteFilter.isIdvExplicitlyChanged) {

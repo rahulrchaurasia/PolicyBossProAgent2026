@@ -103,9 +103,24 @@ data class QuoteFilterState(
         get() = selectedLiabilityCoverIds.size +
             if (!selectedUnNamedPassengerCover.isNullOrBlank() && selectedUnNamedPassengerCover != "No") 1 else 0
 
-    /** Count for the Apply button; TP-only counts just the Additional Cover filters it shows. */
-    fun activeFilterCount(additionalCoverOnly: Boolean): Int =
-        if (additionalCoverOnly) additionalCoverFilterCount else activeFilterCount
+    val accessoriesFilterCount: Int
+        get() = (if (isElectricalActive) 1 else 0) + (if (isNonElectricalActive) 1 else 0)
+
+    /** Count for the Apply button; TP-only counts just Additional Cover, OD-only excludes liability/passenger. */
+    fun activeFilterCount(additionalCoverOnly: Boolean, odOnly: Boolean = false): Int = when {
+        additionalCoverOnly -> additionalCoverFilterCount
+        odOnly -> {
+            var count = 0
+            if (isIdvActive) count++
+            count += selectedAddOnIds.size
+            count += accessoriesFilterCount
+            if (antiTheftDevice) count++
+            if (payAsYouDrive) count++
+            if (voluntaryExcess != "No") count++
+            count
+        }
+        else -> activeFilterCount
+    }
 
     /** Additional Cover cleared, every other category untouched (Reset in TP-only mode). */
     fun resetAdditionalCover(isCompany: Boolean = false): QuoteFilterState = copy(

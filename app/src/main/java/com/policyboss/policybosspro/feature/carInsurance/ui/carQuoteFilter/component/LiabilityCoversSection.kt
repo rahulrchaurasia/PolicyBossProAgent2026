@@ -55,6 +55,8 @@ fun LiabilityCoversSection(
     unNamedOptions: List<String> = MotorQuoteFilterData.unNamedPassengerOptions,
     /** Electrical / Non-Electrical accessories are own-damage covers: hidden for TP-only. */
     showAccessories: Boolean = true,
+    /** Liability & Un-Named Passenger covers are hidden for OD-only policies. */
+    showLiabilityAndPassengerCovers: Boolean = true,
     // Retained for backward-compatibility if invoked from older callers
     liabilityCoverRanges: Map<String, ClosedFloatingPointRange<Float>> = emptyMap(),
     onUpdateLiabilityRange: ((String, ClosedFloatingPointRange<Float>) -> Unit)? = null
@@ -89,57 +91,62 @@ fun LiabilityCoversSection(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // ==========================================
-        // Group 1: Multi-Select Liability Cover Checkboxes
-        // ==========================================
-        items.forEach { item ->
-            AppCheckboxOption(
-                checked = selectedLiabilityCoverIds.contains(item.id),
-                onCheckedChange = { onToggleLiabilityCover(item.id) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 9.dp, horizontal = 2.dp),
-                spacing = 12.dp
-            ) {
-                Text(
-                    text = item.title,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = AppColors.TextPrimary
-                )
+        if (showLiabilityAndPassengerCovers) {
+            // ==========================================
+            // Group 1: Multi-Select Liability Cover Checkboxes
+            // ==========================================
+            items.forEach { item ->
+                AppCheckboxOption(
+                    checked = selectedLiabilityCoverIds.contains(item.id),
+                    onCheckedChange = { onToggleLiabilityCover(item.id) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 9.dp, horizontal = 2.dp),
+                    spacing = 12.dp
+                ) {
+                    Text(
+                        text = item.title,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = AppColors.TextPrimary
+                    )
+                }
             }
-        }
 
-        HorizontalDivider(
-            color = Color(0xFFF1F5F9),
-            thickness = 1.dp,
-            modifier = Modifier.padding(vertical = 12.dp)
-        )
-
-        // ==========================================
-        // Group 2: Un-Named Passenger Cover (2x2 Radio Grid)
-        // ==========================================
-        Text(
-            text = "Un-Named Passenger Cover :",
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Medium,
-            color = AppColors.TextPrimary
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        UnNamedPassengerOptions(
-            options = unNamedOptions,
-            selected = effectivePassengerSelection,
-            onSelect = onSelectUnNamedPassengerCover
-        )
-
-        if (showAccessories) {
             HorizontalDivider(
                 color = Color(0xFFF1F5F9),
                 thickness = 1.dp,
                 modifier = Modifier.padding(vertical = 12.dp)
             )
+
+            // ==========================================
+            // Group 2: Un-Named Passenger Cover (2x2 Radio Grid)
+            // ==========================================
+            Text(
+                text = "Un-Named Passenger Cover :",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                color = AppColors.TextPrimary
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            UnNamedPassengerOptions(
+                options = unNamedOptions,
+                selected = effectivePassengerSelection,
+                onSelect = onSelectUnNamedPassengerCover
+            )
+
+            if (showAccessories) {
+                HorizontalDivider(
+                    color = Color(0xFFF1F5F9),
+                    thickness = 1.dp,
+                    modifier = Modifier.padding(vertical = 12.dp)
+                )
+            }
+        }
+
+        if (showAccessories) {
 
             // ==========================================
             // Group 3: Accessories Rupee Numeric Inputs
@@ -391,5 +398,22 @@ private fun LiabilityCoversSectionCompanyPreview() {
         onSelectUnNamedPassengerCover = {},
         onUpdateElectricalAccessories = {},
         onUpdateNonElectricalAccessories = {}
+    )
+}
+
+@Preview(name = "Additional Cover - OD Only (accessories only)", showBackground = true, widthDp = 260)
+@Composable
+private fun LiabilityCoversSectionOdOnlyPreview() {
+    LiabilityCoversSection(
+        selectedLiabilityCoverIds = emptySet(),
+        selectedUnNamedPassengerCover = "No",
+        electricalAccessoriesAmount = "0",
+        nonElectricalAccessoriesAmount = "0",
+        onToggleLiabilityCover = {},
+        onSelectUnNamedPassengerCover = {},
+        onUpdateElectricalAccessories = {},
+        onUpdateNonElectricalAccessories = {},
+        showAccessories = true,
+        showLiabilityAndPassengerCovers = false
     )
 }
