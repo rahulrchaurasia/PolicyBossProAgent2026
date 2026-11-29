@@ -62,7 +62,8 @@ data class PremiumQuoteList(
     val declinedInsurers: List<DeclinedInsurer>,
     val minIdv: Int,
     val maxIdv: Int,
-    val vehicleExpectedIdv: Int = 0
+    val vehicleExpectedIdv: Int = 0,
+    val appliedAddonIds: Set<String> = emptySet()
 ) {
     /**
      * Each premium_list_db response is a full snapshot, so the newer one wins. Insurers that were

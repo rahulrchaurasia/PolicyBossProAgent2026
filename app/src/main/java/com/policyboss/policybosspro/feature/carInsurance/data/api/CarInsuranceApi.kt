@@ -10,6 +10,8 @@ import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumIniti
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumListResponseDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumSearchRequest
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumSummaryResponseDto
+import com.policyboss.policybosspro.feature.carInsurance.data.model.SaveUserDataRequest
+import com.policyboss.policybosspro.feature.carInsurance.data.model.SaveUserDataResponseDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.VehicleInfoRequest
 import com.policyboss.policybosspro.feature.carInsurance.data.model.VehicleInfoResponseDto
 import kotlinx.serialization.json.JsonElement
@@ -106,7 +108,17 @@ interface CarInsuranceApi {
         @Body request: PremiumSearchRequest
     ): Response<PremiumListResponseDto>
 
+    /**
+     * Saves user-selected standalone add-ons before re-initiating quotes.
+     * POST https://api.policyboss.com:5443/quote/save_user_data
+     */
+    @POST(SAVE_USER_DATA_URL)
+    suspend fun saveUserData(
+        @Body request: SaveUserDataRequest
+    ): Response<SaveUserDataResponseDto>
+
     companion object {
+        const val SAVE_USER_DATA_URL = NetworkConstants.QUOTE_API_BASE_URL + "quote/save_user_data"
         const val PREMIUM_SUMMARY_URL = NetworkConstants.QUOTE_API_BASE_URL + "quote/premium_summary"
         const val PREMIUM_LIST_URL = NetworkConstants.QUOTE_API_BASE_URL + "quote/premium_list_db"
         const val PREMIUM_INITIATE_URL = NetworkConstants.QUOTE_API_BASE_URL + "quote/premium_initiate"

@@ -556,6 +556,9 @@ data class NewCarUiState(
     val isTpOnlyFilter: Boolean
         get() = policyType == PolicyType.TP_ONLY
 
+    val isOdOnlyFilter: Boolean
+        get() = policyType == PolicyType.OD_ONLY
+
     /** Filter categories for the selected policy type. */
     val availableFilterCategories: List<FilterCategory>
         get() = if (isTpOnlyFilter) listOf(FilterCategory.ADDITIONAL_COVER) else FilterCategory.entries
@@ -568,9 +571,16 @@ data class NewCarUiState(
     val showAccessoriesFilter: Boolean
         get() = !isTpOnlyFilter
 
+    /** Liability & Un-Named Passenger covers are hidden for OD-only policies. */
+    val showLiabilityAndPassengerCovers: Boolean
+        get() = !isOdOnlyFilter
+
     /** Apply-button count for the draft filter, limited to what the screen shows. */
     val draftFilterCount: Int
-        get() = draftQuoteFilter.activeFilterCount(additionalCoverOnly = isTpOnlyFilter)
+        get() = draftQuoteFilter.activeFilterCount(
+            additionalCoverOnly = isTpOnlyFilter,
+            odOnly = isOdOnlyFilter
+        )
 
     /** [category] if it is available for this policy type, else the first available one. */
     fun coerceFilterCategory(category: FilterCategory): FilterCategory =

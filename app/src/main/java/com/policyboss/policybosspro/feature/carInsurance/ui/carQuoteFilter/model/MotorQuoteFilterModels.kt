@@ -47,8 +47,8 @@ data class QuoteFilterState(
     val isIdvExplicitlyChanged: Boolean = false,
 
     // Add-ons
-    val selectedAddOnIds: Set<String> = setOf("zero_dep"),
-    val expandedAddOnIds: Set<String> = setOf("zero_dep"),
+    val selectedAddOnIds: Set<String> = emptySet(),
+    val expandedAddOnIds: Set<String> = setOf(MotorQuoteFilterData.ZERO_DEP_ADDON_ID),
     val selectedZeroDepClaimLimit: ZeroDepClaimLimit = ZeroDepClaimLimit.ONE_CLAIM,
 
     // Liability Covers / Additional Cover
@@ -103,9 +103,24 @@ data class QuoteFilterState(
         get() = selectedLiabilityCoverIds.size +
             if (!selectedUnNamedPassengerCover.isNullOrBlank() && selectedUnNamedPassengerCover != "No") 1 else 0
 
-    /** Count for the Apply button; TP-only counts just the Additional Cover filters it shows. */
-    fun activeFilterCount(additionalCoverOnly: Boolean): Int =
-        if (additionalCoverOnly) additionalCoverFilterCount else activeFilterCount
+    val accessoriesFilterCount: Int
+        get() = (if (isElectricalActive) 1 else 0) + (if (isNonElectricalActive) 1 else 0)
+
+    /** Count for the Apply button; TP-only counts just Additional Cover, OD-only excludes liability/passenger. */
+    fun activeFilterCount(additionalCoverOnly: Boolean, odOnly: Boolean = false): Int = when {
+        additionalCoverOnly -> additionalCoverFilterCount
+        odOnly -> {
+            var count = 0
+            if (isIdvActive) count++
+            count += selectedAddOnIds.size
+            count += accessoriesFilterCount
+            if (antiTheftDevice) count++
+            if (payAsYouDrive) count++
+            if (voluntaryExcess != "No") count++
+            count
+        }
+        else -> activeFilterCount
+    }
 
     /** Additional Cover cleared, every other category untouched (Reset in TP-only mode). */
     fun resetAdditionalCover(isCompany: Boolean = false): QuoteFilterState = copy(
@@ -142,72 +157,110 @@ data class QuoteFilterState(
 }
 
 object MotorQuoteFilterData {
+    const val ZERO_DEP_ADDON_ID = "addon_zero_dep_cover"
+
     val addOnItems = listOf(
         AddOnFilterItem(
-            id = "zero_dep",
+            id = "addon_zero_dep_cover",
             title = "Zero Depreciation",
             description = "Pays the full repair cost—no depreciation cuts during claims",
             category = "Repairs & Wear"
         ),
         AddOnFilterItem(
-            id = "rsa",
+            id = "addon_road_assist_cover",
             title = "RoadSide Assistance",
             description = "24x7 emergency roadside assistance, towing, and flat tyre service.",
             category = "Repairs & Wear"
         ),
         AddOnFilterItem(
-            id = "engine_protection",
+            id = "addon_engine_protector_cover",
             title = "Engine Protection",
             description = "Covers damage to internal engine parts caused by lubrication failure or water ingress.",
             category = "Engine/Mechanical"
         ),
         AddOnFilterItem(
-            id = "consumables",
+            id = "addon_consumable_cover",
             title = "Consumables",
             description = "Covers consumable items like engine oil, nuts, bolts during repairs.",
             category = "Repairs & Wear"
         ),
         AddOnFilterItem(
-            id = "key_cover",
+            id = "addon_key_lock_cover",
             title = "Key Cover",
             description = "Reimburses cost of key replacement and locksmith charges.",
             category = "Protection"
         ),
         AddOnFilterItem(
-            id = "tyre_cover",
+            id = "addon_tyre_coverage_cover",
             title = "Tyre Cover",
             description = "Covers accidental tyre damage, puncture, and replacement.",
             category = "Protection"
         ),
         AddOnFilterItem(
-            id = "ncb_protect",
+            id = "addon_ncb_protection_cover",
             title = "NCB Protect",
             description = "Protects your No Claim Bonus discount even after a claim.",
             category = "Discount Protection"
         ),
         AddOnFilterItem(
-            id = "invoice_cover",
+            id = "addon_invoice_price_cover",
             title = "Invoice Cover",
             description = "Return to invoice cover pays the original car invoice value upon total loss.",
             category = "Protection"
         ),
         AddOnFilterItem(
-            id = "repair_cost_saver",
-            title = "Repair Cost Saver",
-            description = "Covers consumable items like engine oil, nuts, bolts during repairs.",
-            category = "Repairs & Wear"
+            id = "addon_daily_allowance_cover",
+            title = "Daily Allowance",
+            description = "Provides daily conveyance allowance while your car is in the garage.",
+            category = "Convenience"
         ),
         AddOnFilterItem(
-            id = "water_impact",
-            title = "Water-Impact Protection",
+            id = "addon_personal_belonging_loss_cover",
+            title = "Loss of Personal Belonging",
+            description = "Covers loss or damage to personal belongings inside the insured car.",
+            category = "Protection"
+        ),
+        AddOnFilterItem(
+            id = "addon_emergency_transport_hotel",
+            title = "Emerg Transport & Hotel",
+            description = "Covers emergency transport and overnight hotel expenses after breakdown or accident.",
+            category = "Convenience"
+        ),
+        AddOnFilterItem(
+            id = "addon_accident_shield_cover",
+            title = "Accident Shield",
+            description = "Provides additional financial protection against accidental injuries.",
+            category = "Protection"
+        ),
+        AddOnFilterItem(
+            id = "addon_hydrostatic_lock_cover",
+            title = "Hydrostatic Lock",
             description = "Protects against water ingress causing hydrostatic lock in the engine.",
+            category = "Engine/Mechanical"
+        ),
+        AddOnFilterItem(
+            id = "addon_inconvenience_allowance_cover",
+            title = "Inconvenience Allowance",
+            description = "Compensates for travel inconvenience during vehicle repair.",
+            category = "Convenience"
+        ),
+        AddOnFilterItem(
+            id = "addon_mandatory_deduction_protect",
+            title = "Mandatory Deduction Protect",
+            description = "Waives mandatory deductible charges during claim settlement.",
             category = "Repairs & Wear"
         ),
         AddOnFilterItem(
-            id = "gearbox_safety",
-            title = "Gearbox Safety Cover",
-            description = "Covers repair/replacement of gearbox parts damaged due to oil leakage or water ingress.",
-            category = "Repairs & Wear"
+            id = "addon_passenger_assistance_cover",
+            title = "Passenger Assistance",
+            description = "Provides medical and travel assistance for passengers in an emergency.",
+            category = "Protection"
+        ),
+        AddOnFilterItem(
+            id = "addon_legal_assistance_cover",
+            title = "Legal Assistance",
+            description = "Covers legal advice and representation expenses following an accident.",
+            category = "Protection"
         )
     )
 

@@ -1022,7 +1022,7 @@ class NewCarViewModel @Inject constructor(
                     } else {
                         updated.remove(action.addOnId)
                     }
-                    val updatedClaimLimit = if (action.addOnId == "zero_dep" && adding) {
+                    val updatedClaimLimit = if (action.addOnId == MotorQuoteFilterData.ZERO_DEP_ADDON_ID && adding) {
                         ZeroDepClaimLimit.ONE_CLAIM
                     } else {
                         current.draftQuoteFilter.selectedZeroDepClaimLimit
@@ -1197,6 +1197,12 @@ class NewCarViewModel @Inject constructor(
             is NewCarAction.ApplyFilter -> {
                 val idvBeforeApply = _uiState.value.appliedQuoteFilter.selectedIdv
                 val idvChangedBeforeApply = _uiState.value.appliedQuoteFilter.isIdvExplicitlyChanged
+                val addonsBeforeApply = _uiState.value.appliedQuoteFilter.selectedAddOnIds
+                val claimLimitBeforeApply = _uiState.value.appliedQuoteFilter.selectedZeroDepClaimLimit
+                val liabilityBeforeApply = _uiState.value.appliedQuoteFilter.selectedLiabilityCoverIds
+                val unNamedBeforeApply = _uiState.value.appliedQuoteFilter.selectedUnNamedPassengerCover
+                val electricalBeforeApply = _uiState.value.appliedQuoteFilter.electricalAccessoriesAmount
+                val nonElectricalBeforeApply = _uiState.value.appliedQuoteFilter.nonElectricalAccessoriesAmount
                 _uiState.update { current ->
                     val clampedIdv = current.draftQuoteFilter.selectedIdv.coerceIn(
                         current.draftQuoteFilter.minIdv,
@@ -1239,12 +1245,26 @@ class NewCarViewModel @Inject constructor(
                         cpaNoticeText = resolvedNotice
                     )
                 }
-                // Trigger IDV re-quote if IDV changed (either newly set/updated or reset)
                 val newState = _uiState.value
+                val addonsNow = newState.appliedQuoteFilter.selectedAddOnIds
+                val claimLimitNow = newState.appliedQuoteFilter.selectedZeroDepClaimLimit
+                val addonsChanged = addonsNow != addonsBeforeApply ||
+                    (addonsNow.contains(MotorQuoteFilterData.ZERO_DEP_ADDON_ID) && claimLimitNow != claimLimitBeforeApply)
                 val idvNowChanged = newState.appliedQuoteFilter.isIdvExplicitlyChanged
                 val idvNowValue = newState.appliedQuoteFilter.selectedIdv
-                if (idvNowChanged != idvChangedBeforeApply || (idvNowChanged && idvNowValue != idvBeforeApply)) {
+                val idvChanged = idvNowChanged != idvChangedBeforeApply || (idvNowChanged && idvNowValue != idvBeforeApply)
+                val additionalCoverChanged =
+                    newState.appliedQuoteFilter.selectedLiabilityCoverIds != liabilityBeforeApply ||
+                    newState.appliedQuoteFilter.selectedUnNamedPassengerCover != unNamedBeforeApply ||
+                    newState.appliedQuoteFilter.electricalAccessoriesAmount != electricalBeforeApply ||
+                    newState.appliedQuoteFilter.nonElectricalAccessoriesAmount != nonElectricalBeforeApply
+
+                if (addonsChanged) {
+                    saveAddonsAndRequote(addonsNow)
+                } else if (idvChanged) {
                     runPremiumQuoteBundle(QuoteBundleTrigger.IDV_CHANGE)
+                } else if (additionalCoverChanged) {
+                    runPremiumQuoteBundle(QuoteBundleTrigger.ADDITIONAL_COVER_CHANGE)
                 }
             }
 
@@ -1453,8 +1473,12 @@ class NewCarViewModel @Inject constructor(
         /** Results-screen variant change, after the Re-calculate popup: re-quote in place. */
         VARIANT_CHANGE,
         /** Results-screen IDV change applied from the filter screen: re-quote in place. */
-        IDV_CHANGE
-        // Later: ADDONS, CPA ... (all in-place re-quotes)
+        IDV_CHANGE,
+        /** Results-screen add-on change: save_user_data first, then re-quote in place. */
+        ADDON_CHANGE,
+        /** Results-screen additional cover change (liability / passenger / accessories): re-quote in place. */
+        ADDITIONAL_COVER_CHANGE
+        // Later: CPA ... (all in-place re-quotes)
     }
 
     /** premium_initiate -> premium_summary -> premium_list_db, always run together. */
@@ -1555,6 +1579,55 @@ class NewCarViewModel @Inject constructor(
     }
 
     /**
+     * Results-screen add-on change:
+     * Step 1: save the selected add-ons via `quote/save_user_data` (needs the current search reference).
+     * Step 2: re-quote in place through [runPremiumQuoteBundle] (premium_initiate -> summary -> list_db).
+     * Without a search reference there is nothing to save against, so it re-quotes straight away.
+     */
+    private fun saveAddonsAndRequote(selectedAddOnIds: Set<String>) {
+        if (vehicleInfo == null) return
+        val state = _uiState.value
+        val searchReference = state.premiumInitiate?.requestUniqueId.orEmpty()
+            .ifBlank { state.premiumQuoteList?.searchReferenceNumber.orEmpty() }
+        if (searchReference.isBlank()) {
+            runPremiumQuoteBundle(QuoteBundleTrigger.ADDON_CHANGE)
+            return
+        }
+
+        quoteJob?.cancel()
+        cancelPremiumPolling()
+        drainPendingQuoteLoadingEvents()
+        isRefreshingQuotesInPlace = true
+        _uiState.update {
+            it.copy(
+                quoteState = QuoteFetchState.Loading,
+                quotes = emptyList(),
+                expandedAddOnQuoteIds = emptySet(),
+                premiumPollStatus = PremiumPollStatus.POLLING,
+                errorMessage = null
+            )
+        }
+
+        quoteJob = viewModelScope.launch {
+            val saveResult = try {
+                repository.saveAddonFilter(searchReference, selectedAddOnIds)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Resource.Error(e.localizedMessage?.takeIf { it.isNotBlank() } ?: "Unable to save add-ons.")
+            }
+            when (saveResult) {
+                // Starts a new bundle (and replaces quoteJob); this save job ends right after
+                is Resource.Success -> runPremiumQuoteBundle(QuoteBundleTrigger.ADDON_CHANGE)
+                is Resource.Error -> {
+                    isRefreshingQuotesInPlace = false
+                    failQuoteFetch(saveResult.message, openResults = false)
+                }
+            }
+        }
+    }
+
+    /**
      * Results-screen variant sheet: a different variant is only held as pending and the
      * Re-calculate popup is shown; nothing is committed or fetched until the agent confirms.
      */
@@ -1650,6 +1723,11 @@ class NewCarViewModel @Inject constructor(
             val newMinIdv = list.minIdv.toFloat().takeIf { it > 0f } ?: current.draftQuoteFilter.minIdv
             val newMaxIdv = maxOf(newMinIdv, list.maxIdv.toFloat().takeIf { it > 0f } ?: current.draftQuoteFilter.maxIdv)
             val apiExpectedIdv = list.vehicleExpectedIdv.takeIf { it > 0 }?.toFloat()?.coerceIn(newMinIdv, newMaxIdv)
+            val syncedAddOns = if (list.appliedAddonIds.isNotEmpty()) {
+                list.appliedAddonIds
+            } else {
+                current.appliedQuoteFilter.selectedAddOnIds
+            }
             val updatedDraftIdv = current.draftQuoteFilter.copy(
                 minIdv = newMinIdv,
                 maxIdv = newMaxIdv,
@@ -1660,7 +1738,8 @@ class NewCarViewModel @Inject constructor(
                     apiExpectedIdv != null -> apiExpectedIdv
                     else -> newMinIdv
                 },
-                isIdvExplicitlyChanged = current.draftQuoteFilter.isIdvExplicitlyChanged || apiExpectedIdv != null
+                isIdvExplicitlyChanged = current.draftQuoteFilter.isIdvExplicitlyChanged || apiExpectedIdv != null,
+                selectedAddOnIds = if (isFirst) syncedAddOns else current.draftQuoteFilter.selectedAddOnIds
             )
             val updatedAppliedIdv = current.appliedQuoteFilter.copy(
                 minIdv = newMinIdv,
@@ -1672,7 +1751,8 @@ class NewCarViewModel @Inject constructor(
                     apiExpectedIdv != null -> apiExpectedIdv
                     else -> newMinIdv
                 },
-                isIdvExplicitlyChanged = current.appliedQuoteFilter.isIdvExplicitlyChanged || apiExpectedIdv != null
+                isIdvExplicitlyChanged = current.appliedQuoteFilter.isIdvExplicitlyChanged || apiExpectedIdv != null,
+                selectedAddOnIds = syncedAddOns
             )
             current.copy(
                 quoteState = if (isFirst) {

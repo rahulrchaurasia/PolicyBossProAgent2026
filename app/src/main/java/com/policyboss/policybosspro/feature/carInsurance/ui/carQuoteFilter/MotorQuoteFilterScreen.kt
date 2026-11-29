@@ -106,6 +106,7 @@ fun MotorQuoteFilterScreen(
                                 electricalAccessoriesAmount = uiState.draftQuoteFilter.electricalAccessoriesAmount,
                                 nonElectricalAccessoriesAmount = uiState.draftQuoteFilter.nonElectricalAccessoriesAmount,
                                 showAccessories = uiState.showAccessoriesFilter,
+                                showLiabilityAndPassengerCovers = uiState.showLiabilityAndPassengerCovers,
                                 items = uiState.visibleAdditionalCoverItems,
                                 onToggleLiabilityCover = { onAction(NewCarAction.OnToggleDraftLiabilityCover(it)) },
                                 onSelectUnNamedPassengerCover = {
@@ -181,6 +182,20 @@ private fun MotorQuoteFilterScreenTpPreview() {
 private fun MotorQuoteFilterScreenCompanyPreview() {
     MotorQuoteFilterScreen(
         uiState = NewCarUiState(ownershipType = com.policyboss.policybosspro.feature.carInsurance.model.OwnershipType.COMPANY),
+        onAction = {},
+        onCloseClick = {},
+        onApplyClick = {}
+    )
+}
+
+@Preview(name = "Filter - OD Only (Additional Cover)", showBackground = true, widthDp = 375, heightDp = 812)
+@Composable
+private fun MotorQuoteFilterScreenOdOnlyPreview() {
+    MotorQuoteFilterScreen(
+        uiState = NewCarUiState(
+            policyType = PolicyType.OD_ONLY,
+            selectedFilterCategory = FilterCategory.ADDITIONAL_COVER
+        ),
         onAction = {},
         onCloseClick = {},
         onApplyClick = {}

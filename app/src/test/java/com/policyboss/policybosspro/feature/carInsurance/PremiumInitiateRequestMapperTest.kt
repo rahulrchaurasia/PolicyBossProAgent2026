@@ -197,4 +197,67 @@ class PremiumInitiateRequestMapperTest {
         // CRN is optional; the search reference is what the follow-up APIs need
         assertEquals("", parse("""{"Summary":{"Request_Unique_Id":"SRN-1"}}""")?.crn)
     }
+
+    @Test
+    fun `additional cover and addon filter fields map to exact premium_initiate parameters`() {
+        val filterState = com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.QuoteFilterState(
+            selectedAddOnIds = setOf("addon_zero_dep_cover", "addon_road_assist_cover"),
+            selectedZeroDepClaimLimit = com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.ZeroDepClaimLimit.TWO_CLAIMS,
+            selectedLiabilityCoverIds = setOf(
+                "owner_driver_pa",
+                "paid_driver_liability",
+                "paid_driver_pa",
+                "limited_tp_damage"
+            ),
+            selectedUnNamedPassengerCover = "₹ 50,000",
+            electricalAccessoriesAmount = "10000",
+            nonElectricalAccessoriesAmount = "12000"
+        )
+        val request = build(
+            formState {
+                copy(
+                    cpaCoverageOption = com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption.INSURER_CPA,
+                    appliedQuoteFilter = filterState
+                )
+            }
+        )
+
+        assertEquals("yes", request.addonApplied)
+        assertEquals("2", request.zdNoOfClaim)
+        assertEquals("yes", request.isPaOd)
+        assertEquals("yes", request.isLlpd)
+        assertEquals("yes", request.isOptedStandaloneCpa)
+        assertEquals("yes", request.isTppd)
+        assertEquals("50000", request.paUnnamedPassengerSi)
+        assertEquals(10000, request.electricalAccessory)
+        assertEquals(12000, request.nonElectricalAccessory)
+    }
+
+    @Test
+    fun `OD Only policy forces liability and passenger fields to defaults and sends accessories`() {
+        val filterState = com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.QuoteFilterState(
+            selectedLiabilityCoverIds = setOf("owner_driver_pa", "paid_driver_liability", "paid_driver_pa", "limited_tp_damage"),
+            selectedUnNamedPassengerCover = "₹ 50,000",
+            electricalAccessoriesAmount = "15000",
+            nonElectricalAccessoriesAmount = "25000"
+        )
+        val request = build(
+            formState {
+                copy(
+                    policyType = PolicyType.OD_ONLY,
+                    cpaCoverageOption = com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption.INSURER_CPA,
+                    appliedQuoteFilter = filterState
+                )
+            }
+        )
+
+        assertEquals("1OD_0TP", request.vehicleInsuranceSubtype)
+        assertEquals("no", request.isPaOd)
+        assertEquals("no", request.isLlpd)
+        assertEquals("no", request.isOptedStandaloneCpa)
+        assertEquals("no", request.isTppd)
+        assertEquals("0", request.paUnnamedPassengerSi)
+        assertEquals(15000, request.electricalAccessory)
+        assertEquals(25000, request.nonElectricalAccessory)
+    }
 }

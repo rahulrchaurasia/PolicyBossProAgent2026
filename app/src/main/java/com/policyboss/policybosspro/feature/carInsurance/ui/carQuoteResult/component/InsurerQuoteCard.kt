@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.policyboss.policybosspro.R
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuote
+import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.MotorQuoteFilterData
 import com.policyboss.policybosspro.ui.components.button.PrimaryCTAButton
 import com.policyboss.policybosspro.ui.theme.AppColors
 
@@ -79,7 +80,11 @@ fun InsurerQuoteCard(
     /** TP-only: no add-ons. */
     showAddOns: Boolean = false,
     /** TP-only: no car value (IDV). */
-    showIdv: Boolean = true
+    showIdv: Boolean = true,
+    /** Selected add-on keys from the filter; when non-empty, shows price or N/A per insurer. */
+    selectedFilterAddOnIds: Set<String> = emptySet(),
+    /** Whether to show the 7-row Additional Cover breakdown (with ₹ price or N/A). */
+    showAdditionalCoverBreakdown: Boolean = false
 ) {
     Surface(
         modifier = modifier
@@ -278,6 +283,137 @@ fun InsurerQuoteCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
+            // Expandable Add-ons Section (hidden for TP-only)
+            val selectedFilterAddOns = if (selectedFilterAddOnIds.isNotEmpty()) {
+                MotorQuoteFilterData.addOnItems.filter { it.id in selectedFilterAddOnIds }
+            } else {
+                emptyList()
+            }
+            val displayAddOnCount = if (selectedFilterAddOns.isNotEmpty()) selectedFilterAddOns.size else quote.addOns.size
+
+            if (showAddOns) Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .border(1.dp, AppColors.Slate200, RoundedCornerShape(10.dp))
+                    .clickable { onToggleAddOnsExpanded() }
+                    .padding(10.dp)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = if (isAddOnsExpanded && displayAddOnCount > 0) {
+                                "Add-ons ($displayAddOnCount)"
+                            } else {
+                                "Add-ons"
+                            },
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = AppColors.Slate800
+                        )
+
+                        if (isAddOnsExpanded) {
+                            Icon(
+                                imageVector = Icons.Outlined.Edit,
+                                contentDescription = "Edit Add-ons",
+                                tint = AppColors.Slate700,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        } else {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_plus_fill),
+                                contentDescription = "Expand Add-ons",
+                                tint = AppColors.Slate700,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = isAddOnsExpanded && displayAddOnCount > 0,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (selectedFilterAddOns.isNotEmpty()) {
+                                selectedFilterAddOns.forEach { item ->
+                                    val price = quote.addonPrices[item.id]
+                                    val priceText = if (price != null && price > 0) {
+                                        "₹${MotorQuote.formatIndianCurrency(price)}"
+                                    } else {
+                                        "N/A"
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = item.title,
+                                            fontSize = 12.sp,
+                                            color = AppColors.Slate700,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(
+                                            text = priceText,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (priceText == "N/A") AppColors.Slate500 else AppColors.Slate900
+                                        )
+                                    }
+                                }
+                            } else {
+                                quote.addOns.forEach { addOn ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { onToggleAddOn(addOn.id) },
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.weight(1f),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                painter = painterResource(R.drawable.ic_check_circle),
+                                                contentDescription = "Selected",
+                                                tint = if (addOn.isSelected) AppColors.SuccessGreen else AppColors.Slate300,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(
+                                                text = addOn.name,
+                                                fontSize = 12.sp,
+                                                color = AppColors.Slate700
+                                            )
+                                        }
+
+                                        Text(
+                                            text = "₹${MotorQuote.formatIndianCurrency(addOn.price)}",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = AppColors.Slate900
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
             // Insurer Benefits Badges
             if (quote.benefits.isNotEmpty()) {
                 FlowRow(
@@ -407,6 +543,12 @@ fun InsurerQuoteCard(
                             color = Color.White
                         )
                     }
+                }
+                // Tier 3 — Additional Cover Breakdown (shown when any Additional Cover is selected or priced)
+                if (showAdditionalCoverBreakdown) {
+                    AdditionalCoverBreakdownSection(
+                        additionalCoverPrices = quote.additionalCoverPrices
+                    )
                 }
             }
 
@@ -557,6 +699,55 @@ private fun InsurerLogo(
                 fontWeight = FontWeight.Bold,
                 color = AppColors.PrimaryBlue
             )
+        }
+    }
+}
+
+@Composable
+private fun AdditionalCoverBreakdownSection(
+    additionalCoverPrices: Map<String, Int>,
+    modifier: Modifier = Modifier
+) {
+    val rows = listOf(
+        "owner_driver_pa" to "Owner Driver PA Cover:",
+        "paid_driver_liability" to "Paid Driver Legal Liability:",
+        "paid_driver_pa" to "Paid Driver PA Cover:",
+        "limited_tp_damage" to "Limited 3rd Party Damage of 6,000:",
+        "unnamed_passenger" to "Un-Named Passenger Cover:",
+        "electrical_accessories" to "Electrical Accessories:",
+        "non_electrical_accessories" to "Non-Electrical Accessories:"
+    )
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        rows.forEach { (key, label) ->
+            val price = additionalCoverPrices[key]
+            val valueText = if (price != null && price > 0) {
+                "₹${MotorQuote.formatIndianCurrency(price)}"
+            } else {
+                "N/A"
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 12.sp,
+                    color = AppColors.Slate500,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = valueText,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (valueText == "N/A") AppColors.Slate700 else AppColors.Slate900
+                )
+            }
         }
     }
 }

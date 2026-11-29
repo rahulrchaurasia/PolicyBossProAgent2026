@@ -265,11 +265,18 @@ fun MotorQuoteResultsScreen(
                     }
 
                     item(key = "quote_${recommended.id}") {
+                        val hasActiveAdditionalCover = uiState.appliedQuoteFilter.selectedLiabilityCoverIds.isNotEmpty() ||
+                            (!uiState.appliedQuoteFilter.selectedUnNamedPassengerCover.isNullOrBlank() &&
+                                uiState.appliedQuoteFilter.selectedUnNamedPassengerCover != "No") ||
+                            uiState.appliedQuoteFilter.isElectricalActive ||
+                            uiState.appliedQuoteFilter.isNonElectricalActive
                         InsurerQuoteCard(
                             quote = recommended,
                             isZextraBundleEnabled = uiState.isZextraBundleEnabled,
                             showAddOns = !uiState.isTpOnlyFilter,
                             showIdv = !uiState.isTpOnlyFilter,
+                            selectedFilterAddOnIds = uiState.appliedQuoteFilter.selectedAddOnIds,
+                            showAdditionalCoverBreakdown = hasActiveAdditionalCover || recommended.additionalCoverPrices.isNotEmpty(),
                             isAddOnsExpanded = uiState.expandedAddOnQuoteIds.contains(recommended.id),
                             isCompared = uiState.selectedQuotesForComparison.contains(recommended.id),
                             onToggleAddOnsExpanded = {
@@ -315,11 +322,18 @@ fun MotorQuoteResultsScreen(
                         items = otherQuotes,
                         key = { it.id }
                     ) { quote ->
+                        val hasActiveAdditionalCover = uiState.appliedQuoteFilter.selectedLiabilityCoverIds.isNotEmpty() ||
+                            (!uiState.appliedQuoteFilter.selectedUnNamedPassengerCover.isNullOrBlank() &&
+                                uiState.appliedQuoteFilter.selectedUnNamedPassengerCover != "No") ||
+                            uiState.appliedQuoteFilter.isElectricalActive ||
+                            uiState.appliedQuoteFilter.isNonElectricalActive
                         InsurerQuoteCard(
                             quote = quote,
                             isZextraBundleEnabled = uiState.isZextraBundleEnabled,
                             showAddOns = !uiState.isTpOnlyFilter,
                             showIdv = !uiState.isTpOnlyFilter,
+                            selectedFilterAddOnIds = uiState.appliedQuoteFilter.selectedAddOnIds,
+                            showAdditionalCoverBreakdown = hasActiveAdditionalCover || quote.additionalCoverPrices.isNotEmpty(),
                             isAddOnsExpanded = uiState.expandedAddOnQuoteIds.contains(quote.id),
                             isCompared = uiState.selectedQuotesForComparison.contains(quote.id),
                             onToggleAddOnsExpanded = {
