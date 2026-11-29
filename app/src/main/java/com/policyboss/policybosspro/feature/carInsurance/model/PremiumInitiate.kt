@@ -35,6 +35,13 @@ data class PremiumInitiateInput(
     val zdNoOfClaim: String = ""
 )
 
+/**
+ * `is_paod` for premium_initiate: Insurer CPA is priced into the quotes only for an individual
+ * owner, outside OD Only, with the Insurer CPA option. A change of this value needs a re-quote.
+ */
+fun NewCarUiState.sendsInsurerCpa(): Boolean =
+    !isCompany && !isOdOnlyFilter && cpaCoverageOption == CpaCoverageOption.INSURER_CPA
+
 fun NewCarUiState.toPremiumInitiateInput(vehicle: VehicleInfoDomain): PremiumInitiateInput =
     PremiumInitiateInput(
         vehicle = vehicle,
@@ -50,7 +57,7 @@ fun NewCarUiState.toPremiumInitiateInput(vehicle: VehicleInfoDomain): PremiumIni
             policyType == PolicyType.TP_ONLY -> true
             else -> shouldShowClaimAndNcb && hasClaim
         },
-        isPaOd = if (isCompany || isOdOnlyFilter) false else cpaCoverageOption == CpaCoverageOption.INSURER_CPA,
+        isPaOd = sendsInsurerCpa(),
         isLlpd = if (isOdOnlyFilter) false else appliedQuoteFilter.selectedLiabilityCoverIds.contains("paid_driver_liability"),
         isOptedStandaloneCpa = if (isOdOnlyFilter) false else appliedQuoteFilter.selectedLiabilityCoverIds.contains("paid_driver_pa"),
         isTppd = if (isOdOnlyFilter) false else appliedQuoteFilter.selectedLiabilityCoverIds.contains("limited_tp_damage"),

@@ -4,6 +4,7 @@ import com.policyboss.policybosspro.core.Resource
 import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteRequest
 import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteResponse
 import com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode
+import com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption
 import com.policyboss.policybosspro.feature.carInsurance.model.CarVariantItem
 import com.policyboss.policybosspro.feature.carInsurance.model.FuelVariantCatalog
 import com.policyboss.policybosspro.feature.carInsurance.model.FuelVariantState
@@ -331,6 +332,53 @@ class QuoteVariantRequoteTest {
         val callsBefore = repo.quoteApiCalls.toList()
 
         vm.onAction(NewCarAction.ApplyFilter)
+        advanceUntilIdle()
+
+        assertEquals(callsBefore, repo.quoteApiCalls)
+    }
+
+    @Test
+    fun `switching to Insurer CPA re-quotes in place with is_paod on`() = runTest {
+        val repo = idvRepository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        assertEquals(CpaCoverageOption.ZEXTRA_SWITCH, vm.uiState.value.cpaCoverageOption)
+        assertFalse(repo.premiumInitiateInputs.last().isPaOd)
+
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.INSURER_CPA))
+        advanceUntilIdle()
+
+        assertEquals(listOf("initiate", "summary", "list", "initiate", "summary", "list"), repo.quoteApiCalls)
+        assertTrue(repo.premiumInitiateInputs.last().isPaOd)
+        assertTrue(vm.uiState.value.quoteState is QuoteFetchState.Success)
+    }
+
+    @Test
+    fun `leaving Insurer CPA re-quotes in place with is_paod off`() = runTest {
+        val repo = idvRepository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.INSURER_CPA))
+        advanceUntilIdle()
+        val callsBefore = repo.quoteApiCalls.size
+
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.NO_CPA))
+        advanceUntilIdle()
+
+        assertEquals(listOf("initiate", "summary", "list"), repo.quoteApiCalls.drop(callsBefore))
+        assertFalse(repo.premiumInitiateInputs.last().isPaOd)
+    }
+
+    @Test
+    fun `Zextra to No CPA keeps is_paod off and makes no quote API call`() = runTest {
+        val repo = idvRepository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        val callsBefore = repo.quoteApiCalls.toList()
+
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.NO_CPA))
+        advanceUntilIdle()
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.ZEXTRA_SWITCH))
         advanceUntilIdle()
 
         assertEquals(callsBefore, repo.quoteApiCalls)

@@ -30,6 +30,7 @@ import com.policyboss.policybosspro.feature.carInsurance.model.NavigationDirecti
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarAction
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiEvent
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiState
+import com.policyboss.policybosspro.feature.carInsurance.model.sendsInsurerCpa
 import com.policyboss.policybosspro.feature.carInsurance.model.OwnershipType
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumInitiateResult
 import com.policyboss.policybosspro.feature.carInsurance.model.VehicleInfoDomain
@@ -1269,6 +1270,8 @@ class NewCarViewModel @Inject constructor(
             }
 
             is NewCarAction.OnSelectCpaCoverageOption -> {
+                // is_paod (Insurer CPA in the premium) is the only CPA value premium_initiate sends
+                val sentPaOdBefore = _uiState.value.sendsInsurerCpa()
                 _uiState.update { current ->
                     val zextraEnabled = action.option == CpaCoverageOption.ZEXTRA_SWITCH
                     val notice = when (action.option) {
@@ -1298,6 +1301,13 @@ class NewCarViewModel @Inject constructor(
                         draftQuoteFilter = updatedDraft,
                         appliedQuoteFilter = updatedApplied
                     )
+                }
+                // Insurer CPA on <-> off changes the insurers' premiums: re-quote in place.
+                // Zextra <-> No CPA both send is_paod = no, so the shown quotes stay valid.
+                val state = _uiState.value
+                val hasQuotesToRefresh = state.premiumInitiate != null || state.quotes.isNotEmpty()
+                if (hasQuotesToRefresh && state.sendsInsurerCpa() != sentPaOdBefore) {
+                    runPremiumQuoteBundle(QuoteBundleTrigger.CPA_CHANGE)
                 }
             }
 
@@ -1477,8 +1487,9 @@ class NewCarViewModel @Inject constructor(
         /** Results-screen add-on change: save_user_data first, then re-quote in place. */
         ADDON_CHANGE,
         /** Results-screen additional cover change (liability / passenger / accessories): re-quote in place. */
-        ADDITIONAL_COVER_CHANGE
-        // Later: CPA ... (all in-place re-quotes)
+        ADDITIONAL_COVER_CHANGE,
+        /** Results-screen CPA change that turns Insurer CPA (is_paod) on or off: re-quote in place. */
+        CPA_CHANGE
     }
 
     /** premium_initiate -> premium_summary -> premium_list_db, always run together. */
