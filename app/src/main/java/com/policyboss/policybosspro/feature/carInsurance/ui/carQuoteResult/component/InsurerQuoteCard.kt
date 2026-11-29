@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -37,6 +38,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -98,46 +103,23 @@ fun InsurerQuoteCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Insurer Logo
-                Box(
-                    modifier = Modifier
-                        .size(width = 46.dp, height = 28.dp)
-                        .border(1.dp, AppColors.Slate200, RoundedCornerShape(6.dp))
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color.White)
-                        .padding(2.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (!quote.insurerLogoUrl.isNullOrBlank()) {
-                        AsyncImage(
-                            model = quote.insurerLogoUrl,
-                            contentDescription = quote.insurerName,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.size(width = 38.dp, height = 22.dp)
-                        )
-                    } else {
-                        val logoRes = when (quote.insurerLogoType.lowercase()) {
-                            "acko" -> R.drawable.ic_acko_logo
-                            "tata" -> R.drawable.img_tata
-                            else -> R.drawable.ic_acko_logo
-                        }
-                        Image(
-                            painter = painterResource(logoRes),
-                            contentDescription = quote.insurerName,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.size(width = 38.dp, height = 22.dp)
-                        )
-                    }
-                }
+                // Insurer Logo: Insurer_Logo_Name_Whatsapp URL from the API, else initials
+                InsurerLogo(
+                    logoUrl = quote.insurerLogoUrl,
+                    insurerName = quote.insurerName
+                )
 
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(12.dp))
 
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
+                    // Insurer_Code (falls back to Insurer_Name in the mapper)
                     Text(
                         text = quote.insurerName,
-                        fontSize = 15.sp,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AppColors.Slate900
+                        color = AppColors.Slate900,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     if (!quote.planName.isNullOrBlank()) {
                         Text(
@@ -527,6 +509,54 @@ fun InsurerQuoteCard(
                     color = AppColors.Slate700
                 )
             }
+        }
+    }
+}
+
+private fun insurerInitials(name: String): String =
+    name.split(' ', '-', '_')
+        .filter { it.isNotBlank() && it.first().isLetter() }
+        .take(2)
+        .joinToString("") { it.first().uppercase() }
+        .ifBlank { "?" }
+
+/**
+ * Rounded-square logo tile (as in the insurer header design).
+ * The logo always comes from the API (`Insurer_Logo_Name_Whatsapp`); no bundled insurer logos are used.
+ * If the URL is missing or fails to load, the insurer's initials are shown instead.
+ */
+@Composable
+private fun InsurerLogo(
+    logoUrl: String?,
+    insurerName: String,
+    modifier: Modifier = Modifier
+) {
+    val url = logoUrl?.trim()?.replace(" ", "%20")?.takeIf { it.isNotEmpty() }
+    var urlFailed by remember(url) { mutableStateOf(false) }
+
+    Box(
+        modifier = modifier
+            .size(56.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White)
+            .border(1.dp, AppColors.Slate200, RoundedCornerShape(12.dp))
+            .padding(6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        when {
+            url != null && !urlFailed -> AsyncImage(
+                model = url,
+                contentDescription = insurerName,
+                contentScale = ContentScale.Fit,
+                onError = { urlFailed = true },
+                modifier = Modifier.fillMaxSize()
+            )
+            else -> Text(
+                text = insurerInitials(insurerName),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = AppColors.PrimaryBlue
+            )
         }
     }
 }
