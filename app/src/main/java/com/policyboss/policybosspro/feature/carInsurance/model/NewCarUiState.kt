@@ -136,6 +136,11 @@ data class NewCarUiState(
     val fuelVariantState: FuelVariantState = FuelVariantState.Idle,
     val fuelVariantCatalog: FuelVariantCatalog? = null,
 
+    // Confirm popup on the quote screens (texts in QuotePopup)
+    val activeQuotePopup: QuotePopup? = null,
+    /** Results-screen variant picked but not yet confirmed via [QuotePopup.RecalculateVariant]. */
+    val pendingQuoteVariant: CarVariantItem? = null,
+
     // Selected variant details (from beta_GetFuelVariant / vehicle_info_user)
     val cubicCapacity: String = "",
     val seatingCapacity: String = "",
@@ -442,6 +447,17 @@ data class NewCarUiState(
 
     val quoteVariantOptions: List<DropdownOption<String>>
         get() = quoteVariantItems.map { DropdownOption(it.variantId, it.displayLabel) }
+
+    /**
+     * Load state of the catalogue behind [quoteVariantItems]: Success once the committed
+     * model's catalogue is in state, otherwise the in-flight / failed fetch state.
+     */
+    val quoteVariantLoadState: FuelVariantState
+        get() = when {
+            fuelVariantCatalog?.modelId?.equals(modelId, ignoreCase = true) == true -> FuelVariantState.Success
+            fuelVariantState is FuelVariantState.Success -> FuelVariantState.Idle
+            else -> fuelVariantState
+        }
 
     /** The committed variant in [quoteVariantOptions] (matched by Vehicle_ID, else by name). */
     val selectedQuoteVariantOption: DropdownOption<String>?

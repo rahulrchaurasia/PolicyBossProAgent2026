@@ -42,6 +42,23 @@ object NetworkConstants {
      */
     const val SESSION_ID = "iWbqoR4q41oEiDJMmQxYdhlDpDO1xQ-e"
 
+    // =========================================================================
+    // Client identity sent on EVERY quote / vehicle API call (QUOTE_API_BASE_URL host).
+    // Added in one place by QuoteRequestIdentityInterceptor: `source` + `device_id`
+    // go into the JSON body of POST calls and into the query of GET calls.
+    // =========================================================================
+    /** `source` for every quote / vehicle API call. */
+    const val QUOTE_SOURCE = "PB-BETA-MOBILE"
+
+    /** Hardcoded test `device_id`; sent only when [USE_HARDCODED_DEVICE_ID] is true. */
+    const val HARDCODED_DEVICE_ID = "bdc7764932a19615"
+
+    /**
+     * false: send this phone's real id (ANDROID_ID via DeviceIdProvider).
+     * true: send [HARDCODED_DEVICE_ID] on every call.
+     */
+    const val USE_HARDCODED_DEVICE_ID = false
+
     /**
      * Network request timeouts in seconds.
      */

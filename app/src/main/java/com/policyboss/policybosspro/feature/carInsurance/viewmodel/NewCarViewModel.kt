@@ -1,7 +1,10 @@
 package com.policyboss.policybosspro.feature.carInsurance.viewmodel
 
 import kotlinx.coroutines.CompletableDeferred
-import com.policyboss.policybosspro.feature.carInsurance.model.PremiumQuotePollEvent
+import com.policyboss.policybosspro.feature.carInsurance.model.PremiumQuoteList
+import com.policyboss.policybosspro.feature.carInsurance.model.QuotePopup
+import com.policyboss.policybosspro.feature.carInsurance.data.repository.PremiumQuoteBundle
+import com.policyboss.policybosspro.feature.carInsurance.data.repository.PremiumQuoteBundleEvent
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumPollStatus
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -27,6 +30,7 @@ import com.policyboss.policybosspro.feature.carInsurance.model.NavigationDirecti
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarAction
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiEvent
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiState
+import com.policyboss.policybosspro.feature.carInsurance.model.sendsInsurerCpa
 import com.policyboss.policybosspro.feature.carInsurance.model.OwnershipType
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumInitiateResult
 import com.policyboss.policybosspro.feature.carInsurance.model.VehicleInfoDomain
@@ -412,6 +416,12 @@ class NewCarViewModel @Inject constructor(
             is NewCarAction.OnRetryModelList -> loadModelList()
 
             is NewCarAction.OnInsurerSheetOpened -> loadInsurers()
+
+            // Results-screen variant sheet: always the committed model, never a form-sheet draft
+            is NewCarAction.OnRetryQuoteVariants -> {
+                val state = _uiState.value
+                loadFuelVariants(modelId = state.modelId, makeName = state.make, force = true)
+            }
 
             is NewCarAction.OnRetryFuelVariants -> {
                 val state = _uiState.value
@@ -834,7 +844,12 @@ class NewCarViewModel @Inject constructor(
                 cancelQuoteLoading()
             }
 
+            is NewCarAction.OnConfirmQuotePopup -> onConfirmQuotePopup()
+
+            is NewCarAction.OnDismissQuotePopup -> dismissQuotePopup()
+
             is NewCarAction.OnLeaveQuoteResults -> {
+                dismissQuotePopup()
                 // An in-place re-quote may still be waiting on premium_initiate
                 if (isRefreshingQuotesInPlace) {
                     quoteJob?.cancel()
@@ -1247,12 +1262,16 @@ class NewCarViewModel @Inject constructor(
 
                 if (addonsChanged) {
                     saveAddonsAndRequote(addonsNow)
-                } else if (idvChanged || additionalCoverChanged) {
-                    refreshQuotesInPlace()
+                } else if (idvChanged) {
+                    runPremiumQuoteBundle(QuoteBundleTrigger.IDV_CHANGE)
+                } else if (additionalCoverChanged) {
+                    runPremiumQuoteBundle(QuoteBundleTrigger.ADDITIONAL_COVER_CHANGE)
                 }
             }
 
             is NewCarAction.OnSelectCpaCoverageOption -> {
+                // is_paod (Insurer CPA in the premium) is the only CPA value premium_initiate sends
+                val sentPaOdBefore = _uiState.value.sendsInsurerCpa()
                 _uiState.update { current ->
                     val zextraEnabled = action.option == CpaCoverageOption.ZEXTRA_SWITCH
                     val notice = when (action.option) {
@@ -1282,6 +1301,13 @@ class NewCarViewModel @Inject constructor(
                         draftQuoteFilter = updatedDraft,
                         appliedQuoteFilter = updatedApplied
                     )
+                }
+                // Insurer CPA on <-> off changes the insurers' premiums: re-quote in place.
+                // Zextra <-> No CPA both send is_paod = no, so the shown quotes stay valid.
+                val state = _uiState.value
+                val hasQuotesToRefresh = state.premiumInitiate != null || state.quotes.isNotEmpty()
+                if (hasQuotesToRefresh && state.sendsInsurerCpa() != sentPaOdBefore) {
+                    runPremiumQuoteBundle(QuoteBundleTrigger.CPA_CHANGE)
                 }
             }
 
@@ -1330,6 +1356,10 @@ class NewCarViewModel @Inject constructor(
             return
         }
 
+        // Safety net for the results-screen variant sheet: no-op when the catalogue for this
+        // model is already loaded or in flight; refetches if the post-vahan prefetch failed.
+        loadFuelVariants(state.modelId, state.make)
+
         drainPendingQuoteLoadingEvents()
         cancelPremiumPolling()
         isRefreshingQuotesInPlace = false
@@ -1352,7 +1382,7 @@ class NewCarViewModel @Inject constructor(
         // Registration-number journey: price through premium_initiate using the vahan data
         val vehicle = vehicleInfo
         if (vehicle != null) {
-            startPremiumInitiate(state, vehicle)
+            runPremiumQuoteBundle(QuoteBundleTrigger.GET_QUOTES)
             return
         }
 
@@ -1446,29 +1476,112 @@ class NewCarViewModel @Inject constructor(
         }
     }
 
+    /** What started a [PremiumQuoteBundle] run. */
+    enum class QuoteBundleTrigger {
+        /** Get Quotes: loader screen, then the results open on the first answer. */
+        GET_QUOTES,
+        /** Results-screen variant change, after the Re-calculate popup: re-quote in place. */
+        VARIANT_CHANGE,
+        /** Results-screen IDV change applied from the filter screen: re-quote in place. */
+        IDV_CHANGE,
+        /** Results-screen add-on change: save_user_data first, then re-quote in place. */
+        ADDON_CHANGE,
+        /** Results-screen additional cover change (liability / passenger / accessories): re-quote in place. */
+        ADDITIONAL_COVER_CHANGE,
+        /** Results-screen CPA change that turns Insurer CPA (is_paod) on or off: re-quote in place. */
+        CPA_CHANGE
+    }
+
+    /** premium_initiate -> premium_summary -> premium_list_db, always run together. */
+    private val premiumQuoteBundle = PremiumQuoteBundle(repository)
+
+    /** True while an in-place re-quote (results screen) is waiting for its first answer. */
+    private var isRefreshingQuotesInPlace = false
+
     /**
-     * premium_initiate, then premium_list_db polling. [openResults] = true is the Get Quotes
-     * journey (loader → results on the first answer); false re-quotes in place on the results
-     * screen (e.g. the agent picked another variant), so nothing navigates.
+     * The single entry point for the three quote APIs ([PremiumQuoteBundle]). Cancels any running
+     * bundle / polling first.
+     * - [QuoteBundleTrigger.GET_QUOTES]: handleGetQuotes has already reset the state and shown the
+     *   loader; the results open on the first premium_list_db answer.
+     * - Any other trigger re-quotes in place: the list empties and the results-screen loaders show
+     *   until plans arrive; nothing navigates.
+     *
+     * The bundle collects in [premiumPollJob] so polling outlives the loader; [quoteJob] only waits
+     * for the first answer, and cancelling it before then (loader closed) cancels the bundle too.
      */
-    private fun startPremiumInitiate(
-        state: NewCarUiState,
-        vehicle: VehicleInfoDomain,
-        openResults: Boolean = true
-    ) {
+    private fun runPremiumQuoteBundle(trigger: QuoteBundleTrigger) {
+        // Demo / manual flow has no vahan vehicle to price through premium_initiate
+        val vehicle = vehicleInfo ?: return
+        val openResults = trigger == QuoteBundleTrigger.GET_QUOTES
+
+        quoteJob?.cancel()
+        cancelPremiumPolling()
+        drainPendingQuoteLoadingEvents()
+        isRefreshingQuotesInPlace = !openResults
+        if (!openResults) {
+            _uiState.update {
+                it.copy(
+                    quoteState = QuoteFetchState.Loading,
+                    premiumInitiate = null,
+                    premiumProgress = null,
+                    premiumQuoteList = null,
+                    quotes = emptyList(),
+                    expandedAddOnQuoteIds = emptySet(),
+                    premiumPollStatus = PremiumPollStatus.POLLING,
+                    errorMessage = null
+                )
+            }
+        }
+
+        val state = _uiState.value
         val input = state.toPremiumInitiateInput(vehicle.withFormSelections(state))
-        quoteJob = viewModelScope.launch {
+        val firstAnswer = CompletableDeferred<Unit>()
+
+        val bundleJob = viewModelScope.launch {
             try {
-                when (val result = repository.premiumInitiate(input)) {
-                    is Resource.Success -> onPremiumInitiated(result.data, openResults)
-                    is Resource.Error -> failQuoteFetch(result.message, openResults)
+                var initiate: PremiumInitiateResult? = null
+                var isFirst = true
+                premiumQuoteBundle.run(input).collect { event ->
+                    when (event) {
+                        is PremiumQuoteBundleEvent.Initiated -> {
+                            initiate = event.result
+                            onPremiumInitiated(event.result, openResults)
+                        }
+
+                        is PremiumQuoteBundleEvent.Summary -> {
+                            _uiState.update { it.copy(premiumProgress = event.progress) }
+                        }
+
+                        is PremiumQuoteBundleEvent.Quotes -> {
+                            val result = initiate ?: return@collect
+                            applyPremiumQuotes(result, event.list, event.status, isFirst, openResults)
+                            isFirst = false
+                            firstAnswer.complete(Unit)
+                        }
+
+                        is PremiumQuoteBundleEvent.Failed -> {
+                            failQuoteFetch(event.message, openResults)
+                            firstAnswer.complete(Unit)
+                        }
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val message = e.localizedMessage?.takeIf { it.isNotBlank() }
-                    ?: "Something went wrong while curating your quotes. Please try again."
+                val message = e.localizedMessage?.takeIf { it.isNotBlank() } ?: PremiumQuoteBundle.GENERIC_ERROR
                 failQuoteFetch(message, openResults)
+            } finally {
+                firstAnswer.complete(Unit)
+            }
+        }
+        premiumPollJob = bundleJob
+
+        quoteJob = viewModelScope.launch {
+            try {
+                firstAnswer.await()
+            } catch (e: CancellationException) {
+                bundleJob.cancel()
+                throw e
             } finally {
                 // Only this job's own end clears the flag (a cancelled older job must not)
                 if (!openResults && quoteJob === coroutineContext[Job]) isRefreshingQuotesInPlace = false
@@ -1476,52 +1589,19 @@ class NewCarViewModel @Inject constructor(
         }
     }
 
-    /** True while an in-place re-quote (results screen) is waiting on premium_initiate. */
-    private var isRefreshingQuotesInPlace = false
-
     /**
-     * Results-screen variant sheet: commit the picked beta_GetFuelVariant variant and, when it
-     * changed, fetch fresh quotes for it (premiums depend on Vehicle_ID).
-     */
-    private fun onQuoteVariantSelected(option: DropdownOption<String>) {
-        val state = _uiState.value
-        val item = state.quoteVariantItems.firstOrNull { it.variantId == option.value }
-        val isSameVariant = item == null || item.variantId.equals(state.variantId, ignoreCase = true)
-        if (isSameVariant && state.quoteState !is QuoteFetchState.Error) {
-            _uiState.update { it.copy(showVariantSheet = false) }
-            return
-        }
-        if (item != null) {
-            _uiState.update {
-                it.copy(
-                    variant = item.variantName,
-                    variantId = item.variantId,
-                    fuelId = item.fuelId.ifBlank { it.fuelId },
-                    cubicCapacity = item.cubicCapacity,
-                    seatingCapacity = item.seatingCapacity,
-                    exShowroomPrice = item.exShowroomPrice,
-                    selectedVariant = DropdownOption(item.variantId, item.displayLabel),
-                    carDetailsSummary = buildCarDetailsSummary(it.make, it.model, item.variantName, it.fuel, item.cubicCapacity),
-                    showVariantSheet = false
-                )
-            }
-        } else {
-            _uiState.update { it.copy(showVariantSheet = false) }
-        }
-        refreshQuotesInPlace()
-    }
-
-    /**
-     * Step 1: Save selected add-ons via `quote/save_user_data`.
-     * Step 2: Run the `PremiumQuoteBundle` (`premium_initiate` -> `premium_list_db`) in place.
+     * Results-screen add-on change:
+     * Step 1: save the selected add-ons via `quote/save_user_data` (needs the current search reference).
+     * Step 2: re-quote in place through [runPremiumQuoteBundle] (premium_initiate -> summary -> list_db).
+     * Without a search reference there is nothing to save against, so it re-quotes straight away.
      */
     private fun saveAddonsAndRequote(selectedAddOnIds: Set<String>) {
-        val vehicle = vehicleInfo ?: return
-        val searchReference = _uiState.value.premiumInitiate?.requestUniqueId
-            ?.ifBlank { _uiState.value.premiumQuoteList?.searchReferenceNumber.orEmpty() }
-            .orEmpty()
+        if (vehicleInfo == null) return
+        val state = _uiState.value
+        val searchReference = state.premiumInitiate?.requestUniqueId.orEmpty()
+            .ifBlank { state.premiumQuoteList?.searchReferenceNumber.orEmpty() }
         if (searchReference.isBlank()) {
-            refreshQuotesInPlace()
+            runPremiumQuoteBundle(QuoteBundleTrigger.ADDON_CHANGE)
             return
         }
 
@@ -1540,53 +1620,77 @@ class NewCarViewModel @Inject constructor(
         }
 
         quoteJob = viewModelScope.launch {
-            try {
-                when (val saveResult = repository.saveAddonFilter(searchReference, selectedAddOnIds)) {
-                    is Resource.Success -> {
-                        refreshQuotesInPlace()
-                    }
-                    is Resource.Error -> {
-                        isRefreshingQuotesInPlace = false
-                        failQuoteFetch(saveResult.message, openResults = false)
-                    }
-                }
+            val saveResult = try {
+                repository.saveAddonFilter(searchReference, selectedAddOnIds)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                isRefreshingQuotesInPlace = false
-                failQuoteFetch(
-                    e.localizedMessage?.takeIf { it.isNotBlank() } ?: "Unable to save add-ons.",
-                    openResults = false
-                )
+                Resource.Error(e.localizedMessage?.takeIf { it.isNotBlank() } ?: "Unable to save add-ons.")
+            }
+            when (saveResult) {
+                // Starts a new bundle (and replaces quoteJob); this save job ends right after
+                is Resource.Success -> runPremiumQuoteBundle(QuoteBundleTrigger.ADDON_CHANGE)
+                is Resource.Error -> {
+                    isRefreshingQuotesInPlace = false
+                    failQuoteFetch(saveResult.message, openResults = false)
+                }
             }
         }
     }
 
     /**
-     * Re-runs premium_initiate + polling for the current vehicle while the results screen stays
-     * open: the list empties and the existing top spinner / footer loader show until plans arrive.
+     * Results-screen variant sheet: a different variant is only held as pending and the
+     * Re-calculate popup is shown; nothing is committed or fetched until the agent confirms.
      */
-    private fun refreshQuotesInPlace() {
-        // Demo / manual flow has no vahan vehicle to price through premium_initiate
-        val vehicle = vehicleInfo ?: return
-
-        quoteJob?.cancel()
-        cancelPremiumPolling()
-        drainPendingQuoteLoadingEvents()
-        isRefreshingQuotesInPlace = true
+    private fun onQuoteVariantSelected(option: DropdownOption<String>) {
+        val state = _uiState.value
+        val item = state.quoteVariantItems.firstOrNull { it.variantId == option.value }
+        val isSameVariant = item == null || item.variantId.equals(state.variantId, ignoreCase = true)
+        if (isSameVariant) {
+            _uiState.update { it.copy(showVariantSheet = false) }
+            // Same variant after a failed fetch: retry it straight away
+            if (state.quoteState is QuoteFetchState.Error) runPremiumQuoteBundle(QuoteBundleTrigger.VARIANT_CHANGE)
+            return
+        }
         _uiState.update {
             it.copy(
-                quoteState = QuoteFetchState.Loading,
-                premiumInitiate = null,
-                premiumProgress = null,
-                premiumQuoteList = null,
-                quotes = emptyList(),
-                expandedAddOnQuoteIds = emptySet(),
-                premiumPollStatus = PremiumPollStatus.POLLING,
-                errorMessage = null
+                showVariantSheet = false,
+                pendingQuoteVariant = item,
+                activeQuotePopup = QuotePopup.RecalculateVariant
             )
         }
-        startPremiumInitiate(_uiState.value, vehicle, openResults = false)
+    }
+
+    /** Commits the pending variant (the fields premiums depend on) and re-quotes in place. */
+    private fun commitPendingQuoteVariant() {
+        val item = _uiState.value.pendingQuoteVariant
+        _uiState.update { it.copy(activeQuotePopup = null, pendingQuoteVariant = null) }
+        if (item == null) return
+        _uiState.update {
+            it.copy(
+                variant = item.variantName,
+                variantId = item.variantId,
+                fuelId = item.fuelId.ifBlank { it.fuelId },
+                cubicCapacity = item.cubicCapacity,
+                seatingCapacity = item.seatingCapacity,
+                exShowroomPrice = item.exShowroomPrice,
+                selectedVariant = DropdownOption(item.variantId, item.displayLabel),
+                carDetailsSummary = buildCarDetailsSummary(it.make, it.model, item.variantName, it.fuel, item.cubicCapacity)
+            )
+        }
+        runPremiumQuoteBundle(QuoteBundleTrigger.VARIANT_CHANGE)
+    }
+
+    private fun onConfirmQuotePopup() {
+        when (_uiState.value.activeQuotePopup) {
+            QuotePopup.RecalculateVariant -> commitPendingQuoteVariant()
+            null -> Unit
+        }
+    }
+
+    /** X, back press or outside tap: drop whatever the popup was confirming. No API calls. */
+    private fun dismissQuotePopup() {
+        _uiState.update { it.copy(activeQuotePopup = null, pendingQuoteVariant = null) }
     }
 
     /** Error from premium_initiate or the first premium_list_db answer. */
@@ -1599,14 +1703,8 @@ class NewCarViewModel @Inject constructor(
         }
     }
 
-    /**
-     * premium_initiate gave a search reference: poll premium_list_db. The loader stays up only
-     * until the first answer; results then open and keep updating while insurers respond.
-     * Polling runs in [premiumPollJob] so it outlives this loader job; cancelling this job before
-     * the first answer (loader closed) cancels the polling too.
-     */
-    private suspend fun onPremiumInitiated(result: PremiumInitiateResult, openResults: Boolean = true) {
-        cancelPremiumPolling()
+    /** premium_initiate gave a search reference; premium_summary / premium_list_db follow. */
+    private fun onPremiumInitiated(result: PremiumInitiateResult, openResults: Boolean) {
         _uiState.update {
             it.copy(
                 premiumInitiate = result,
@@ -1616,50 +1714,20 @@ class NewCarViewModel @Inject constructor(
                 premiumPollStatus = if (openResults) null else PremiumPollStatus.POLLING
             )
         }
-
-        val searchReference = result.requestUniqueId
-        if (searchReference.isBlank()) {
-            failQuoteFetch("We couldn't start your quotes. Please try again.", openResults)
-            return
-        }
-
-        val firstAnswer = CompletableDeferred<Unit>()
-        val pollJob = viewModelScope.launch {
-            try {
-                var isFirst = true
-                repository.pollPremiumQuotes(searchReference).collect { event ->
-                    when (event) {
-                        is PremiumQuotePollEvent.Failed -> failQuoteFetch(event.message, openResults)
-                        is PremiumQuotePollEvent.Update -> applyPremiumQuotes(result, event, isFirst, openResults)
-                    }
-                    isFirst = false
-                    firstAnswer.complete(Unit)
-                }
-            } finally {
-                firstAnswer.complete(Unit)
-            }
-        }
-        premiumPollJob = pollJob
-        try {
-            firstAnswer.await()
-        } catch (e: CancellationException) {
-            pollJob.cancel()
-            throw e
-        }
     }
 
     /** Binds one premium_list_db snapshot; the first one also opens the results screen. */
     private suspend fun applyPremiumQuotes(
         initiate: PremiumInitiateResult,
-        update: PremiumQuotePollEvent.Update,
+        list: PremiumQuoteList,
+        status: PremiumPollStatus,
         isFirst: Boolean,
         openResults: Boolean = true
     ) {
-        val list = update.quotes
         val quotes = list.quotes.mapIndexed { index, quote -> quote.copy(isRecommended = index == 0) }
         val quoteIds = quotes.map { it.id }.toSet()
         val quoteId = initiate.requestUniqueId
-        val isPolling = update.status == PremiumPollStatus.POLLING
+        val isPolling = status == PremiumPollStatus.POLLING
 
         _uiState.update { current ->
             // Bind IDV min/max and expected IDV from API response
@@ -1705,7 +1773,7 @@ class NewCarViewModel @Inject constructor(
                 },
                 crnNumber = initiate.crn.ifBlank { list.crn },
                 premiumProgress = list.progress.takeIf { isPolling },
-                premiumPollStatus = update.status,
+                premiumPollStatus = status,
                 premiumQuoteList = list,
                 quotes = quotes,
                 draftQuoteFilter = updatedDraftIdv,

@@ -14,6 +14,8 @@ sealed interface NewCarAction {
     // Live Make/Model catalogue (bottom sheet)
     data object OnRetryModelList : NewCarAction
     data object OnRetryFuelVariants : NewCarAction
+    /** Retry beta_GetFuelVariant for the committed model (results-screen variant sheet). */
+    data object OnRetryQuoteVariants : NewCarAction
 
     // Previous / TP insurer sheet opened: (re)load the getPrevInsurer list if it is empty
     data object OnInsurerSheetOpened : NewCarAction
@@ -118,6 +120,10 @@ sealed interface NewCarAction {
     // Quote Controls & CPA Options Actions
     data class OnSelectCpaCoverageOption(val option: CpaCoverageOption) : NewCarAction
     data class OnShowVariantSheet(val show: Boolean) : NewCarAction
+    /** Primary button of NewCarUiState.activeQuotePopup. */
+    data object OnConfirmQuotePopup : NewCarAction
+    /** Close (X), back press or outside tap on the active quote popup. */
+    data object OnDismissQuotePopup : NewCarAction
     data class OnShowQuoteControlInfo(val title: String, val message: String) : NewCarAction
     data object OnDismissQuoteControlInfo : NewCarAction
 }

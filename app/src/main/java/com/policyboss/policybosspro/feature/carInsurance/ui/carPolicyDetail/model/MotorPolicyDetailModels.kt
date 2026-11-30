@@ -49,6 +49,8 @@ data class PremiumBreakupGroup(
 data class PolicyBreakupDetails(
     val insurerName: String,
     val insurerLogoType: String,
+    /** Logo URL from the quote API (`Insurer_Logo_Name_Whatsapp`). */
+    val insurerLogoUrl: String? = null,
     val vehicleInfo: PolicyVehicleInfo,
     /** Own Damage premium with its discounts and NCB; null for TP-only. */
     val baseCoverGroup: PremiumBreakupGroup?,
@@ -185,6 +187,7 @@ data class PolicyBreakupDetails(
             return PolicyBreakupDetails(
                 insurerName = q.insurerName.ifBlank { "Tata AIG" },
                 insurerLogoType = q.insurerLogoType,
+                insurerLogoUrl = q.insurerLogoUrl,
                 vehicleInfo = vehicleInfo,
                 baseCoverGroup = baseCoverGroup,
                 thirdPartyGroup = thirdPartyGroup,

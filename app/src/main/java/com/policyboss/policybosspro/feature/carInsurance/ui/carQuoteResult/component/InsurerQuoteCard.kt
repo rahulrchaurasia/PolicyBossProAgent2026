@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -31,11 +32,16 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,17 +68,17 @@ import com.policyboss.policybosspro.ui.theme.AppColors
 fun InsurerQuoteCard(
     quote: MotorQuote,
     isZextraBundleEnabled: Boolean,
-    isAddOnsExpanded: Boolean,
-    isCompared: Boolean,
-    onToggleAddOnsExpanded: () -> Unit,
-    onToggleAddOn: (String) -> Unit,
+    isAddOnsExpanded: Boolean = false,
+    isCompared: Boolean = false,
+    onToggleAddOnsExpanded: () -> Unit = {},
+    onToggleAddOn: (String) -> Unit = {},
     onToggleCompare: () -> Unit,
     onBuyNowClick: () -> Unit,
     onShareClick: () -> Unit,
     onPolicyDetailsClick: () -> Unit,
     modifier: Modifier = Modifier,
     /** TP-only: no add-ons. */
-    showAddOns: Boolean = true,
+    showAddOns: Boolean = false,
     /** TP-only: no car value (IDV). */
     showIdv: Boolean = true,
     /** Selected add-on keys from the filter; when non-empty, shows price or N/A per insurer. */
@@ -102,46 +108,23 @@ fun InsurerQuoteCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Insurer Logo
-                Box(
-                    modifier = Modifier
-                        .size(width = 46.dp, height = 28.dp)
-                        .border(1.dp, AppColors.Slate200, RoundedCornerShape(6.dp))
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color.White)
-                        .padding(2.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (!quote.insurerLogoUrl.isNullOrBlank()) {
-                        AsyncImage(
-                            model = quote.insurerLogoUrl,
-                            contentDescription = quote.insurerName,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.size(width = 38.dp, height = 22.dp)
-                        )
-                    } else {
-                        val logoRes = when (quote.insurerLogoType.lowercase()) {
-                            "acko" -> R.drawable.ic_acko_logo
-                            "tata" -> R.drawable.img_tata
-                            else -> R.drawable.ic_acko_logo
-                        }
-                        Image(
-                            painter = painterResource(logoRes),
-                            contentDescription = quote.insurerName,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.size(width = 38.dp, height = 22.dp)
-                        )
-                    }
-                }
+                // Insurer Logo: Insurer_Logo_Name_Whatsapp URL from the API, else initials
+                InsurerLogo(
+                    logoUrl = quote.insurerLogoUrl,
+                    insurerName = quote.insurerName
+                )
 
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(12.dp))
 
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
+                    // Insurer_Code (falls back to Insurer_Name in the mapper)
                     Text(
                         text = quote.insurerName,
-                        fontSize = 15.sp,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AppColors.Slate900
+                        color = AppColors.Slate900,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     if (!quote.planName.isNullOrBlank()) {
                         Text(
@@ -156,106 +139,46 @@ fun InsurerQuoteCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Premium & Brokerage Section
-            if (isZextraBundleEnabled) {
-                // Zextra Bundle is ON: Shows discount badge
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = "Premium",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = AppColors.Slate500
+            // Premium Row (SpaceBetween: "Premium" on Left, Amount on Right)
+            val displayPremium = quote.effectivePremium(isZextraBundleEnabled)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Premium",
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = AppColors.TextPrimary
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (quote.originalPremium != null) {
-                            Text(
-                                text = "₹${MotorQuote.formatIndianCurrency(quote.originalPremium)}",
-                                style = TextStyle(textDecoration = TextDecoration.LineThrough),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Normal,
-                                color = AppColors.Slate400
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                        }
-                        Text(
-                            text = "₹${MotorQuote.formatIndianCurrency(quote.finalPremium)}",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = AppColors.Slate900
-                        )
-                    }
+                )
 
-                    if (quote.zextraDiscountAmount != null) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(Color(0xFFEEF4FF))
-                                .padding(horizontal = 8.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Reduced by ₹${quote.zextraDiscountAmount} with Zextra ↓",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF3538CD)
-                            )
-                        }
-                    }
-                }
-            } else {
-                // Zextra Bundle is OFF: Shows simple Premium on left and Brokerage on right
+                Text(
+                    text = "₹${MotorQuote.formatIndianCurrency(displayPremium)}",
+                    style = MaterialTheme.typography.headlineLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = AppColors.TextPrimary
+                    )
+                )
+            }
+
+            if (quote.zextraDiscountAmount != null && isZextraBundleEnabled) {
+                Spacer(modifier = Modifier.height(4.dp))
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color(0xFFEEF4FF))
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text(
-                            text = "Premium",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = AppColors.Slate500
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "₹${MotorQuote.formatIndianCurrency(quote.effectivePremium(false))}",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = AppColors.Slate900
-                        )
-                    }
-
-                    if (quote.totalEarnings > 0) Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = "Brokerage",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = AppColors.Slate500
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(Color(0xFFFEF3C7))
-                                .padding(horizontal = 8.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Image(
-                                painter = painterResource(R.drawable.img_gold_coin),
-                                contentDescription = "Brokerage",
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = MotorQuote.formatIndianCurrency(quote.effectiveEarnings(false)),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = AppColors.Slate900
-                            )
-                        }
-                    }
+                    Text(
+                        text = "Reduced by ₹${quote.zextraDiscountAmount} with Zextra ↓",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF3538CD)
+                    )
                 }
             }
 
@@ -522,7 +445,7 @@ fun InsurerQuoteCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Tier 1 — Highlighted Car Value (IDV) Box (Full Width); hidden when there is no IDV (TP-only)
+                // Tier 1 — Highlighted Car Value (IDV) Box (Full Width with SpaceBetween Alignment); hidden when there is no IDV (TP-only)
                 if (showIdv) Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -531,10 +454,14 @@ fun InsurerQuoteCard(
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        // Row 1: Primary IDV Line
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        // Row 1: Primary IDV Line (Label Left, Amount Right)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
-                                text = "Car Value (IDV) : ",
+                                text = "Car Value (IDV) :",
                                 fontSize = 13.5.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = AppColors.TextSecondary
@@ -547,23 +474,33 @@ fun InsurerQuoteCard(
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
 
-                        // Row 2: IDV Min-Max Range Line
+                        // Row 2: IDV Min-Max Range Line (Label Left, Range Right)
                         val minIdvStr = MotorQuote.formatIndianCurrency(quote.minIdv)
                         val maxIdvStr = MotorQuote.formatIndianCurrency(quote.maxIdv)
-                        Text(
-                            text = "IDV From : ₹$minIdvStr  To : ₹$maxIdvStr",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = AppColors.TextSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "IDV Range :",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = AppColors.TextSecondary
+                            )
+                            Text(
+                                text = "₹$minIdvStr to ₹$maxIdvStr",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = AppColors.TextSecondary
+                            )
+                        }
                     }
                 }
 
-                // Tier 2 — Zextra Switch Cover Row (Styled Gradient Strip)
+                // Tier 2 — Zextra Switch Cover Row (Rich Gradient Strip matching CRN badge)
                 AnimatedVisibility(
                     visible = isZextraBundleEnabled && quote.zextraSwitchCoverPrice > 0,
                     enter = fadeIn() + expandVertically(),
@@ -576,8 +513,9 @@ fun InsurerQuoteCard(
                             .background(
                                 brush = Brush.horizontalGradient(
                                     colors = listOf(
-                                        Color(0xFF4592FA), // Vibrant Blue
-                                        Color(0xFF6B8AFF)  // Soft Indigo/Blue
+                                        Color(0xFF1D4ED8), // Deep Royal Blue (matches CRN Badge start)
+                                        Color(0xFF3B82F6), // Vibrant Electric Blue
+                                        Color(0xFF7C3AED)  // Rich Violet/Purple (matches Image 1 end)
                                     )
                                 )
                             )
@@ -713,6 +651,54 @@ fun InsurerQuoteCard(
                     color = AppColors.Slate700
                 )
             }
+        }
+    }
+}
+
+private fun insurerInitials(name: String): String =
+    name.split(' ', '-', '_')
+        .filter { it.isNotBlank() && it.first().isLetter() }
+        .take(2)
+        .joinToString("") { it.first().uppercase() }
+        .ifBlank { "?" }
+
+/**
+ * Rounded-square logo tile (as in the insurer header design).
+ * The logo always comes from the API (`Insurer_Logo_Name_Whatsapp`); no bundled insurer logos are used.
+ * If the URL is missing or fails to load, the insurer's initials are shown instead.
+ */
+@Composable
+private fun InsurerLogo(
+    logoUrl: String?,
+    insurerName: String,
+    modifier: Modifier = Modifier
+) {
+    val url = logoUrl?.trim()?.replace(" ", "%20")?.takeIf { it.isNotEmpty() }
+    var urlFailed by remember(url) { mutableStateOf(false) }
+
+    Box(
+        modifier = modifier
+            .size(56.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White)
+            .border(1.dp, AppColors.Slate200, RoundedCornerShape(12.dp))
+            .padding(6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        when {
+            url != null && !urlFailed -> AsyncImage(
+                model = url,
+                contentDescription = insurerName,
+                contentScale = ContentScale.Fit,
+                onError = { urlFailed = true },
+                modifier = Modifier.fillMaxSize()
+            )
+            else -> Text(
+                text = insurerInitials(insurerName),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = AppColors.PrimaryBlue
+            )
         }
     }
 }

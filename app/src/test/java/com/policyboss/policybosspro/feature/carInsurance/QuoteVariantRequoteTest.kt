@@ -4,8 +4,16 @@ import com.policyboss.policybosspro.core.Resource
 import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteRequest
 import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteResponse
 import com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode
+import com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption
 import com.policyboss.policybosspro.feature.carInsurance.model.CarVariantItem
 import com.policyboss.policybosspro.feature.carInsurance.model.FuelVariantCatalog
+import com.policyboss.policybosspro.feature.carInsurance.model.FuelVariantState
+import com.policyboss.policybosspro.feature.carInsurance.model.QuotePopup
+import com.policyboss.policybosspro.feature.carInsurance.data.mapper.buildPremiumInitiateRequest
+import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumInitiateRequest
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import java.time.LocalDate
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarAction
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiEvent
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumInitiateInput
@@ -75,6 +83,64 @@ class QuoteVariantRequoteTest {
         vm.onAction(NewCarAction.OnQuoteNavigationHandled)
     }
 
+    /** Fake whose beta_GetFuelVariant answers come from [answers] in order; the last repeats. */
+    private fun variantRepository(vararg answers: Resource<FuelVariantCatalog>): FakeCarInsuranceRepository {
+        var call = 0
+        return object : FakeCarInsuranceRepository(
+            fuelVariants = { _, _ -> answers[(call++).coerceAtMost(answers.lastIndex)] }
+        ) {
+            override suspend fun getCarQuotes(request: CarQuoteRequest): Resource<CarQuoteResponse> =
+                error("car-number journey must not call getCarQuotes")
+        }
+    }
+
+    @Test
+    fun `Get Quotes refetches variants when the post-vahan prefetch failed`() = runTest {
+        val repo = variantRepository(Resource.Error("Network down"), Resource.Success(seltosCatalog))
+        val vm = NewCarViewModel(repo)
+
+        vm.initForMode(entryMode = CarEntryMode.WITH_CAR_NUMBER, carNumber = "RJ14-1234")
+        advanceUntilIdle()
+        assertEquals(1, repo.fuelVariantCalls.size)
+        assertTrue(vm.uiState.value.quoteVariantLoadState is FuelVariantState.Error)
+
+        vm.onAction(NewCarAction.OnGetQuotesClick)
+        advanceUntilIdle()
+
+        assertEquals(2, repo.fuelVariantCalls.size)
+        assertEquals(FuelVariantState.Success, vm.uiState.value.quoteVariantLoadState)
+        assertEquals(listOf("SELTOS_PLUS_1.5_GTX_AT", "6917", "6918"), vm.uiState.value.quoteVariantOptions.map { it.value })
+    }
+
+    @Test
+    fun `Get Quotes does not refetch variants already loaded after vahan`() = runTest {
+        val repo = variantRepository(Resource.Success(seltosCatalog))
+        val vm = NewCarViewModel(repo)
+
+        openResults(vm)
+
+        assertEquals(1, repo.fuelVariantCalls.size)
+        assertEquals(FuelVariantState.Success, vm.uiState.value.quoteVariantLoadState)
+    }
+
+    @Test
+    fun `variant sheet keeps the committed variant on error and retries for the committed model`() = runTest {
+        val repo = variantRepository(Resource.Error("Network down"))
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+
+        val failed = vm.uiState.value
+        assertEquals(FuelVariantState.Error("Network down"), failed.quoteVariantLoadState)
+        assertEquals(listOf("SELTOS_PLUS_1.5_GTX_AT"), failed.quoteVariantOptions.map { it.value })
+
+        val callsBefore = repo.fuelVariantCalls.size
+        vm.onAction(NewCarAction.OnRetryQuoteVariants)
+        advanceUntilIdle()
+
+        assertEquals(callsBefore + 1, repo.fuelVariantCalls.size)
+        assertEquals(failed.modelId, repo.fuelVariantCalls.last().first)
+    }
+
     @Test
     fun `sheet lists the fuel-variant catalogue for the committed fuel with the vahan variant selected`() = runTest {
         val vm = NewCarViewModel(repository())
@@ -106,10 +172,23 @@ class QuoteVariantRequoteTest {
         vm.onAction(NewCarAction.OnShowVariantSheet(true))
         advanceUntilIdle()
         vm.onAction(NewCarAction.OnVariantSelected(DropdownOption("6917", "HTK PLUS 1.5 MT (1493CC)")))
+        advanceUntilIdle()
 
-        // Immediately: list cleared, results-screen loaders on, sheet closed
+        // Pick only: sheet closed, Re-calculate popup up, nothing committed or fetched yet
+        val pending = vm.uiState.value
+        assertFalse(pending.showVariantSheet)
+        assertEquals(QuotePopup.RecalculateVariant, pending.activeQuotePopup)
+        assertEquals("6917", pending.pendingQuoteVariant?.variantId)
+        assertEquals("SELTOS_PLUS_1.5_GTX_AT", pending.variantId)
+        assertEquals(1, repo.premiumInitiateInputs.size)
+        assertEquals(2, pending.quotes.size)
+
+        vm.onAction(NewCarAction.OnConfirmQuotePopup)
+
+        // Immediately: list cleared, results-screen loaders on, popup closed
         val refreshing = vm.uiState.value
-        assertFalse(refreshing.showVariantSheet)
+        assertEquals(null, refreshing.activeQuotePopup)
+        assertEquals(null, refreshing.pendingQuoteVariant)
         assertEquals("HTK PLUS 1.5 MT", refreshing.variant)
         assertEquals("6917", refreshing.variantId)
         assertEquals("5", refreshing.seatingCapacity)
@@ -150,9 +229,159 @@ class QuoteVariantRequoteTest {
         val vm = NewCarViewModel(repository())
         openResults(vm)
         vm.onAction(NewCarAction.OnVariantSelected(DropdownOption("6917", "HTK PLUS 1.5 MT (1493CC)")))
+        vm.onAction(NewCarAction.OnConfirmQuotePopup)
         advanceUntilIdle()
         assertEquals("HTK PLUS 1.5 MT (1493CC)", vm.uiState.value.quoteVariantDisplayText)
         assertEquals(vm.uiState.value.selectedQuoteVariantOption?.label, vm.uiState.value.quoteVariantDisplayText)
+    }
+
+    @Test
+    fun `dismissing the Re-calculate popup keeps the old variant and quotes without any API call`() = runTest {
+        val repo = repository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        val before = vm.uiState.value
+        val apiCallsBefore = repo.quoteApiCalls.toList()
+
+        vm.onAction(NewCarAction.OnVariantSelected(DropdownOption("6917", "HTK PLUS 1.5 MT (1493CC)")))
+        advanceUntilIdle()
+        assertEquals(QuotePopup.RecalculateVariant, vm.uiState.value.activeQuotePopup)
+
+        vm.onAction(NewCarAction.OnDismissQuotePopup)
+        advanceUntilIdle()
+
+        val after = vm.uiState.value
+        assertEquals(null, after.activeQuotePopup)
+        assertEquals(null, after.pendingQuoteVariant)
+        assertEquals(before.variantId, after.variantId)
+        assertEquals(before.variant, after.variant)
+        assertEquals(before.quotes, after.quotes)
+        assertEquals(apiCallsBefore, repo.quoteApiCalls)
+    }
+
+    @Test
+    fun `confirming runs the bundle once in order initiate, summary, list`() = runTest {
+        val repo = repository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        assertEquals(listOf("initiate", "summary", "list"), repo.quoteApiCalls)
+
+        vm.onAction(NewCarAction.OnVariantSelected(DropdownOption("6917", "HTK PLUS 1.5 MT (1493CC)")))
+        vm.onAction(NewCarAction.OnConfirmQuotePopup)
+        advanceUntilIdle()
+
+        assertEquals(listOf("initiate", "summary", "list", "initiate", "summary", "list"), repo.quoteApiCalls)
+        assertEquals(listOf("SRN-11380001", "SRN-11380001"), repo.premiumSummarySearches)
+    }
+
+    @Test
+    fun `premium_initiate request sends crn 0 on the first quote and on a re-quote`() = runTest {
+        val repo = repository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        // The first response returned a CRN; it must not leak into the next request
+        assertEquals("11380001", vm.uiState.value.crnNumber)
+
+        vm.onAction(NewCarAction.OnVariantSelected(DropdownOption("6917", "HTK PLUS 1.5 MT (1493CC)")))
+        vm.onAction(NewCarAction.OnConfirmQuotePopup)
+        advanceUntilIdle()
+
+        assertEquals(2, repo.premiumInitiateInputs.size)
+        repo.premiumInitiateInputs.forEach { input ->
+            val request = buildPremiumInitiateRequest(input, ssId = "150253", appVersion = "test", today = LocalDate.of(2026, 11, 27))
+            val json = testJson.encodeToJsonElement(PremiumInitiateRequest.serializer(), request).jsonObject
+            assertEquals(JsonPrimitive(0), json["crn"])
+        }
+    }
+
+    /** Repository whose premium_list_db answer carries an IDV range of 3 to 5 lakh. */
+    private fun idvRepository() = object : FakeCarInsuranceRepository(
+        fuelVariants = { _, _ -> Resource.Success(seltosCatalog) },
+        premiumQuotes = { srn -> Resource.Success(samplePremiumQuoteList(srn).copy(minIdv = 300_000, maxIdv = 500_000)) }
+    ) {
+        override suspend fun getCarQuotes(request: CarQuoteRequest): Resource<CarQuoteResponse> =
+            error("car-number journey must not call getCarQuotes")
+    }
+
+    @Test
+    fun `applying a new IDV re-quotes in place through the bundle with that IDV`() = runTest {
+        val repo = idvRepository()
+        val vm = NewCarViewModel(repo)
+        val loadingEvents = mutableListOf<QuoteLoadingUiEvent>()
+        val loadingJob = launch { vm.quoteLoadingEvent.collect { loadingEvents.add(it) } }
+        openResults(vm)
+        assertEquals(listOf("initiate", "summary", "list"), repo.quoteApiCalls)
+
+        vm.onAction(NewCarAction.OnUpdateDraftIdv(400_000f))
+        vm.onAction(NewCarAction.ApplyFilter)
+        advanceUntilIdle()
+
+        assertEquals(listOf("initiate", "summary", "list", "initiate", "summary", "list"), repo.quoteApiCalls)
+        assertEquals(400_000, repo.premiumInitiateInputs.last().vehicleExpectedIdv)
+        assertTrue(vm.uiState.value.quoteState is QuoteFetchState.Success)
+        // Still on the results screen: no second navigation
+        assertEquals(1, loadingEvents.count { it is QuoteLoadingUiEvent.NavigateToQuotes })
+        loadingJob.cancel()
+    }
+
+    @Test
+    fun `applying the filter with the IDV unchanged makes no quote API call`() = runTest {
+        val repo = idvRepository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        val callsBefore = repo.quoteApiCalls.toList()
+
+        vm.onAction(NewCarAction.ApplyFilter)
+        advanceUntilIdle()
+
+        assertEquals(callsBefore, repo.quoteApiCalls)
+    }
+
+    @Test
+    fun `switching to Insurer CPA re-quotes in place with is_paod on`() = runTest {
+        val repo = idvRepository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        assertEquals(CpaCoverageOption.ZEXTRA_SWITCH, vm.uiState.value.cpaCoverageOption)
+        assertFalse(repo.premiumInitiateInputs.last().isPaOd)
+
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.INSURER_CPA))
+        advanceUntilIdle()
+
+        assertEquals(listOf("initiate", "summary", "list", "initiate", "summary", "list"), repo.quoteApiCalls)
+        assertTrue(repo.premiumInitiateInputs.last().isPaOd)
+        assertTrue(vm.uiState.value.quoteState is QuoteFetchState.Success)
+    }
+
+    @Test
+    fun `leaving Insurer CPA re-quotes in place with is_paod off`() = runTest {
+        val repo = idvRepository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.INSURER_CPA))
+        advanceUntilIdle()
+        val callsBefore = repo.quoteApiCalls.size
+
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.NO_CPA))
+        advanceUntilIdle()
+
+        assertEquals(listOf("initiate", "summary", "list"), repo.quoteApiCalls.drop(callsBefore))
+        assertFalse(repo.premiumInitiateInputs.last().isPaOd)
+    }
+
+    @Test
+    fun `Zextra to No CPA keeps is_paod off and makes no quote API call`() = runTest {
+        val repo = idvRepository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        val callsBefore = repo.quoteApiCalls.toList()
+
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.NO_CPA))
+        advanceUntilIdle()
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.ZEXTRA_SWITCH))
+        advanceUntilIdle()
+
+        assertEquals(callsBefore, repo.quoteApiCalls)
     }
 
     @Test
@@ -184,6 +413,7 @@ class QuoteVariantRequoteTest {
         val formJob = launch { vm.uiEvent.collect { formEvents.add(it) } }
 
         vm.onAction(NewCarAction.OnVariantSelected(DropdownOption("6918", "GTX PLUS 1.5 AT (1493CC)")))
+        vm.onAction(NewCarAction.OnConfirmQuotePopup)
         advanceUntilIdle()
 
         val state = vm.uiState.value
@@ -207,6 +437,7 @@ class QuoteVariantRequoteTest {
         openResults(vm)
 
         vm.onAction(NewCarAction.OnVariantSelected(DropdownOption("6918", "GTX PLUS 1.5 AT (1493CC)")))
+        vm.onAction(NewCarAction.OnConfirmQuotePopup)
         advanceUntilIdle()
         vm.onAction(NewCarAction.OnLeaveQuoteResults)
         advanceUntilIdle()

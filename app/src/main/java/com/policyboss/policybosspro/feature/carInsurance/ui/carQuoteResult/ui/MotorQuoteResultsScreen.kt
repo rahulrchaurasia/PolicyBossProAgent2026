@@ -49,13 +49,14 @@ import androidx.compose.ui.unit.sp
 import com.policyboss.policybosspro.R
 import com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode
 import com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption
+import com.policyboss.policybosspro.feature.carInsurance.model.FuelVariantState
+import androidx.compose.material3.CircularProgressIndicator
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuote
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarAction
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiState
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.FilterCategory
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.FeedbackDialog
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.FilterBottomSheet
-import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.DeclinedInsurersCard
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.QuoteFetchTimedOutNote
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.QuoteFetchingFooter
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.InsurerQuoteCard
@@ -64,6 +65,8 @@ import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.compo
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.QuoteValidityBanner
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.SortBottomSheet
 import com.policyboss.policybosspro.ui.components.bottomSheet.AppSearchableBottomSheet
+import com.policyboss.policybosspro.ui.components.dialog.AppConfirmPopup
+import androidx.compose.runtime.key
 import com.policyboss.policybosspro.ui.theme.AppColors
 
 @Composable
@@ -381,16 +384,6 @@ fun MotorQuoteResultsScreen(
                         )
                     }
                 }
-
-                // Insurers that could not quote (premium_list_db errors)
-                if (uiState.declinedInsurers.isNotEmpty()) {
-                    item(key = "declined_insurers") {
-                        DeclinedInsurersCard(
-                            insurers = uiState.declinedInsurers,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-                        )
-                    }
-                }
             }
 
             // Floating Headset Support Button on Right Edge (matches mockup)
@@ -454,8 +447,37 @@ fun MotorQuoteResultsScreen(
             onItemSelected = { option ->
                 onAction(NewCarAction.OnVariantSelected(option))
             },
-            onDismiss = { onAction(NewCarAction.OnShowVariantSheet(false)) }
+            onDismiss = { onAction(NewCarAction.OnShowVariantSheet(false)) },
+            headerContent = when (val loadState = uiState.quoteVariantLoadState) {
+                is FuelVariantState.Loading -> {
+                    { VariantSheetLoadingRow() }
+                }
+                is FuelVariantState.Error -> {
+                    {
+                        VariantSheetErrorRow(
+                            message = loadState.message,
+                            onRetry = { onAction(NewCarAction.OnRetryQuoteVariants) }
+                        )
+                    }
+                }
+                else -> null
+            }
         )
+    }
+
+    // Confirm popup (texts in QuotePopup), e.g. Re-calculate after a variant change
+    uiState.activeQuotePopup?.let { popup ->
+        // key: a new popup gets a fresh entry animation
+        key(popup) {
+            AppConfirmPopup(
+                title = popup.title,
+                message = popup.message,
+                confirmLabel = popup.confirmLabel,
+                iconRes = popup.iconRes,
+                onConfirm = { onAction(NewCarAction.OnConfirmQuotePopup) },
+                onDismiss = { onAction(NewCarAction.OnDismissQuotePopup) }
+            )
+        }
     }
 
     // Quote Control Info Dialog (IDV, Addons, CPA)
@@ -486,6 +508,46 @@ fun MotorQuoteResultsScreen(
             containerColor = Color.White,
             shape = RoundedCornerShape(16.dp)
         )
+    }
+}
+
+/** Variant sheet: the catalogue is still loading; the committed variant stays selectable. */
+@Composable
+private fun VariantSheetLoadingRow() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        CircularProgressIndicator(
+            modifier = Modifier.size(16.dp),
+            strokeWidth = 2.dp,
+            color = AppColors.PrimaryBlue
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(text = "Loading variants…", fontSize = 13.sp, color = AppColors.TextSecondary)
+    }
+}
+
+/** Variant sheet: beta_GetFuelVariant failed; only the committed variant is listed. */
+@Composable
+private fun VariantSheetErrorRow(message: String, onRetry: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = message.ifBlank { "Couldn't load variants." },
+            fontSize = 13.sp,
+            color = AppColors.TextSecondary,
+            modifier = Modifier.weight(1f)
+        )
+        TextButton(onClick = onRetry) {
+            Text(text = "Retry", fontWeight = FontWeight.SemiBold, color = AppColors.PrimaryBlue)
+        }
     }
 }
 

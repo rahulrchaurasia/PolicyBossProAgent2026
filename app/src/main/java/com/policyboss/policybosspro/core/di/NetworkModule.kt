@@ -5,10 +5,12 @@ import com.policyboss.policybosspro.BuildConfig
 import com.policyboss.policybosspro.core.network.ConnectivityObserver
 import com.policyboss.policybosspro.core.network.NetworkConnectivityObserver
 import com.policyboss.policybosspro.core.network.NetworkConstants
+import com.policyboss.policybosspro.core.network.QuoteRequestIdentityInterceptor
 import com.policyboss.policybosspro.feature.carInsurance.data.api.CarInsuranceApi
 import com.policyboss.policybosspro.feature.login.data.api.LoginApi
 import com.policyboss.policybosspro.feature.register.data.api.RegisterApi
 import com.policyboss.policybosspro.feature.syncContact.data.api.SyncContactApi
+import com.policyboss.policybosspro.utils.DeviceIdProvider
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -37,7 +39,7 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideOkHttpClient(): OkHttpClient {
+    fun provideOkHttpClient(deviceIdProvider: DeviceIdProvider, json: Json): OkHttpClient {
         // Bodies carry OTPs, PII and contact uploads: log them only in debug builds.
         val loggingInterceptor = HttpLoggingInterceptor().apply {
             level = if (BuildConfig.DEBUG) {
@@ -47,7 +49,13 @@ object NetworkModule {
             }
             redactHeader("token")
         }
+        // source + device_id on every quote / vehicle API call (before logging, so logs show them)
+        val quoteIdentityInterceptor = QuoteRequestIdentityInterceptor(
+            resolveDeviceId = { deviceIdProvider.getDeviceId() },
+            json = json
+        )
         return OkHttpClient.Builder()
+            .addInterceptor(quoteIdentityInterceptor)
             .addInterceptor(loggingInterceptor)
             .connectTimeout(NetworkConstants.CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .readTimeout(NetworkConstants.READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)

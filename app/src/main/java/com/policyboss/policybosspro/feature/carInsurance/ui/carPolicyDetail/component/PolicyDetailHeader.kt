@@ -1,6 +1,6 @@
 package com.policyboss.policybosspro.feature.carInsurance.ui.carPolicyDetail.component
 
-import androidx.compose.foundation.Image
+import coil3.compose.AsyncImage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +24,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,20 +35,19 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.policyboss.policybosspro.R
 import com.policyboss.policybosspro.ui.theme.AppColors
 
 @Composable
 fun PolicyDetailHeader(
     crnNumber: String,
     insurerName: String,
-    insurerLogoType: String,
+    /** Logo URL from the quote API (`Insurer_Logo_Name_Whatsapp`); the name is shown if it is missing or fails. */
+    insurerLogoUrl: String?,
     isInfoExpanded: Boolean,
     onToggleInfo: () -> Unit,
     onCloseClick: () -> Unit,
@@ -90,12 +93,9 @@ fun PolicyDetailHeader(
                     )
                 }
 
-                // Center: Insurer Logo (Cleanly centered with zero CRN overlap)
-                val logoRes = when {
-                    insurerLogoType.contains("tata", ignoreCase = true) || insurerName.contains("tata", ignoreCase = true) -> R.drawable.img_tata
-                    insurerLogoType.contains("acko", ignoreCase = true) || insurerName.contains("acko", ignoreCase = true) -> R.drawable.ic_acko_logo
-                    else -> R.drawable.img_tata
-                }
+                // Center: Insurer Logo from the API (Cleanly centered with zero CRN overlap)
+                val logoUrl = insurerLogoUrl?.trim()?.replace(" ", "%20")?.takeIf { it.isNotEmpty() }
+                var logoFailed by remember(logoUrl) { mutableStateOf(false) }
 
                 Box(
                     modifier = Modifier
@@ -103,14 +103,26 @@ fun PolicyDetailHeader(
                         .padding(horizontal = 12.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Image(
-                        painter = painterResource(logoRes),
-                        contentDescription = "$insurerName Logo",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .height(32.dp)
-                            .defaultMinSize(minWidth = 60.dp)
-                    )
+                    if (logoUrl != null && !logoFailed) {
+                        AsyncImage(
+                            model = logoUrl,
+                            contentDescription = "$insurerName Logo",
+                            contentScale = ContentScale.Fit,
+                            onError = { logoFailed = true },
+                            modifier = Modifier
+                                .height(32.dp)
+                                .defaultMinSize(minWidth = 60.dp)
+                        )
+                    } else {
+                        Text(
+                            text = insurerName,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AppColors.Slate900,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
 
                 // Right: Close Button
@@ -181,7 +193,7 @@ private fun PolicyDetailHeaderPreview() {
         PolicyDetailHeader(
             crnNumber = "12682505",
             insurerName = "Tata AIG",
-            insurerLogoType = "tata",
+            insurerLogoUrl = null,
             isInfoExpanded = false,
             onToggleInfo = {},
             onCloseClick = {}
@@ -189,7 +201,7 @@ private fun PolicyDetailHeaderPreview() {
         PolicyDetailHeader(
             crnNumber = "12682505",
             insurerName = "Tata AIG",
-            insurerLogoType = "tata",
+            insurerLogoUrl = null,
             isInfoExpanded = true,
             onToggleInfo = {},
             onCloseClick = {}
