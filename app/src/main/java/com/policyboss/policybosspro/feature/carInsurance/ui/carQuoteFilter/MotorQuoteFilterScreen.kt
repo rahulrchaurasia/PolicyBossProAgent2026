@@ -177,11 +177,15 @@ private fun MotorQuoteFilterScreenTpPreview() {
     )
 }
 
-@Preview(name = "Filter - Company Registration", showBackground = true, widthDp = 375, heightDp = 812)
+@Preview(name = "Filter - Company Registration (Additional Cover)", showBackground = true, widthDp = 375, heightDp = 812)
 @Composable
 private fun MotorQuoteFilterScreenCompanyPreview() {
     MotorQuoteFilterScreen(
-        uiState = NewCarUiState(ownershipType = com.policyboss.policybosspro.feature.carInsurance.model.OwnershipType.COMPANY),
+        uiState = NewCarUiState(
+            policyType = PolicyType.COMPREHENSIVE,
+            ownershipType = com.policyboss.policybosspro.feature.carInsurance.model.OwnershipType.COMPANY,
+            selectedFilterCategory = FilterCategory.ADDITIONAL_COVER
+        ),
         onAction = {},
         onCloseClick = {},
         onApplyClick = {}

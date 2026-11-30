@@ -100,15 +100,28 @@ data class QuoteFilterState(
 
     /** Filters visible in TP-only mode: liability covers and un-named passenger cover. */
     val additionalCoverFilterCount: Int
-        get() = selectedLiabilityCoverIds.size +
+        get() = additionalCoverFilterCount(isCompany = false)
+
+    fun additionalCoverFilterCount(isCompany: Boolean): Int {
+        val visibleLiabilityCount = if (isCompany) {
+            (selectedLiabilityCoverIds - "owner_driver_pa").size
+        } else {
+            selectedLiabilityCoverIds.size
+        }
+        return visibleLiabilityCount +
             if (!selectedUnNamedPassengerCover.isNullOrBlank() && selectedUnNamedPassengerCover != "No") 1 else 0
+    }
 
     val accessoriesFilterCount: Int
         get() = (if (isElectricalActive) 1 else 0) + (if (isNonElectricalActive) 1 else 0)
 
     /** Count for the Apply button; TP-only counts just Additional Cover, OD-only excludes liability/passenger. */
-    fun activeFilterCount(additionalCoverOnly: Boolean, odOnly: Boolean = false): Int = when {
-        additionalCoverOnly -> additionalCoverFilterCount
+    fun activeFilterCount(
+        additionalCoverOnly: Boolean,
+        odOnly: Boolean = false,
+        isCompany: Boolean = false
+    ): Int = when {
+        additionalCoverOnly -> additionalCoverFilterCount(isCompany = isCompany)
         odOnly -> {
             var count = 0
             if (isIdvActive) count++
@@ -119,7 +132,10 @@ data class QuoteFilterState(
             if (voluntaryExcess != "No") count++
             count
         }
-        else -> activeFilterCount
+        else -> {
+            val base = activeFilterCount
+            if (isCompany && selectedLiabilityCoverIds.contains("owner_driver_pa")) base - 1 else base
+        }
     }
 
     /** Additional Cover cleared, every other category untouched (Reset in TP-only mode). */

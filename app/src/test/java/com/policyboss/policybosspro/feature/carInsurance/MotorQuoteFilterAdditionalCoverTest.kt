@@ -286,4 +286,28 @@ class MotorQuoteFilterAdditionalCoverTest {
         // Only electrical accessory (15,000) is counted; hidden liability & passenger covers are excluded
         assertEquals(1, odState.draftFilterCount)
     }
+
+    @Test
+    fun `Comprehensive Company excludes hidden owner_driver_pa from activeFilterCount`() {
+        val filterWithOwnerPa = QuoteFilterState(
+            isIdvExplicitlyChanged = false,
+            selectedAddOnIds = emptySet(),
+            selectedLiabilityCoverIds = setOf("owner_driver_pa", "paid_driver_liability"),
+            selectedUnNamedPassengerCover = "No",
+            electricalAccessoriesAmount = "0",
+            nonElectricalAccessoriesAmount = "0",
+            antiTheftDevice = false,
+            payAsYouDrive = false,
+            voluntaryExcess = "No"
+        )
+        val companyState = com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiState(
+            policyType = com.policyboss.policybosspro.feature.carInsurance.model.PolicyType.COMPREHENSIVE,
+            ownershipType = com.policyboss.policybosspro.feature.carInsurance.model.OwnershipType.COMPANY,
+            draftQuoteFilter = filterWithOwnerPa
+        )
+        assertEquals(3, companyState.visibleAdditionalCoverItems.size)
+        assertFalse(companyState.visibleAdditionalCoverItems.any { it.id == "owner_driver_pa" })
+        // Only paid_driver_liability is counted; hidden owner_driver_pa is excluded
+        assertEquals(1, companyState.draftFilterCount)
+    }
 }
