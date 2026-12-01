@@ -34,7 +34,6 @@ import com.policyboss.policybosspro.feature.carInsurance.model.NavigationDirecti
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarAction
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiEvent
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiState
-import com.policyboss.policybosspro.feature.carInsurance.model.sendsInsurerCpa
 import com.policyboss.policybosspro.feature.carInsurance.model.OwnershipType
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumInitiateResult
 import com.policyboss.policybosspro.feature.carInsurance.model.VehicleInfoDomain
@@ -1272,8 +1271,8 @@ class NewCarViewModel @Inject constructor(
                 } else if (additionalCoverChanged) {
                     runPremiumQuoteBundle(QuoteBundleTrigger.ADDITIONAL_COVER_CHANGE)
                 } else if (newState.hasQuotesOnScreen()) {
-                    // Nothing that prices the quotes changed: confirm instead of a fake loader
-                    showQuotesUpdatedNotice("Quotes are up to date")
+                    // Always re-quote on ApplyFilter even when Add-ons, IDV, and Additional Covers did not change
+                    runPremiumQuoteBundle(QuoteBundleTrigger.FILTER_APPLY)
                 }
             }
 
@@ -1472,7 +1471,9 @@ class NewCarViewModel @Inject constructor(
         ADDON_CHANGE,
         /** Results-screen additional cover change (liability / passenger / accessories): re-quote in place. */
         ADDITIONAL_COVER_CHANGE,
-        /** Results-screen CPA change that turns Insurer CPA (is_paod) on or off: re-quote in place. */
+        /** Results-screen Filter Apply with discounts or unchanged pricing fields: re-quote in place. */
+        FILTER_APPLY,
+        /** Results-screen CPA change (Zextra Switch / No CPA / Insurer CPA): re-quote in place. */
         CPA_CHANGE
     }
 
@@ -1693,11 +1694,9 @@ class NewCarViewModel @Inject constructor(
 
     /**
      * Applies a CPA choice: notice text, owner_driver_pa liability cover, and an in-place
-     * re-quote when is_paod changes. Callers decide whether a consent popup comes first.
+     * re-quote via [runPremiumQuoteBundle]. Callers decide whether a consent popup comes first.
      */
     private fun applyCpaCoverageOption(option: CpaCoverageOption) {
-        // is_paod (Insurer CPA in the premium) is the only CPA value premium_initiate sends
-        val sentPaOdBefore = _uiState.value.sendsInsurerCpa()
         _uiState.update { current ->
             val zextraEnabled = option == CpaCoverageOption.ZEXTRA_SWITCH
             val notice = when (option) {
@@ -1728,25 +1727,13 @@ class NewCarViewModel @Inject constructor(
                 appliedQuoteFilter = updatedApplied
             )
         }
-        // Insurer CPA on <-> off changes the insurers' premiums: re-quote in place.
-        // Zextra <-> No CPA both send is_paod = no, so the shown quotes stay valid.
+        // Every switch between Zextra Switch, No CPA, and Insurer CPA re-quotes in place via PremiumQuoteBundle.
         val state = _uiState.value
         if (!state.hasQuotesOnScreen()) return
-        if (state.sendsInsurerCpa() != sentPaOdBefore) {
-            runPremiumQuoteBundle(QuoteBundleTrigger.CPA_CHANGE)
-        } else {
-            // Premiums are unchanged (e.g. Zextra <-> No CPA): no API call, so confirm the switch
-            showQuotesUpdatedNotice("Quotes updated · ${option.displayLabel()}")
-        }
+        runPremiumQuoteBundle(QuoteBundleTrigger.CPA_CHANGE)
     }
 
     private fun NewCarUiState.hasQuotesOnScreen() = premiumInitiate != null || quotes.isNotEmpty()
-
-    private fun CpaCoverageOption.displayLabel() = when (this) {
-        CpaCoverageOption.ZEXTRA_SWITCH -> "Zextra Switch"
-        CpaCoverageOption.INSURER_CPA -> "Insurer CPA"
-        CpaCoverageOption.NO_CPA -> "No CPA"
-    }
 
     private var quotesUpdatedNoticeSeq = 0L
 

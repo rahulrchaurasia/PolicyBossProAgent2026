@@ -329,7 +329,7 @@ class QuoteVariantRequoteTest {
     }
 
     @Test
-    fun `applying the filter with the IDV unchanged makes no quote API call`() = runTest {
+    fun `applying the filter with the IDV unchanged still re-quotes in place through the bundle`() = runTest {
         val repo = idvRepository()
         val vm = NewCarViewModel(repo)
         openResults(vm)
@@ -338,7 +338,9 @@ class QuoteVariantRequoteTest {
         vm.onAction(NewCarAction.ApplyFilter)
         advanceUntilIdle()
 
-        assertEquals(callsBefore, repo.quoteApiCalls)
+        assertEquals(callsBefore + listOf("initiate", "summary", "list"), repo.quoteApiCalls)
+        assertTrue(vm.uiState.value.quoteState is QuoteFetchState.Success)
+        assertEquals("Quotes updated", vm.uiState.value.quotesUpdatedNotice?.message)
     }
 
     @Test
@@ -375,7 +377,7 @@ class QuoteVariantRequoteTest {
     }
 
     @Test
-    fun `Zextra to No CPA keeps is_paod off and makes no quote API call`() = runTest {
+    fun `Zextra to No CPA and back keeps is_paod off and re-quotes through the bundle each time`() = runTest {
         val repo = idvRepository()
         val vm = NewCarViewModel(repo)
         openResults(vm)
@@ -384,12 +386,21 @@ class QuoteVariantRequoteTest {
         vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.NO_CPA))
         vm.onAction(NewCarAction.OnConfirmQuotePopup)
         advanceUntilIdle()
+        assertEquals(CpaCoverageOption.NO_CPA, vm.uiState.value.cpaCoverageOption)
+        assertFalse(repo.premiumInitiateInputs.last().isPaOd)
+        assertEquals(callsBefore + listOf("initiate", "summary", "list"), repo.quoteApiCalls)
+        assertEquals("Quotes updated", vm.uiState.value.quotesUpdatedNotice?.message)
+
         vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.ZEXTRA_SWITCH))
         vm.onAction(NewCarAction.OnConfirmQuotePopup)
         advanceUntilIdle()
-
         assertEquals(CpaCoverageOption.ZEXTRA_SWITCH, vm.uiState.value.cpaCoverageOption)
-        assertEquals(callsBefore, repo.quoteApiCalls)
+        assertFalse(repo.premiumInitiateInputs.last().isPaOd)
+        assertEquals(
+            callsBefore + listOf("initiate", "summary", "list", "initiate", "summary", "list"),
+            repo.quoteApiCalls
+        )
+        assertEquals("Quotes updated", vm.uiState.value.quotesUpdatedNotice?.message)
     }
 
     @Test
@@ -449,32 +460,24 @@ class QuoteVariantRequoteTest {
     }
 
     @Test
-    fun `CPA change without a re-quote shows an updated notice and calls no API`() = runTest {
+    fun `changing quote sort order updates state locally without calling quote APIs`() = runTest {
         val repo = idvRepository()
         val vm = NewCarViewModel(repo)
         openResults(vm)
         val callsBefore = repo.quoteApiCalls.toList()
 
-        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.NO_CPA))
-        vm.onAction(NewCarAction.OnConfirmQuotePopup)
+        vm.onAction(
+            NewCarAction.OnSortOptionSelected(
+                com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteSortOption.LOWEST_PREMIUM
+            )
+        )
         advanceUntilIdle()
 
+        assertEquals(
+            com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteSortOption.LOWEST_PREMIUM,
+            vm.uiState.value.selectedSortOption
+        )
         assertEquals(callsBefore, repo.quoteApiCalls)
-        assertEquals("Quotes updated · No CPA", vm.uiState.value.quotesUpdatedNotice?.message)
-    }
-
-    @Test
-    fun `applying unchanged filters says quotes are up to date`() = runTest {
-        val repo = idvRepository()
-        val vm = NewCarViewModel(repo)
-        openResults(vm)
-        val callsBefore = repo.quoteApiCalls.toList()
-
-        vm.onAction(NewCarAction.ApplyFilter)
-        advanceUntilIdle()
-
-        assertEquals(callsBefore, repo.quoteApiCalls)
-        assertEquals("Quotes are up to date", vm.uiState.value.quotesUpdatedNotice?.message)
     }
 
     @Test
