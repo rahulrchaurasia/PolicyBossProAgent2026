@@ -260,4 +260,46 @@ class PremiumInitiateRequestMapperTest {
         assertEquals(15000, request.electricalAccessory)
         assertEquals(25000, request.nonElectricalAccessory)
     }
+
+    @Test
+    fun `Discounts filter fields map to exact premium_initiate parameters and TP forces defaults`() {
+        val discountFilter = com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.QuoteFilterState(
+            antiTheftDevice = true,
+            garageBenefit = true,
+            payAsYouDrive = true,
+            odometerReading = "9999999",
+            insuredNoOfKms = "Upto 7500",
+            voluntaryExcess = "5,000"
+        )
+        val compRequest = build(
+            formState {
+                copy(
+                    policyType = PolicyType.COMPREHENSIVE,
+                    appliedQuoteFilter = discountFilter
+                )
+            }
+        )
+        assertEquals("yes", compRequest.isAntitheftFit)
+        assertEquals("yes", compRequest.isGarageBenefit)
+        assertEquals("yes", compRequest.payAsYouDrive)
+        assertEquals(9999999, compRequest.odometerRed)
+        assertEquals("7500", compRequest.insuredNoOfKms)
+        assertEquals("5000", compRequest.voluntaryDeductible)
+
+        // TP-only forces all discount fields to defaults
+        val tpRequest = build(
+            formState {
+                copy(
+                    policyType = PolicyType.TP_ONLY,
+                    appliedQuoteFilter = discountFilter
+                )
+            }
+        )
+        assertEquals("no", tpRequest.isAntitheftFit)
+        assertEquals("no", tpRequest.isGarageBenefit)
+        assertEquals("no", tpRequest.payAsYouDrive)
+        assertEquals(0, tpRequest.odometerRed)
+        assertEquals("0", tpRequest.insuredNoOfKms)
+        assertEquals("0", tpRequest.voluntaryDeductible)
+    }
 }
