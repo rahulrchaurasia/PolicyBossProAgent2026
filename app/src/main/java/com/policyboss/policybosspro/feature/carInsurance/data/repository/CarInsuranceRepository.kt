@@ -8,10 +8,13 @@ import com.policyboss.policybosspro.core.datastore.AppDataManager
 import com.policyboss.policybosspro.core.network.NetworkConstants
 import com.policyboss.policybosspro.core.network.NetworkError
 import com.policyboss.policybosspro.feature.carInsurance.data.api.CarInsuranceApi
+import com.policyboss.policybosspro.feature.carInsurance.data.mapper.InitiateValidationError
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.buildPremiumInitiateRequest
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.compactRegistration
+import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toInitiateValidationError
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toPremiumInitiateResult
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumInitiateRequest
+import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumInitiateResponseDto
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumInitiateInput
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumInitiateResult
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toPremiumProgress
@@ -218,12 +221,31 @@ open class CarInsuranceRepository @Inject constructor(
                         "<-- premium_initiate FAILED HTTP ${response.code()} ${response.message()} (${tookMs}ms)\n" +
                             "errorBody=${errorBody.ifBlank { "<empty>" }}"
                     )
+                    val validation = parseInitiateValidation(errorBody)
+                    if (validation != null) {
+                        return@withContext Resource.Error(
+                            message = validation.message,
+                            title = validation.title,
+                            referenceToken = validation.referenceToken,
+                            isValidation = true
+                        )
+                    }
                     return@withContext Resource.Error(
                         "Unable to fetch quotes (${response.code()}). Please try again."
                     )
                 }
 
                 VehicleApiLogger.d("<-- premium_initiate HTTP ${response.code()} (${tookMs}ms) summary=${body.summary}")
+                val validation = body.toInitiateValidationError()
+                if (validation != null) {
+                    VehicleApiLogger.e("<-- premium_initiate VALIDATION: ${validation.title} | ${validation.message}")
+                    return@withContext Resource.Error(
+                        message = validation.message,
+                        title = validation.title,
+                        referenceToken = validation.referenceToken,
+                        isValidation = true
+                    )
+                }
                 val result = body.toPremiumInitiateResult()
                 if (result == null) {
                     VehicleApiLogger.e("<-- premium_initiate returned no Request_Unique_Id")
@@ -621,6 +643,14 @@ open class CarInsuranceRepository @Inject constructor(
     private fun vehicleInfoHttpErrorMessage(code: Int): String = when (code) {
         401, 403 -> "Vehicle lookup access was denied. Please try again later."
         else -> NetworkError.ServerError(code).errorMessage
+    }
+
+    private fun parseInitiateValidation(errorBody: String): InitiateValidationError? {
+        if (errorBody.isBlank()) return null
+        return runCatching {
+            json.decodeFromString(PremiumInitiateResponseDto.serializer(), errorBody)
+                .toInitiateValidationError()
+        }.getOrNull()
     }
 
     private fun vehicleNotFoundMessage(registrationNumber: String): String =

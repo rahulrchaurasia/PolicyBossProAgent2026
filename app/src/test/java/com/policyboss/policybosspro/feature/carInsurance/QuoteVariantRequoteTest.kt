@@ -37,6 +37,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Assert.assertNull
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import com.policyboss.policybosspro.feature.carInsurance.viewmodel.MIN_REFRESH_LOADER_MS
 import org.junit.Test
 
 /** Results-screen "Select Variant" sheet: beta_GetFuelVariant list, and re-quote on change. */
@@ -363,6 +367,7 @@ class QuoteVariantRequoteTest {
         val callsBefore = repo.quoteApiCalls.size
 
         vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.NO_CPA))
+        vm.onAction(NewCarAction.OnConfirmQuotePopup)
         advanceUntilIdle()
 
         assertEquals(listOf("initiate", "summary", "list"), repo.quoteApiCalls.drop(callsBefore))
@@ -377,11 +382,152 @@ class QuoteVariantRequoteTest {
         val callsBefore = repo.quoteApiCalls.toList()
 
         vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.NO_CPA))
+        vm.onAction(NewCarAction.OnConfirmQuotePopup)
         advanceUntilIdle()
         vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.ZEXTRA_SWITCH))
+        vm.onAction(NewCarAction.OnConfirmQuotePopup)
+        advanceUntilIdle()
+
+        assertEquals(CpaCoverageOption.ZEXTRA_SWITCH, vm.uiState.value.cpaCoverageOption)
+        assertEquals(callsBefore, repo.quoteApiCalls)
+    }
+
+    @Test
+    fun `switching to No CPA waits for consent and dismiss keeps Insurer CPA without API calls`() = runTest {
+        val repo = idvRepository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.INSURER_CPA))
+        advanceUntilIdle()
+        val callsBefore = repo.quoteApiCalls.toList()
+
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.NO_CPA))
+        advanceUntilIdle()
+        assertEquals(QuotePopup.NoCpaConsent, vm.uiState.value.activeQuotePopup)
+        assertEquals(CpaCoverageOption.INSURER_CPA, vm.uiState.value.cpaCoverageOption)
+        assertEquals(callsBefore, repo.quoteApiCalls)
+
+        vm.onAction(NewCarAction.OnDismissQuotePopup)
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.activeQuotePopup)
+        assertEquals(CpaCoverageOption.INSURER_CPA, vm.uiState.value.cpaCoverageOption)
+        assertTrue(vm.uiState.value.appliedQuoteFilter.selectedLiabilityCoverIds.contains("owner_driver_pa"))
+        assertEquals(callsBefore, repo.quoteApiCalls)
+    }
+
+    @Test
+    fun `re-tapping the active No CPA shows no popup`() = runTest {
+        val vm = NewCarViewModel(idvRepository())
+        openResults(vm)
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.NO_CPA))
+        vm.onAction(NewCarAction.OnConfirmQuotePopup)
+        advanceUntilIdle()
+
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.NO_CPA))
+        assertNull(vm.uiState.value.activeQuotePopup)
+        assertEquals(CpaCoverageOption.NO_CPA, vm.uiState.value.cpaCoverageOption)
+    }
+
+    @Test
+    fun `in-place re-quote keeps the loader up for the minimum time then shows updated notice`() = runTest {
+        val repo = idvRepository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.INSURER_CPA))
+        advanceTimeBy(MIN_REFRESH_LOADER_MS - 100)
+        runCurrent()
+        assertTrue(vm.uiState.value.quoteState is QuoteFetchState.Loading)
+        assertNull(vm.uiState.value.quotesUpdatedNotice)
+
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.quoteState is QuoteFetchState.Success)
+        assertEquals("Quotes updated", vm.uiState.value.quotesUpdatedNotice?.message)
+
+        vm.onAction(NewCarAction.OnQuotesUpdatedNoticeShown)
+        assertNull(vm.uiState.value.quotesUpdatedNotice)
+    }
+
+    @Test
+    fun `CPA change without a re-quote shows an updated notice and calls no API`() = runTest {
+        val repo = idvRepository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        val callsBefore = repo.quoteApiCalls.toList()
+
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.NO_CPA))
+        vm.onAction(NewCarAction.OnConfirmQuotePopup)
         advanceUntilIdle()
 
         assertEquals(callsBefore, repo.quoteApiCalls)
+        assertEquals("Quotes updated · No CPA", vm.uiState.value.quotesUpdatedNotice?.message)
+    }
+
+    @Test
+    fun `applying unchanged filters says quotes are up to date`() = runTest {
+        val repo = idvRepository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        val callsBefore = repo.quoteApiCalls.toList()
+
+        vm.onAction(NewCarAction.ApplyFilter)
+        advanceUntilIdle()
+
+        assertEquals(callsBefore, repo.quoteApiCalls)
+        assertEquals("Quotes are up to date", vm.uiState.value.quotesUpdatedNotice?.message)
+    }
+
+    @Test
+    fun `default Zextra on entry shows no bundle consent popup`() = runTest {
+        val vm = NewCarViewModel(idvRepository())
+        openResults(vm)
+
+        assertEquals(CpaCoverageOption.ZEXTRA_SWITCH, vm.uiState.value.cpaCoverageOption)
+        assertNull(vm.uiState.value.activeQuotePopup)
+
+        // Re-tapping the already-active Zextra toggle: still no popup
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.ZEXTRA_SWITCH))
+        assertNull(vm.uiState.value.activeQuotePopup)
+    }
+
+    @Test
+    fun `switching to Zextra waits for bundle consent and dismiss keeps the old option`() = runTest {
+        val repo = idvRepository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.INSURER_CPA))
+        advanceUntilIdle()
+        val callsBefore = repo.quoteApiCalls.toList()
+
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.ZEXTRA_SWITCH))
+        advanceUntilIdle()
+        assertEquals(QuotePopup.ZextraBundleConsent, vm.uiState.value.activeQuotePopup)
+        assertEquals(CpaCoverageOption.INSURER_CPA, vm.uiState.value.cpaCoverageOption)
+
+        vm.onAction(NewCarAction.OnDismissQuotePopup)
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.activeQuotePopup)
+        assertEquals(CpaCoverageOption.INSURER_CPA, vm.uiState.value.cpaCoverageOption)
+        assertEquals(callsBefore, repo.quoteApiCalls)
+    }
+
+    @Test
+    fun `confirming bundle consent from Insurer CPA applies Zextra and re-quotes with is_paod off`() = runTest {
+        val repo = idvRepository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.INSURER_CPA))
+        advanceUntilIdle()
+        val callsBefore = repo.quoteApiCalls.size
+
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.ZEXTRA_SWITCH))
+        vm.onAction(NewCarAction.OnConfirmQuotePopup)
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.activeQuotePopup)
+        assertEquals(CpaCoverageOption.ZEXTRA_SWITCH, vm.uiState.value.cpaCoverageOption)
+        assertEquals(listOf("initiate", "summary", "list"), repo.quoteApiCalls.drop(callsBefore))
+        assertFalse(repo.premiumInitiateInputs.last().isPaOd)
     }
 
     @Test

@@ -353,6 +353,9 @@ object AppColors {
     // ERRORS & ALERTS
     // ===================================================
     val ErrorLight = Color(0xFFFDA29B)
+    val WarningAmber = Color(0xFFD97706)
+    val WarningContainerLight = Color(0xFFFEF3C7)
+    val WarningBorderLight = Color(0xFFFDE68A)
 
     // ===================================================
     // SYNC CONTACTS & HIGHLIGHT CARD PALETTE

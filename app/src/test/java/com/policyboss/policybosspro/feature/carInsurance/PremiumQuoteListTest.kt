@@ -9,6 +9,7 @@ import com.policyboss.policybosspro.feature.carInsurance.model.PremiumQuotePollE
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumPollStatus
 import com.policyboss.policybosspro.core.Resource
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.addonDisplayName
+import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toInitiateValidationError
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toPremiumInitiateResult
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toPremiumQuoteList
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumInitiateResponseDto
@@ -457,5 +458,30 @@ class PremiumQuoteListTest {
         val result = CarInsuranceRepository(ThrowingCarInsuranceApi(), testAppDataManager(), testJson, VehicleInfoSessionProvider())
             .premiumList("")
         assertNull((result as? Resource.Success)?.data)
+    }
+
+    @Test
+    fun `premium_initiate VALIDATION payload extracts clean message and TOKEN reference`() {
+        val raw = """
+            {
+              "Msg": "Not Valid Request",
+              "Details": [
+                "TOKEN-261201_111815",
+                "Hi there, hope you’re doing well! It’s a bit early to search for your vehicle's insurance renewal quote. For a better premium, try again about a month within your insurance expiry date."
+              ],
+              "Status": "VALIDATION"
+            }
+        """.trimIndent()
+
+        val dto = testJson.decodeFromString(PremiumInitiateResponseDto.serializer(), raw)
+        assertNull(dto.toPremiumInitiateResult())
+
+        val validation = dto.toInitiateValidationError()
+        assertEquals("Quote Validation Notice", validation?.title)
+        assertEquals("TOKEN-261201_111815", validation?.referenceToken)
+        assertEquals(
+            "Hi there, hope you’re doing well! It’s a bit early to search for your vehicle's insurance renewal quote. For a better premium, try again about a month within your insurance expiry date.",
+            validation?.message
+        )
     }
 }

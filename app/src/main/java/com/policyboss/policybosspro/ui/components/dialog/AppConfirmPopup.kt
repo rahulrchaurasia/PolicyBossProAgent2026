@@ -1,24 +1,18 @@
 package com.policyboss.policybosspro.ui.components.dialog
 
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -29,30 +23,18 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 import com.policyboss.policybosspro.R
 import com.policyboss.policybosspro.ui.components.button.PrimaryCTAButton
 import com.policyboss.policybosspro.ui.theme.AppColors
@@ -63,6 +45,9 @@ import com.policyboss.policybosspro.ui.theme.AppColors
  * [onConfirm] is called. Holds no texts of its own: callers pass them (car quote popups take
  * theirs from QuotePopup).
  */
+/** Text layout of [AppConfirmPopup]: centred (default) or left-aligned with a bold title. */
+enum class PopupContentAlign { Center, Start }
+
 @Composable
 fun AppConfirmPopup(
     message: String,
@@ -70,85 +55,24 @@ fun AppConfirmPopup(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     title: String? = null,
-    @DrawableRes iconRes: Int? = null
+    @DrawableRes iconRes: Int? = null,
+    contentAlign: PopupContentAlign = PopupContentAlign.Center
 ) {
-    // Target set once, inside remember: re-applying it on recomposition would undo a close
-    val visibility = remember { MutableTransitionState(false).apply { targetState = true } }
-    var isClosing by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     val currentOnConfirm by rememberUpdatedState(onConfirm)
     val currentOnDismiss by rememberUpdatedState(onDismiss)
 
-    /**
-     * Plays the exit animation, then calls [then]. Capped at [EXIT_TIMEOUT_MS] so the popup can
-     * never get stuck open (e.g. animations disabled in developer options).
-     */
-    fun close(then: () -> Unit) {
-        if (isClosing) return // ignore double taps
-        isClosing = true
-        visibility.targetState = false
-        scope.launch {
-            withTimeoutOrNull(EXIT_TIMEOUT_MS) {
-                snapshotFlow { visibility.isIdle && !visibility.currentState }.first { it }
-            }
-            then()
-        }
-    }
-    val dismiss = { close { currentOnDismiss() } }
-    val confirm = { close { currentOnConfirm() } }
-
-    Dialog(
-        onDismissRequest = dismiss,
-        properties = DialogProperties(
-            dismissOnBackPress = true,
-            dismissOnClickOutside = true,
-            usePlatformDefaultWidth = false
+    AnimatedPopupHost(onDismiss = onDismiss) { close ->
+        PopupCard(
+            title = title,
+            message = message,
+            confirmLabel = confirmLabel,
+            iconRes = iconRes,
+            contentAlign = contentAlign,
+            onConfirm = { close { currentOnConfirm() } },
+            onClose = { close { currentOnDismiss() } }
         )
-    ) {
-        // The scrim is drawn (and animated) here, so drop the window's own dim
-        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect { dialogWindow?.setDimAmount(0f) }
-
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            AnimatedVisibility(
-                visibleState = visibility,
-                enter = fadeIn(tween(200)),
-                exit = fadeOut(tween(160))
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.45f))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) { dismiss() }
-                )
-            }
-
-            AnimatedVisibility(
-                visibleState = visibility,
-                enter = scaleIn(
-                    initialScale = 0.85f,
-                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
-                ) + fadeIn(tween(180)),
-                exit = scaleOut(targetScale = 0.9f, animationSpec = tween(160)) + fadeOut(tween(160))
-            ) {
-                PopupCard(
-                    title = title,
-                    message = message,
-                    confirmLabel = confirmLabel,
-                    iconRes = iconRes,
-                    onConfirm = confirm,
-                    onClose = dismiss
-                )
-            }
-        }
     }
 }
-
-/** Longest wait for the exit animation before the callback runs anyway. */
-private const val EXIT_TIMEOUT_MS = 400L
 
 @Composable
 private fun PopupCard(
@@ -157,8 +81,14 @@ private fun PopupCard(
     confirmLabel: String,
     @DrawableRes iconRes: Int?,
     onConfirm: () -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    contentAlign: PopupContentAlign = PopupContentAlign.Center
 ) {
+    val alignStart = contentAlign == PopupContentAlign.Start
+    val textAlign = if (alignStart) TextAlign.Start else TextAlign.Center
+    // Long messages scroll so the button always stays on screen
+    val maxMessageHeight = (LocalConfiguration.current.screenHeightDp * 0.5f).dp
+
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = Color.White,
@@ -189,7 +119,7 @@ private fun PopupCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = 24.dp, end = 24.dp, top = 32.dp, bottom = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                horizontalAlignment = if (alignStart) Alignment.Start else Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
                 if (iconRes != null) {
@@ -203,19 +133,24 @@ private fun PopupCard(
                 if (!title.isNullOrBlank()) {
                     Text(
                         text = title,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontSize = if (alignStart) 22.sp else 18.sp,
+                        fontWeight = if (alignStart) FontWeight.Bold else FontWeight.SemiBold,
                         color = AppColors.TextPrimary,
-                        textAlign = TextAlign.Center
+                        textAlign = textAlign,
+                        // Start-aligned title shares the top row with the X: keep clear of it
+                        modifier = if (alignStart) Modifier.padding(end = 28.dp) else Modifier
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(if (alignStart) 12.dp else 8.dp))
                 }
                 Text(
                     text = message,
                     fontSize = 15.sp,
-                    lineHeight = 22.sp,
+                    lineHeight = if (alignStart) 24.sp else 22.sp,
                     color = AppColors.TextSecondary,
-                    textAlign = TextAlign.Center
+                    textAlign = textAlign,
+                    modifier = Modifier
+                        .heightIn(max = maxMessageHeight)
+                        .verticalScroll(rememberScrollState())
                 )
                 Spacer(modifier = Modifier.height(24.dp))
                 PrimaryCTAButton(
@@ -223,7 +158,20 @@ private fun PopupCard(
                     onClick = onConfirm,
                     showArrow = false,
                     containerColor = AppColors.PrimaryBlue,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = if (alignStart) {
+                        // Centred, ~60% wide, with a soft blue glow
+                        Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .fillMaxWidth(0.6f)
+                            .shadow(
+                                elevation = 14.dp,
+                                shape = RoundedCornerShape(14.dp),
+                                ambientColor = AppColors.PrimaryBlue,
+                                spotColor = AppColors.PrimaryBlue
+                            )
+                    } else {
+                        Modifier.fillMaxWidth()
+                    }
                 )
             }
         }
@@ -240,5 +188,33 @@ private fun AppConfirmPopupCardPreview() {
         iconRes = null,
         onConfirm = {},
         onClose = {}
+    )
+}
+
+@Preview(name = "Confirm popup - Zextra bundle consent", showBackground = true)
+@Composable
+private fun AppConfirmPopupZextraConsentPreview() {
+    PopupCard(
+        title = "Bundle Information",
+        message = "I hereby confirm that I am voluntarily opting for the bundled product (CPA + RSA) and acknowledge that the Company is acting solely as a facilitator, offering this bundle as a value-added service for the benefit of its customers. I understand that all underlying services and benefits associated with this product will be provided directly by the respective product providers.",
+        confirmLabel = "Confirm",
+        iconRes = null,
+        onConfirm = {},
+        onClose = {},
+        contentAlign = PopupContentAlign.Start
+    )
+}
+
+@Preview(name = "Confirm popup - No CPA consent", showBackground = true)
+@Composable
+private fun AppConfirmPopupNoCpaConsentPreview() {
+    PopupCard(
+        title = "Bundle Information",
+        message = "By not choosing PA, you agree to either already having a PA cover of 15 Lakhs, or not a valid driving license.",
+        confirmLabel = "Confirm",
+        iconRes = null,
+        onConfirm = {},
+        onClose = {},
+        contentAlign = PopupContentAlign.Start
     )
 }

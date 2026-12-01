@@ -11,10 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,6 +23,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.MotorQuoteFilterData
+import com.policyboss.policybosspro.ui.components.radio.AppRadioButton
 import com.policyboss.policybosspro.ui.components.radio.AppRadioButtonOption
 import com.policyboss.policybosspro.ui.theme.AppColors
 
@@ -159,14 +157,11 @@ fun DiscountsFilterSection(
                         color = AppColors.Slate900
                     )
 
-                    RadioButton(
+                    AppRadioButton(
                         selected = isSelected,
-                        onClick = { onSelectVoluntaryExcess(option) },
-                        colors = RadioButtonDefaults.colors(
-                            selectedColor = AppColors.PrimaryBlue,
-                            unselectedColor = AppColors.Slate300
-                        ),
-                        modifier = Modifier.size(24.dp)
+                        onClick = null,
+                        selectedColor = AppColors.PrimaryBlue,
+                        selectedBorderColor = AppColors.PrimaryDark
                     )
                 }
             }

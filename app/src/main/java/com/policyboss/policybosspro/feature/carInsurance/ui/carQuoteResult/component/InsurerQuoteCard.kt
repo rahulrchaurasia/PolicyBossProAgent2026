@@ -597,12 +597,25 @@ fun InsurerQuoteCard(
                         .height(40.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp)
                 ) {
-                    Text(
-                        text = "Policy Details >",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = AppColors.Slate700
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = "Policy Details",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = AppColors.Slate700,
+                            maxLines = 1
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_chevron_right),
+                            contentDescription = null,
+                            tint = AppColors.Slate700,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
 

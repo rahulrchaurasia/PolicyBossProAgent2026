@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -28,6 +27,7 @@ import com.policyboss.policybosspro.feature.profile.ui.components.AccountDetails
 import com.policyboss.policybosspro.feature.profile.ui.components.DisplayInformationSection
 import com.policyboss.policybosspro.feature.profile.ui.components.PersonalInformationSection
 import com.policyboss.policybosspro.feature.profile.ui.components.ProfileHeader
+import com.policyboss.policybosspro.ui.components.loading.AppCircularLottieLoader
 import com.policyboss.policybosspro.ui.theme.AppColors
 
 @Composable
@@ -54,9 +54,11 @@ fun ProfileScreen(
                 .background(AppColors.White)
         ) {
             if (uiState.isLoading) {
-                CircularProgressIndicator(
+                AppCircularLottieLoader(
                     modifier = Modifier.align(Alignment.Center),
-                    color = AppColors.PrimaryBlue
+                    size = 56.dp,
+                    fallbackSize = 36.dp,
+                    fallbackColor = AppColors.PrimaryBlue
                 )
             } else {
                 Column(

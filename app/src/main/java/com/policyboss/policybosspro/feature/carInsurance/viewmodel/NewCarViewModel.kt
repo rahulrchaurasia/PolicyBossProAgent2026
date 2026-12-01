@@ -1,5 +1,9 @@
 package com.policyboss.policybosspro.feature.carInsurance.viewmodel
 
+import com.policyboss.policybosspro.feature.carInsurance.model.QuotesUpdatedNotice
+import kotlinx.coroutines.delay
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CompletableDeferred
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumQuoteList
 import com.policyboss.policybosspro.feature.carInsurance.model.QuotePopup
@@ -37,6 +41,7 @@ import com.policyboss.policybosspro.feature.carInsurance.model.VehicleInfoDomain
 import com.policyboss.policybosspro.feature.carInsurance.model.toPremiumInitiateInput
 import com.policyboss.policybosspro.feature.carInsurance.model.QuoteFetchState
 import com.policyboss.policybosspro.feature.carInsurance.model.QuoteLoadingUiEvent
+import com.policyboss.policybosspro.feature.carInsurance.model.QuoteValidationAlert
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.MotorQuoteFilterData
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.QuoteFilterState
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.ZeroDepClaimLimit
@@ -1266,48 +1271,28 @@ class NewCarViewModel @Inject constructor(
                     runPremiumQuoteBundle(QuoteBundleTrigger.IDV_CHANGE)
                 } else if (additionalCoverChanged) {
                     runPremiumQuoteBundle(QuoteBundleTrigger.ADDITIONAL_COVER_CHANGE)
+                } else if (newState.hasQuotesOnScreen()) {
+                    // Nothing that prices the quotes changed: confirm instead of a fake loader
+                    showQuotesUpdatedNotice("Quotes are up to date")
                 }
             }
 
             is NewCarAction.OnSelectCpaCoverageOption -> {
-                // is_paod (Insurer CPA in the premium) is the only CPA value premium_initiate sends
-                val sentPaOdBefore = _uiState.value.sendsInsurerCpa()
-                _uiState.update { current ->
-                    val zextraEnabled = action.option == CpaCoverageOption.ZEXTRA_SWITCH
-                    val notice = when (action.option) {
-                        CpaCoverageOption.ZEXTRA_SWITCH -> "Special Zextra Bundle (CPA + RSA) included"
-                        CpaCoverageOption.INSURER_CPA -> "Insurer CPA included"
-                        CpaCoverageOption.NO_CPA -> "CPA: Don't have Personal Accident cover"
+                val current = _uiState.value.cpaCoverageOption
+                when {
+                    // Re-tapping the active toggle: no popup, no re-quote
+                    action.option == current -> Unit
+                    else -> {
+                        // Zextra / No CPA need the agent's consent first; nothing changes (and no
+                        // quote API runs) until Confirm. Default selections on entry come from
+                        // state, never this action, so they never show a popup.
+                        val consent = QuotePopup.cpaConsentFor(action.option)
+                        if (consent != null) {
+                            _uiState.update { it.copy(activeQuotePopup = consent) }
+                        } else {
+                            applyCpaCoverageOption(action.option)
+                        }
                     }
-                    // Auto-add/remove owner_driver_pa based on CPA choice (Individual only)
-                    val updatedLiabilityIds = when {
-                        action.option == CpaCoverageOption.INSURER_CPA && !current.isCompany ->
-                            current.draftQuoteFilter.selectedLiabilityCoverIds + "owner_driver_pa"
-                        action.option == CpaCoverageOption.NO_CPA ||
-                                action.option == CpaCoverageOption.ZEXTRA_SWITCH ->
-                            current.draftQuoteFilter.selectedLiabilityCoverIds - "owner_driver_pa"
-                        else -> current.draftQuoteFilter.selectedLiabilityCoverIds
-                    }
-                    val updatedDraft = current.draftQuoteFilter.copy(
-                        selectedLiabilityCoverIds = updatedLiabilityIds
-                    )
-                    val updatedApplied = current.appliedQuoteFilter.copy(
-                        selectedLiabilityCoverIds = updatedLiabilityIds
-                    )
-                    current.copy(
-                        cpaCoverageOption = action.option,
-                        isZextraBundleEnabled = zextraEnabled,
-                        cpaNoticeText = notice,
-                        draftQuoteFilter = updatedDraft,
-                        appliedQuoteFilter = updatedApplied
-                    )
-                }
-                // Insurer CPA on <-> off changes the insurers' premiums: re-quote in place.
-                // Zextra <-> No CPA both send is_paod = no, so the shown quotes stay valid.
-                val state = _uiState.value
-                val hasQuotesToRefresh = state.premiumInitiate != null || state.quotes.isNotEmpty()
-                if (hasQuotesToRefresh && state.sendsInsurerCpa() != sentPaOdBefore) {
-                    runPremiumQuoteBundle(QuoteBundleTrigger.CPA_CHANGE)
                 }
             }
 
@@ -1321,21 +1306,19 @@ class NewCarViewModel @Inject constructor(
             }
 
             is NewCarAction.OnShowQuoteControlInfo -> {
-                _uiState.update {
-                    it.copy(
-                        infoDialogTitle = action.title,
-                        infoDialogMessage = action.message
-                    )
-                }
+                _uiState.update { it.copy(quoteControlInfo = action.info) }
+            }
+
+            is NewCarAction.OnQuotesUpdatedNoticeShown -> {
+                _uiState.update { it.copy(quotesUpdatedNotice = null) }
             }
 
             is NewCarAction.OnDismissQuoteControlInfo -> {
-                _uiState.update {
-                    it.copy(
-                        infoDialogTitle = null,
-                        infoDialogMessage = null
-                    )
-                }
+                _uiState.update { it.copy(quoteControlInfo = null) }
+            }
+
+            is NewCarAction.OnDismissValidationAlert -> {
+                _uiState.update { it.copy(validationAlert = null) }
             }
         }
     }
@@ -1371,7 +1354,8 @@ class NewCarViewModel @Inject constructor(
                 premiumPollStatus = null,
                 premiumProgress = null,
                 premiumQuoteList = null,
-                errorMessage = null
+                errorMessage = null,
+                validationAlert = null
             )
         }
 
@@ -1518,9 +1502,11 @@ class NewCarViewModel @Inject constructor(
         cancelPremiumPolling()
         drainPendingQuoteLoadingEvents()
         isRefreshingQuotesInPlace = !openResults
+        val refreshStarted = TimeSource.Monotonic.markNow()
         if (!openResults) {
             _uiState.update {
                 it.copy(
+                    quotesUpdatedNotice = null,
                     quoteState = QuoteFetchState.Loading,
                     premiumInitiate = null,
                     premiumProgress = null,
@@ -1528,7 +1514,8 @@ class NewCarViewModel @Inject constructor(
                     quotes = emptyList(),
                     expandedAddOnQuoteIds = emptySet(),
                     premiumPollStatus = PremiumPollStatus.POLLING,
-                    errorMessage = null
+                    errorMessage = null,
+                    validationAlert = null
                 )
             }
         }
@@ -1554,13 +1541,27 @@ class NewCarViewModel @Inject constructor(
 
                         is PremiumQuoteBundleEvent.Quotes -> {
                             val result = initiate ?: return@collect
+                            if (isFirst && !openResults) holdLoaderForMinimumTime(refreshStarted)
                             applyPremiumQuotes(result, event.list, event.status, isFirst, openResults)
+                            if (isFirst && !openResults) showQuotesUpdatedNotice("Quotes updated")
                             isFirst = false
                             firstAnswer.complete(Unit)
                         }
 
                         is PremiumQuoteBundleEvent.Failed -> {
+                            if (isFirst && !openResults) holdLoaderForMinimumTime(refreshStarted)
                             failQuoteFetch(event.message, openResults)
+                            firstAnswer.complete(Unit)
+                        }
+
+                        is PremiumQuoteBundleEvent.ValidationFailed -> {
+                            if (isFirst && !openResults) holdLoaderForMinimumTime(refreshStarted)
+                            handleQuoteValidationFailure(
+                                title = event.title,
+                                message = event.message,
+                                referenceToken = event.referenceToken,
+                                openResults = openResults
+                            )
                             firstAnswer.complete(Unit)
                         }
                     }
@@ -1587,6 +1588,15 @@ class NewCarViewModel @Inject constructor(
                 if (!openResults && quoteJob === coroutineContext[Job]) isRefreshingQuotesInPlace = false
             }
         }
+    }
+
+    /**
+     * In-place re-quote: keeps the loader up for at least [MIN_REFRESH_LOADER_MS] so a fast
+     * answer doesn't just flash. No extra wait when the APIs are slower than that.
+     */
+    private suspend fun holdLoaderForMinimumTime(started: TimeMark) {
+        val remaining = MIN_REFRESH_LOADER_MS - started.elapsedNow().inWholeMilliseconds
+        if (remaining > 0) delay(remaining)
     }
 
     /**
@@ -1681,9 +1691,78 @@ class NewCarViewModel @Inject constructor(
         runPremiumQuoteBundle(QuoteBundleTrigger.VARIANT_CHANGE)
     }
 
+    /**
+     * Applies a CPA choice: notice text, owner_driver_pa liability cover, and an in-place
+     * re-quote when is_paod changes. Callers decide whether a consent popup comes first.
+     */
+    private fun applyCpaCoverageOption(option: CpaCoverageOption) {
+        // is_paod (Insurer CPA in the premium) is the only CPA value premium_initiate sends
+        val sentPaOdBefore = _uiState.value.sendsInsurerCpa()
+        _uiState.update { current ->
+            val zextraEnabled = option == CpaCoverageOption.ZEXTRA_SWITCH
+            val notice = when (option) {
+                CpaCoverageOption.ZEXTRA_SWITCH -> "Special Zextra Bundle (CPA + RSA) included"
+                CpaCoverageOption.INSURER_CPA -> "Insurer CPA included"
+                CpaCoverageOption.NO_CPA -> "CPA: Don't have Personal Accident cover"
+            }
+            // Auto-add/remove owner_driver_pa based on CPA choice (Individual only)
+            val updatedLiabilityIds = when {
+                option == CpaCoverageOption.INSURER_CPA && !current.isCompany ->
+                    current.draftQuoteFilter.selectedLiabilityCoverIds + "owner_driver_pa"
+                option == CpaCoverageOption.NO_CPA ||
+                        option == CpaCoverageOption.ZEXTRA_SWITCH ->
+                    current.draftQuoteFilter.selectedLiabilityCoverIds - "owner_driver_pa"
+                else -> current.draftQuoteFilter.selectedLiabilityCoverIds
+            }
+            val updatedDraft = current.draftQuoteFilter.copy(
+                selectedLiabilityCoverIds = updatedLiabilityIds
+            )
+            val updatedApplied = current.appliedQuoteFilter.copy(
+                selectedLiabilityCoverIds = updatedLiabilityIds
+            )
+            current.copy(
+                cpaCoverageOption = option,
+                isZextraBundleEnabled = zextraEnabled,
+                cpaNoticeText = notice,
+                draftQuoteFilter = updatedDraft,
+                appliedQuoteFilter = updatedApplied
+            )
+        }
+        // Insurer CPA on <-> off changes the insurers' premiums: re-quote in place.
+        // Zextra <-> No CPA both send is_paod = no, so the shown quotes stay valid.
+        val state = _uiState.value
+        if (!state.hasQuotesOnScreen()) return
+        if (state.sendsInsurerCpa() != sentPaOdBefore) {
+            runPremiumQuoteBundle(QuoteBundleTrigger.CPA_CHANGE)
+        } else {
+            // Premiums are unchanged (e.g. Zextra <-> No CPA): no API call, so confirm the switch
+            showQuotesUpdatedNotice("Quotes updated · ${option.displayLabel()}")
+        }
+    }
+
+    private fun NewCarUiState.hasQuotesOnScreen() = premiumInitiate != null || quotes.isNotEmpty()
+
+    private fun CpaCoverageOption.displayLabel() = when (this) {
+        CpaCoverageOption.ZEXTRA_SWITCH -> "Zextra Switch"
+        CpaCoverageOption.INSURER_CPA -> "Insurer CPA"
+        CpaCoverageOption.NO_CPA -> "No CPA"
+    }
+
+    private var quotesUpdatedNoticeSeq = 0L
+
+    /** Shows the results-screen "quotes updated" pill (it hides itself after a moment). */
+    private fun showQuotesUpdatedNotice(message: String) {
+        val notice = QuotesUpdatedNotice(message, ++quotesUpdatedNoticeSeq)
+        _uiState.update { it.copy(quotesUpdatedNotice = notice) }
+    }
+
     private fun onConfirmQuotePopup() {
-        when (_uiState.value.activeQuotePopup) {
+        when (val popup = _uiState.value.activeQuotePopup) {
             QuotePopup.RecalculateVariant -> commitPendingQuoteVariant()
+            is QuotePopup.CpaConsent -> {
+                _uiState.update { it.copy(activeQuotePopup = null) }
+                applyCpaCoverageOption(popup.option)
+            }
             null -> Unit
         }
     }
@@ -1700,6 +1779,35 @@ class NewCarViewModel @Inject constructor(
             // Results stay open: stop the loaders and tell the agent
             _uiState.update { it.copy(premiumPollStatus = PremiumPollStatus.STOPPED_ON_ERROR) }
             sendFormEvent(NewCarUiEvent.ShowSnackbar(message))
+        }
+    }
+
+    /**
+     * Business rule rejection (`Status = VALIDATION`) on `premium_initiate`:
+     * reset loading state without clearing form inputs, populate [QuoteValidationAlert],
+     * and pop back to NewCarScreen when launched from the form loader.
+     */
+    private fun handleQuoteValidationFailure(
+        title: String,
+        message: String,
+        referenceToken: String?,
+        openResults: Boolean
+    ) {
+        _uiState.update {
+            it.copy(
+                quoteState = QuoteFetchState.Idle,
+                premiumProgress = null,
+                premiumPollStatus = if (openResults) null else PremiumPollStatus.STOPPED_ON_ERROR,
+                errorMessage = null,
+                validationAlert = QuoteValidationAlert(
+                    title = title,
+                    message = message,
+                    referenceToken = referenceToken
+                )
+            )
+        }
+        if (openResults) {
+            sendQuoteLoadingEvent(QuoteLoadingUiEvent.NavigateBackToFormForValidation)
         }
     }
 
@@ -1891,3 +1999,6 @@ class NewCarViewModel @Inject constructor(
         }
     }
 }
+
+/** Shortest time the results-screen loader stays up during an in-place re-quote. */
+internal const val MIN_REFRESH_LOADER_MS = 700L

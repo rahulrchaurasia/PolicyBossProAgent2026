@@ -5,7 +5,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -41,8 +40,19 @@ import com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuote
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarAction
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiState
+import com.policyboss.policybosspro.feature.carInsurance.model.QuoteControlInfo
+import com.policyboss.policybosspro.ui.components.dialog.InfoBadgeStyle
+import com.policyboss.policybosspro.ui.components.loading.AppCircularLottieLoader
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.FilterCategory
 import com.policyboss.policybosspro.ui.theme.AppColors
+
+/** Title-less notes behind the Car Value and Addons ⓘ icons. */
+private object QuoteControlInfoTexts {
+    const val CAR_VALUE =
+        "Please note that the IDV range displayed reflects the amounts of IDV offered by different insurers based on their respective underwriting and valuation criteria"
+    const val ADDONS =
+        "Please note that certain insurers may offer bundled add-ons as part of their policy offerings, and accordingly, some add-ons may be included even if not specifically selected by the customer. Such inclusion is determined solely by the respective insurer"
+}
 
 @Composable
 fun QuoteSummaryCard(
@@ -260,41 +270,26 @@ fun QuoteSummaryCard(
                 onVariantClick = { onAction(NewCarAction.OnShowVariantSheet(true)) },
                 onIdvClick = { onNavigateToFilters(FilterCategory.SET_IDV) },
                 onIdvInfoClick = {
-                    onAction(
-                        NewCarAction.OnShowQuoteControlInfo(
-                            title = "Car Value (IDV)",
-                            message = "Insured Declared Value (IDV) is the maximum sum insured for your vehicle in case of total loss or theft."
-                        )
-                    )
+                    onAction(NewCarAction.OnShowQuoteControlInfo(QuoteControlInfo(QuoteControlInfoTexts.CAR_VALUE)))
                 },
                 onAddonsClick = { onNavigateToFilters(FilterCategory.ADD_ONS) },
                 onAddonsInfoClick = {
-                    onAction(
-                        NewCarAction.OnShowQuoteControlInfo(
-                            title = "Add-on Covers",
-                            message = "Add-on covers offer additional protection beyond standard comprehensive policies, such as Zero Depreciation, Engine Protect, RSA, etc."
-                        )
-                    )
+                    onAction(NewCarAction.OnShowQuoteControlInfo(QuoteControlInfo(QuoteControlInfoTexts.ADDONS)))
                 },
                 onAdditionalCoverClick = { onNavigateToFilters(FilterCategory.ADDITIONAL_COVER) },
-                onAdditionalCoverInfoClick = {
-                    onAction(
-                        NewCarAction.OnShowQuoteControlInfo(
-                            title = "Additional Cover",
-                            message = "Additional covers provide extra liability protection including Owner-Driver PA Cover, Paid Driver Liability, and Passenger Cover."
-                        )
-                    )
-                },
                 showCarValue = !uiState.isTpOnlyFilter,
                 showAddons = !uiState.isTpOnlyFilter,
                 onSelectCpaOption = { onAction(NewCarAction.OnSelectCpaCoverageOption(it)) },
                 onCpaOptionInfoClick = { option ->
-                    val (title, message) = when (option) {
-                        CpaCoverageOption.ZEXTRA_SWITCH -> "Zextra Switch" to "Special Zextra Bundle includes CPA and 24x7 Roadside Assistance."
-                        CpaCoverageOption.INSURER_CPA -> "Insurer CPA" to "Compulsory Personal Accident cover provided directly by the selected insurer."
-                        CpaCoverageOption.NO_CPA -> "No CPA" to "Choose this if you already hold an active personal accident cover of ₹15 Lakh or more."
-                    }
-                    onAction(NewCarAction.OnShowQuoteControlInfo(title, message))
+                    onAction(
+                        NewCarAction.OnShowQuoteControlInfo(
+                            QuoteControlInfo(
+                                message = option.infoMessage,
+                                title = option.infoTitle,
+                                badge = InfoBadgeStyle.Alert
+                            )
+                        )
+                    )
                 }
             )
         }
@@ -330,15 +325,16 @@ private const val COUNT_UP_MILLIS = 600
 private fun SummaryLoadingOverlay(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .background(AppColors.White.copy(alpha = 0.6f))
+            .background(AppColors.White.copy(alpha = 0.82f))
             .semantics { contentDescription = "Getting quotes from insurers" },
         contentAlignment = Alignment.Center
     ) {
-        CircularProgressIndicator(
-            modifier = Modifier.size(24.dp),
-            color = AppColors.PrimaryBlue,
-            trackColor = AppColors.PrimaryBlue.copy(alpha = 0.14f),
-            strokeWidth = 2.5.dp
+        AppCircularLottieLoader(
+            size = 36.dp,
+            description = "Getting quotes from insurers",
+            fallbackSize = 24.dp,
+            fallbackColor = AppColors.PrimaryBlue,
+            fallbackStrokeWidth = 2.5.dp
         )
     }
 }

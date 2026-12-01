@@ -42,6 +42,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -79,6 +80,7 @@ import com.policyboss.policybosspro.ui.components.button.AppBackButton
 import com.policyboss.policybosspro.ui.components.button.PrimaryCTAButton
 import com.policyboss.policybosspro.ui.components.datePicker.AppDatePickerDialog
 import com.policyboss.policybosspro.ui.components.datePicker.ClickableDateField
+import com.policyboss.policybosspro.ui.components.dialog.AppWarningPopup
 import com.policyboss.policybosspro.ui.components.dropDown.DropdownOption
 import com.policyboss.policybosspro.ui.components.dropDown.GenericM3Dropdown
 import com.policyboss.policybosspro.ui.theme.AppColors
@@ -482,6 +484,18 @@ fun NewCarScreen(
             onDismiss = { onAction(NewCarAction.OnDismissDatePicker) },
             onDateSelected = { onAction(NewCarAction.OnDateSelected(it)) }
         )
+    }
+
+    // Business Validation Alert Dialog (returned when premium_initiate fails with Status = VALIDATION)
+    uiState.validationAlert?.let { alert ->
+        key(alert) {
+            AppWarningPopup(
+                title = alert.title,
+                message = alert.message,
+                confirmLabel = "Got it",
+                onDismiss = { onAction(NewCarAction.OnDismissValidationAlert) }
+            )
+        }
     }
 }
 

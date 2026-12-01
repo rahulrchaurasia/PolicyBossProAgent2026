@@ -27,6 +27,7 @@ import com.policyboss.policybosspro.feature.sales.model.SalesUiState
 import com.policyboss.policybosspro.feature.sales.ui.components.SalePolicyCard
 import com.policyboss.policybosspro.ui.components.datePicker.DateRangeBar
 import com.policyboss.policybosspro.ui.components.datePicker.DateRangeCalendarCard
+import com.policyboss.policybosspro.ui.components.loading.AppCircularLottieLoader
 import com.policyboss.policybosspro.ui.theme.AppColors
 
 @Composable
@@ -49,7 +50,11 @@ fun SalesScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(color = AppColors.Primary)
+                AppCircularLottieLoader(
+                    size = 56.dp,
+                    fallbackSize = 36.dp,
+                    fallbackColor = AppColors.Primary
+                )
             }
         } else {
             LazyColumn(

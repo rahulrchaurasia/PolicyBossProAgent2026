@@ -1,6 +1,5 @@
 package com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,21 +8,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteSortOption
+import com.policyboss.policybosspro.ui.components.radio.AppRadioButton
 import com.policyboss.policybosspro.ui.theme.AppColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -58,13 +58,18 @@ fun SortBottomSheet(
             HorizontalDivider(color = AppColors.Slate200)
 
             MotorQuoteSortOption.entries.forEach { option ->
+                val isSelected = selectedOption == option
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable {
-                            onOptionSelected(option)
-                            onDismissRequest()
-                        }
+                        .selectable(
+                            selected = isSelected,
+                            role = Role.RadioButton,
+                            onClick = {
+                                onOptionSelected(option)
+                                onDismissRequest()
+                            }
+                        )
                         .padding(vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -72,20 +77,15 @@ fun SortBottomSheet(
                     Text(
                         text = option.displayName,
                         fontSize = 15.sp,
-                        fontWeight = if (selectedOption == option) FontWeight.Bold else FontWeight.Normal,
-                        color = if (selectedOption == option) AppColors.PrimaryBlue else AppColors.Slate800
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                        color = if (isSelected) AppColors.PrimaryBlue else AppColors.Slate800
                     )
 
-                    RadioButton(
-                        selected = selectedOption == option,
-                        onClick = {
-                            onOptionSelected(option)
-                            onDismissRequest()
-                        },
-                        colors = RadioButtonDefaults.colors(
-                            selectedColor = AppColors.PrimaryBlue,
-                            unselectedColor = AppColors.Slate400
-                        )
+                    AppRadioButton(
+                        selected = isSelected,
+                        onClick = null,
+                        selectedColor = AppColors.PrimaryBlue,
+                        selectedBorderColor = AppColors.PrimaryDark
                     )
                 }
                 HorizontalDivider(color = AppColors.Slate100)

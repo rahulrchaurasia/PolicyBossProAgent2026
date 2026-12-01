@@ -124,6 +124,10 @@ sealed interface NewCarAction {
     data object OnConfirmQuotePopup : NewCarAction
     /** Close (X), back press or outside tap on the active quote popup. */
     data object OnDismissQuotePopup : NewCarAction
-    data class OnShowQuoteControlInfo(val title: String, val message: String) : NewCarAction
+    data class OnShowQuoteControlInfo(val info: QuoteControlInfo) : NewCarAction
     data object OnDismissQuoteControlInfo : NewCarAction
+    /** Dismiss the business validation alert dialog shown on form / results. */
+    data object OnDismissValidationAlert : NewCarAction
+    /** The "quotes updated" pill finished showing. */
+    data object OnQuotesUpdatedNoticeShown : NewCarAction
 }

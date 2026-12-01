@@ -18,6 +18,7 @@ import com.policyboss.policybosspro.feature.sales.model.PolicyDetailsUiState
 import com.policyboss.policybosspro.feature.sales.model.SalePolicy
 import com.policyboss.policybosspro.feature.sales.ui.components.*
 import com.policyboss.policybosspro.ui.components.button.AppBackButton
+import com.policyboss.policybosspro.ui.components.loading.AppCircularLottieLoader
 import com.policyboss.policybosspro.ui.theme.AppColors
 import com.policyboss.policybosspro.ui.theme.PolicyBossTheme
 
@@ -65,9 +66,11 @@ fun PolicyDetailsScreen(
         ) {
             when {
                 uiState.isLoading -> {
-                    CircularProgressIndicator(
+                    AppCircularLottieLoader(
                         modifier = Modifier.align(Alignment.Center),
-                        color = AppColors.Primary
+                        size = 56.dp,
+                        fallbackSize = 36.dp,
+                        fallbackColor = AppColors.Primary
                     )
                 }
                 uiState.errorMessage != null -> {

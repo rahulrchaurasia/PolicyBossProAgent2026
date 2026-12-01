@@ -264,6 +264,7 @@ class MotorQuoteResultsTest {
                 com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption.NO_CPA
             )
         )
+        vm.onAction(NewCarAction.OnConfirmQuotePopup) // No CPA applies only after consent
         assertFalse(vm.uiState.value.draftQuoteFilter.selectedLiabilityCoverIds.contains("owner_driver_pa"))
         assertFalse(vm.uiState.value.appliedQuoteFilter.selectedLiabilityCoverIds.contains("owner_driver_pa"))
     }

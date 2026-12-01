@@ -40,6 +40,9 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // Backports java.time (LocalDate, DateTimeFormatter, …) to minSdk 24; lint then stops
+        // flagging those calls as needing API 26.
+        isCoreLibraryDesugaringEnabled = true
     }
     buildFeatures {
         compose = true
@@ -60,6 +63,7 @@ kotlin {
 
 
 dependencies {
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
 //    implementation(libs.androidx.appcompat)
 //    implementation(libs.androidx.core.ktx)
 //    implementation(libs.material)

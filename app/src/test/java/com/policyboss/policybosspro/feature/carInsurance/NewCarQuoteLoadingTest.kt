@@ -35,6 +35,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -439,6 +440,8 @@ class NewCarQuoteLoadingTest {
         assertFalse(vm.uiState.value.isZextraBundleEnabled)
 
         vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.NO_CPA))
+        vm.onAction(NewCarAction.OnConfirmQuotePopup)
+        assertEquals(CpaCoverageOption.NO_CPA, vm.uiState.value.cpaCoverageOption)
         assertFalse(vm.uiState.value.isZextraBundleEnabled)
     }
 
@@ -540,6 +543,43 @@ class NewCarQuoteLoadingTest {
         testDispatcher.scheduler.advanceUntilIdle()
 
         assertEquals("RJ14-1234", vm.uiState.value.registrationNumber)
+    }
+
+    @Test
+    fun `VALIDATION response closes loader back to form and shows validation alert popup`() = runTest {
+        val vm = NewCarViewModel(
+            premiumRepository {
+                Resource.Error(
+                    message = "Hi there, hope you’re doing well! It’s a bit early to search for your vehicle's insurance renewal quote.",
+                    title = "Quote Validation Notice",
+                    referenceToken = "TOKEN-261201_111815",
+                    isValidation = true
+                )
+            }
+        )
+        vm.initForMode(entryMode = CarEntryMode.WITH_CAR_NUMBER, carNumber = "RJ14-1234")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val loadingEvents = mutableListOf<QuoteLoadingUiEvent>()
+        val loadingJob = launch { vm.quoteLoadingEvent.collect { loadingEvents.add(it) } }
+
+        vm.onAction(NewCarAction.OnGetQuotesClick)
+        advanceUntilIdle()
+
+        assertEquals(QuoteFetchState.Idle, vm.uiState.value.quoteState)
+        assertEquals(listOf(QuoteLoadingUiEvent.NavigateBackToFormForValidation), loadingEvents)
+        assertEquals("PRIYANKA VYAS", vm.uiState.value.customerName)
+
+        val alert = vm.uiState.value.validationAlert
+        assertNotNull(alert)
+        assertEquals("Quote Validation Notice", alert?.title)
+        assertEquals("TOKEN-261201_111815", alert?.referenceToken)
+        assertTrue(alert?.message?.contains("bit early to search") == true)
+
+        vm.onAction(NewCarAction.OnDismissValidationAlert)
+        assertNull(vm.uiState.value.validationAlert)
+
+        loadingJob.cancel()
     }
 }
 

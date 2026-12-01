@@ -7,7 +7,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -254,6 +253,7 @@ fun QuoteControlsCard(
             ) {
                 // Row 1: Zextra Switch
                 CpaToggleRow(
+                    infoLabel = "Zextra Switch",
                     isSelected = selectedCpaOption == CpaCoverageOption.ZEXTRA_SWITCH,
                     onToggle = { onSelectCpaOption(CpaCoverageOption.ZEXTRA_SWITCH) },
                     onInfoClick = { onCpaOptionInfoClick(CpaCoverageOption.ZEXTRA_SWITCH) },
@@ -292,6 +292,7 @@ fun QuoteControlsCard(
 
                 // Row 2: Insurer CPA
                 CpaToggleRow(
+                    infoLabel = "Insurer CPA",
                     isSelected = selectedCpaOption == CpaCoverageOption.INSURER_CPA,
                     onToggle = { onSelectCpaOption(CpaCoverageOption.INSURER_CPA) },
                     onInfoClick = { onCpaOptionInfoClick(CpaCoverageOption.INSURER_CPA) },
@@ -308,6 +309,7 @@ fun QuoteControlsCard(
 
                 // Row 3: No CPA
                 CpaToggleRow(
+                    infoLabel = "No CPA",
                     isSelected = selectedCpaOption == CpaCoverageOption.NO_CPA,
                     onToggle = { onSelectCpaOption(CpaCoverageOption.NO_CPA) },
                     onInfoClick = { onCpaOptionInfoClick(CpaCoverageOption.NO_CPA) },
@@ -449,6 +451,8 @@ private fun QuoteParameterRow(
  */
 @Composable
 private fun CpaToggleRow(
+    /** Spoken name of the option, used for the info icon's content description. */
+    infoLabel: String,
     isSelected: Boolean,
     onToggle: () -> Unit,
     onInfoClick: () -> Unit,
@@ -487,22 +491,23 @@ private fun CpaToggleRow(
             ) {
                 leadContent()
 
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(2.dp))
 
-                // Clickable Red Info (ⓘ) Icon
-                Icon(
-                    imageVector = Icons.Outlined.Info,
-                    contentDescription = "Details",
-                    tint = Color(0xFFDC2626), // AppColors.ErrorRed
+                // Red Info (ⓘ) icon in a 32.dp touch target; consumes the tap so the row doesn't toggle
+                Box(
                     modifier = Modifier
-                        .size(18.dp)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) {
-                            onInfoClick()
-                        }
-                )
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button, onClick = onInfoClick),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = "$infoLabel info",
+                        tint = Color(0xFFDC2626), // AppColors.ErrorRed
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
 
             // Right Content: Compact custom toggle switch
@@ -577,7 +582,6 @@ private fun QuoteControlsCardInteractivePreview() {
         onAddonsClick = {},
         onAddonsInfoClick = {},
         onAdditionalCoverClick = {},
-        onAdditionalCoverInfoClick = {},
         onSelectCpaOption = { selectedOption = it },
         onCpaOptionInfoClick = {}
     )
@@ -605,7 +609,6 @@ private fun QuoteControlsCardInsurerCpaPreview() {
         onAddonsClick = {},
         onAddonsInfoClick = {},
         onAdditionalCoverClick = {},
-        onAdditionalCoverInfoClick = {},
         onSelectCpaOption = {},
         onCpaOptionInfoClick = {}
     )
@@ -633,7 +636,6 @@ private fun QuoteControlsCardNewCarPreview() {
         onAddonsClick = {},
         onAddonsInfoClick = {},
         onAdditionalCoverClick = {},
-        onAdditionalCoverInfoClick = {},
         onSelectCpaOption = {},
         onCpaOptionInfoClick = {}
     )
@@ -663,7 +665,6 @@ private fun QuoteControlsCardInteractivePreviewTp() {
         onAddonsClick = {},
         onAddonsInfoClick = {},
         onAdditionalCoverClick = {},
-        onAdditionalCoverInfoClick = {},
         onSelectCpaOption = { selectedOption = it },
         onCpaOptionInfoClick = {},
         showCarValue = false,

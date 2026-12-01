@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.policyboss.policybosspro.core.AppConfig
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.FilterCategory
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.QuoteFilterState
+import com.policyboss.policybosspro.ui.components.dialog.InfoBadgeStyle
 import com.policyboss.policybosspro.ui.components.dropDown.DropdownOption
 
 enum class OwnershipType(val displayName: String) {
@@ -63,10 +64,48 @@ sealed interface FuelVariantState {
     data class Error(val message: String) : FuelVariantState
 }
 
-enum class CpaCoverageOption {
-    ZEXTRA_SWITCH,
-    INSURER_CPA,
-    NO_CPA
+/**
+ * Short "quotes updated" pill on the results screen. [id] changes on every notice so the same
+ * text shown twice still replays the pill.
+ */
+@Immutable
+data class QuotesUpdatedNotice(val message: String, val id: Long)
+
+/**
+ * Business rule validation alert returned by `quote/premium_initiate` (`Status = VALIDATION`).
+ */
+@Immutable
+data class QuoteValidationAlert(
+    val title: String,
+    val message: String,
+    val referenceToken: String? = null
+)
+
+/**
+ * Content of the ⓘ info popup on the quote results card. [title] is null for the plain
+ * notes (Car Value, Addons); CPA options carry a title and the [InfoBadgeStyle.Alert] badge.
+ */
+@Immutable
+data class QuoteControlInfo(
+    val message: String,
+    val title: String? = null,
+    val badge: InfoBadgeStyle = InfoBadgeStyle.Neutral
+)
+
+/** CPA choice on the quote results card; [infoTitle]/[infoMessage] feed the option's ⓘ popup. */
+enum class CpaCoverageOption(val infoTitle: String, val infoMessage: String) {
+    ZEXTRA_SWITCH(
+        infoTitle = "Special Cover",
+        infoMessage = "Replaces Insurer CPA with Zextra Switch combo offering CPA + RSA benefits along with special payout."
+    ),
+    INSURER_CPA(
+        infoTitle = "Comprehensive Cover With CPA",
+        infoMessage = "Normal quote with default Insurer CPA."
+    ),
+    NO_CPA(
+        infoTitle = "Regular Quote",
+        infoMessage = "Normal quote without Insurer CPA"
+    )
 }
 
 @Immutable
@@ -166,6 +205,8 @@ data class NewCarUiState(
     val activeDatePicker: DatePickerType? = null,
     val quoteState: QuoteFetchState = QuoteFetchState.Idle,
     val errorMessage: String? = null,
+    /** Backend business validation popup shown back on NewCarScreen (or in-place on results). */
+    val validationAlert: QuoteValidationAlert? = null,
 
     // ==========================================
     // Motor Quote Results State
@@ -193,8 +234,8 @@ data class NewCarUiState(
     val cpaCoverageOption: CpaCoverageOption = if (ownershipType == OwnershipType.COMPANY) CpaCoverageOption.NO_CPA else CpaCoverageOption.ZEXTRA_SWITCH,
     val crnNumber: String = "12678184",
     val showVariantSheet: Boolean = false,
-    val infoDialogTitle: String? = null,
-    val infoDialogMessage: String? = null,
+    val quoteControlInfo: QuoteControlInfo? = null,
+    val quotesUpdatedNotice: QuotesUpdatedNotice? = null,
     val selectedPolicyDetailQuote: MotorQuote? = null,
 
     // premium_initiate -> premium_summary -> premium_list_db (registration-number journey)

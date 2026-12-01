@@ -12,6 +12,7 @@ sealed interface NewCarUiEvent {
 
 sealed interface QuoteLoadingUiEvent {
     data class NavigateToQuotes(val quoteId: String, val quoteUrl: String?) : QuoteLoadingUiEvent
+    data object NavigateBackToFormForValidation : QuoteLoadingUiEvent
     data object CloseLoading : QuoteLoadingUiEvent
     data class ShowSnackbar(val message: String) : QuoteLoadingUiEvent
 }

@@ -37,7 +37,17 @@ class PremiumQuoteBundle(private val repository: CarInsuranceRepository) {
         val result = when (initiate) {
             is Resource.Success -> initiate.data
             is Resource.Error -> {
-                emit(PremiumQuoteBundleEvent.Failed(PremiumQuoteBundleEvent.Step.INITIATE, initiate.message))
+                if (initiate.isValidation) {
+                    emit(
+                        PremiumQuoteBundleEvent.ValidationFailed(
+                            title = initiate.title ?: "Quote Validation Notice",
+                            message = initiate.message,
+                            referenceToken = initiate.referenceToken
+                        )
+                    )
+                } else {
+                    emit(PremiumQuoteBundleEvent.Failed(PremiumQuoteBundleEvent.Step.INITIATE, initiate.message))
+                }
                 return@flow
             }
         }
@@ -87,6 +97,12 @@ sealed interface PremiumQuoteBundleEvent {
     data class Quotes(val list: PremiumQuoteList, val status: PremiumPollStatus) : PremiumQuoteBundleEvent
     /** The run stopped at [step]. SUMMARY is never emitted: its failure does not stop the run. */
     data class Failed(val step: Step, val message: String) : PremiumQuoteBundleEvent
+    /** Business rule validation error on `premium_initiate` ("Status": "VALIDATION"). */
+    data class ValidationFailed(
+        val title: String,
+        val message: String,
+        val referenceToken: String? = null
+    ) : PremiumQuoteBundleEvent
 
     enum class Step { INITIATE, SUMMARY, LIST }
 }

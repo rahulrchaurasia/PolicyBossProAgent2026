@@ -39,7 +39,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -72,6 +71,7 @@ import com.policyboss.policybosspro.feature.carInsurance.model.FuelVariantState
 import com.policyboss.policybosspro.feature.carInsurance.model.ModelListState
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarAction
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiState
+import com.policyboss.policybosspro.ui.components.loading.AppCircularLottieLoader
 import com.policyboss.policybosspro.ui.theme.AppColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -398,11 +398,11 @@ private fun CatalogueStatusContent(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (isLoading) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(24.dp),
-                color = AppColors.PrimaryBlue,
-                trackColor = AppColors.PrimaryBlue.copy(alpha = 0.14f),
-                strokeWidth = 2.5.dp
+            AppCircularLottieLoader(
+                size = 42.dp,
+                fallbackSize = 24.dp,
+                fallbackColor = AppColors.PrimaryBlue,
+                fallbackStrokeWidth = 2.5.dp
             )
         }
         Text(

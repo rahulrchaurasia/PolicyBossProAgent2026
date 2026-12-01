@@ -40,7 +40,14 @@ data class PremiumSearchRequest(
 data class PremiumInitiateResponseDto(
     @SerialName("Summary") val summary: PremiumInitiateSummaryDto? = null,
     @SerialName("Addon_Request") val addonRequest: JsonElement? = null,
-    @SerialName("Master") val master: PremiumMasterDto? = null
+    @SerialName("Master") val master: PremiumMasterDto? = null,
+    @SerialName("Status")
+    @Serializable(with = LenientNullableStringSerializer::class)
+    val status: String? = null,
+    @SerialName("Msg")
+    @Serializable(with = LenientNullableStringSerializer::class)
+    val msg: String? = null,
+    @SerialName("Details") val details: JsonElement? = null
 )
 
 @Serializable

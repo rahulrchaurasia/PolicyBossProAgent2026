@@ -7,6 +7,9 @@ import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumIniti
 import com.policyboss.policybosspro.feature.carInsurance.model.OwnershipType
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumInitiateInput
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumInitiateResult
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import java.util.Locale
@@ -165,5 +168,42 @@ fun PremiumInitiateResponseDto.toPremiumInitiateResult(): PremiumInitiateResult?
     return PremiumInitiateResult(
         crn = summary?.crn?.takeIf { it > 0 }?.toString().orEmpty(),
         requestUniqueId = searchReference
+    )
+}
+
+data class InitiateValidationError(
+    val title: String,
+    val message: String,
+    val referenceToken: String? = null
+)
+
+/**
+ * Extracts business validation error details when `premium_initiate` returns
+ * `"Status": "VALIDATION"` (e.g. searching for renewal more than a month before expiry).
+ * Separates any `TOKEN-*` correlation entry from the user-facing message.
+ */
+fun PremiumInitiateResponseDto.toInitiateValidationError(): InitiateValidationError? {
+    if (!status.equals("VALIDATION", ignoreCase = true)) return null
+
+    val entries: List<String> = when (val raw = details) {
+        is JsonArray -> raw.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim() }
+        is JsonPrimitive -> listOfNotNull(raw.contentOrNull?.trim())
+        else -> emptyList()
+    }.filter { it.isNotBlank() }
+
+    val referenceToken = entries.firstOrNull { it.startsWith("TOKEN-", ignoreCase = true) }
+    val userLines = entries.filterNot { it.startsWith("TOKEN-", ignoreCase = true) }
+    val rawMsg = msg?.trim()?.takeIf { it.isNotBlank() }
+    val message = userLines.joinToString("\n")
+        .ifBlank { rawMsg.orEmpty() }
+        .ifBlank { "Please review your details and try again." }
+    val title = rawMsg
+        ?.takeUnless { it.equals("Not Valid Request", ignoreCase = true) }
+        ?: "Quote Validation Notice"
+
+    return InitiateValidationError(
+        title = title,
+        message = message,
+        referenceToken = referenceToken
     )
 }

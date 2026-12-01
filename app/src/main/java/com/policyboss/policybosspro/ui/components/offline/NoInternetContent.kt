@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.policyboss.policybosspro.ui.components.button.PrimaryCTAButton
+import com.policyboss.policybosspro.ui.components.loading.AppCircularLottieLoader
 import com.policyboss.policybosspro.ui.theme.AppColors
 
 /**
@@ -131,10 +132,11 @@ fun NoInternetContent(
 
             // Try Again CTA
             if (isRetrying) {
-                CircularProgressIndicator(
-                    color = AppColors.PrimaryDark,
-                    strokeWidth = 3.dp,
-                    modifier = Modifier.size(36.dp)
+                AppCircularLottieLoader(
+                    size = 44.dp,
+                    fallbackSize = 36.dp,
+                    fallbackColor = AppColors.PrimaryDark,
+                    fallbackStrokeWidth = 3.dp
                 )
             } else {
                 PrimaryCTAButton(

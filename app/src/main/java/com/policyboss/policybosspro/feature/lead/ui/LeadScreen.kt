@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material3.Badge
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -47,6 +46,7 @@ import com.policyboss.policybosspro.feature.lead.model.LeadUiState
 import com.policyboss.policybosspro.feature.lead.ui.components.ActiveFilterChipsRow
 import com.policyboss.policybosspro.feature.lead.ui.components.LeadFilterDialog
 import com.policyboss.policybosspro.feature.lead.ui.components.LeadSearchHeader
+import com.policyboss.policybosspro.ui.components.loading.AppCircularLottieLoader
 import com.policyboss.policybosspro.ui.components.offline.NoInternetContent
 import com.policyboss.policybosspro.ui.components.offline.OfflineBanner
 import com.policyboss.policybosspro.ui.theme.AppColors
@@ -274,7 +274,11 @@ fun LeadScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(color = AppColors.PrimaryBlue)
+                    AppCircularLottieLoader(
+                        size = 56.dp,
+                        fallbackSize = 36.dp,
+                        fallbackColor = AppColors.PrimaryBlue
+                    )
                 }
             }
             visibleLeads.isEmpty() -> {

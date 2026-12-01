@@ -8,7 +8,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.tooling.preview.Preview
 
@@ -33,9 +32,11 @@ fun CustomAppLoader(
         contentAlignment = Alignment.Center
     ) {
 
-        CircularProgressIndicator(
-            color = MaterialTheme.colorScheme.secondary,
-            strokeWidth = 3.dp
+        AppCircularLottieLoader(
+            size = 56.dp,
+            fallbackSize = 40.dp,
+            fallbackColor = MaterialTheme.colorScheme.secondary,
+            fallbackStrokeWidth = 3.dp
         )
     }
 }

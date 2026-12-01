@@ -29,7 +29,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -65,12 +64,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.airbnb.lottie.compose.LottieConstants
 import com.policyboss.policybosspro.R
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarAction
 import com.policyboss.policybosspro.feature.carInsurance.model.QuoteFetchState
 import com.policyboss.policybosspro.feature.carInsurance.model.QuoteLoadingUiEvent
 import com.policyboss.policybosspro.feature.carInsurance.viewmodel.NewCarViewModel
 import com.policyboss.policybosspro.ui.ObserveAsEvents
+import com.policyboss.policybosspro.ui.components.animation.AppLottieAnimation
 import com.policyboss.policybosspro.ui.components.button.PrimaryCTAButton
 import com.policyboss.policybosspro.ui.theme.AppColors
 import kotlin.math.PI
@@ -98,6 +99,10 @@ fun QuoteLoadingRoute(
             is QuoteLoadingUiEvent.NavigateToQuotes -> {
                 viewModel.onAction(NewCarAction.OnQuoteNavigationHandled)
                 onNavigateToQuotes(event.quoteId, event.quoteUrl)
+            }
+
+            is QuoteLoadingUiEvent.NavigateBackToFormForValidation -> {
+                onBackToForm()
             }
 
             is QuoteLoadingUiEvent.CloseLoading -> {
@@ -243,15 +248,15 @@ fun QuoteLoadingScreen(
                             textAlign = TextAlign.Center
                         )
 
-                        Spacer(modifier = Modifier.height(22.dp))
+                        Spacer(modifier = Modifier.height(18.dp))
 
-                        CircularProgressIndicator(
+                        AppLottieAnimation(
+                            rawResId = R.raw.loading_dots,
+                            iterations = LottieConstants.IterateForever,
                             modifier = Modifier
-                                .size(24.dp)
-                                .semantics { contentDescription = progressDescription },
-                            color = AppColors.PrimaryBlue,
-                            trackColor = AppColors.PrimaryBlue.copy(alpha = 0.14f),
-                            strokeWidth = 2.5.dp
+                                .height(22.dp)
+                                .aspectRatio(10f / 3f)
+                                .semantics { contentDescription = progressDescription }
                         )
                     }
                 }

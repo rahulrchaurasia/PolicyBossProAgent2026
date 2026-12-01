@@ -1,8 +1,13 @@
 package com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.ui
 
 import androidx.compose.runtime.getValue
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import com.policyboss.policybosspro.ui.theme.titleMediumBold
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.background
@@ -27,7 +32,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
@@ -63,9 +67,12 @@ import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.compo
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.QuoteResultsBottomBar
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.QuoteSummaryCard
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.QuoteValidityBanner
+import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.QuotesUpdatedPill
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.SortBottomSheet
 import com.policyboss.policybosspro.ui.components.bottomSheet.AppSearchableBottomSheet
 import com.policyboss.policybosspro.ui.components.dialog.AppConfirmPopup
+import com.policyboss.policybosspro.ui.components.dialog.AppInfoPopup
+import com.policyboss.policybosspro.ui.components.dialog.AppWarningPopup
 import androidx.compose.runtime.key
 import com.policyboss.policybosspro.ui.theme.AppColors
 
@@ -386,6 +393,15 @@ fun MotorQuoteResultsScreen(
                 }
             }
 
+            // "✓ Quotes updated" confirmation, floating above the bottom bar
+            QuotesUpdatedPill(
+                notice = uiState.quotesUpdatedNotice,
+                onShown = { onAction(NewCarAction.OnQuotesUpdatedNoticeShown) },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 16.dp)
+            )
+
             // Floating Headset Support Button on Right Edge (matches mockup)
 //            Surface(
 //                modifier = Modifier
@@ -448,19 +464,11 @@ fun MotorQuoteResultsScreen(
                 onAction(NewCarAction.OnVariantSelected(option))
             },
             onDismiss = { onAction(NewCarAction.OnShowVariantSheet(false)) },
-            headerContent = when (val loadState = uiState.quoteVariantLoadState) {
-                is FuelVariantState.Loading -> {
-                    { VariantSheetLoadingRow() }
-                }
-                is FuelVariantState.Error -> {
-                    {
-                        VariantSheetErrorRow(
-                            message = loadState.message,
-                            onRetry = { onAction(NewCarAction.OnRetryQuoteVariants) }
-                        )
-                    }
-                }
-                else -> null
+            headerContent = {
+                VariantSheetStatusHeader(
+                    loadState = uiState.quoteVariantLoadState,
+                    onRetry = { onAction(NewCarAction.OnRetryQuoteVariants) }
+                )
             }
         )
     }
@@ -474,40 +482,60 @@ fun MotorQuoteResultsScreen(
                 message = popup.message,
                 confirmLabel = popup.confirmLabel,
                 iconRes = popup.iconRes,
+                contentAlign = popup.contentAlign,
                 onConfirm = { onAction(NewCarAction.OnConfirmQuotePopup) },
                 onDismiss = { onAction(NewCarAction.OnDismissQuotePopup) }
             )
         }
     }
 
-    // Quote Control Info Dialog (IDV, Addons, CPA)
-    if (uiState.infoDialogTitle != null && uiState.infoDialogMessage != null) {
-        AlertDialog(
-            onDismissRequest = { onAction(NewCarAction.OnDismissQuoteControlInfo) },
-            title = {
-                Text(
-                    text = uiState.infoDialogTitle.orEmpty(),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
-                    color = AppColors.TextPrimary
-                )
-            },
-            text = {
-                Text(
-                    text = uiState.infoDialogMessage.orEmpty(),
-                    fontSize = 13.5.sp,
-                    color = AppColors.TextSecondary,
-                    lineHeight = 18.sp
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { onAction(NewCarAction.OnDismissQuoteControlInfo) }) {
-                    Text("OK", color = AppColors.PrimaryBlue, fontWeight = FontWeight.Bold)
-                }
-            },
-            containerColor = Color.White,
-            shape = RoundedCornerShape(16.dp)
-        )
+    // Quote Control Info popup (IDV, Addons, Additional Cover, CPA options)
+    uiState.quoteControlInfo?.let { info ->
+        // key: switching to another info replays the entry animation
+        key(info) {
+            AppInfoPopup(
+                title = info.title,
+                message = info.message,
+                badgeStyle = info.badge,
+                onDismiss = { onAction(NewCarAction.OnDismissQuoteControlInfo) }
+            )
+        }
+    }
+
+    // Business Validation Alert Dialog (e.g. variant/re-quote validation from premium_initiate)
+    uiState.validationAlert?.let { alert ->
+        key(alert) {
+            AppWarningPopup(
+                title = alert.title,
+                message = alert.message,
+                confirmLabel = "Got it",
+                onDismiss = { onAction(NewCarAction.OnDismissValidationAlert) }
+            )
+        }
+    }
+}
+
+/** Smoothly animates the variant sheet's loading / retry header so collapsing feels seamless. */
+@Composable
+private fun VariantSheetStatusHeader(
+    loadState: FuelVariantState,
+    onRetry: () -> Unit
+) {
+    AnimatedVisibility(
+        visible = loadState is FuelVariantState.Loading,
+        enter = fadeIn(tween(180)) + expandVertically(),
+        exit = fadeOut(tween(180)) + shrinkVertically()
+    ) {
+        VariantSheetLoadingRow()
+    }
+    AnimatedVisibility(
+        visible = loadState is FuelVariantState.Error,
+        enter = fadeIn(tween(180)) + expandVertically(),
+        exit = fadeOut(tween(180)) + shrinkVertically()
+    ) {
+        if (loadState is FuelVariantState.Error) {
+            VariantSheetErrorRow(message = loadState.message, onRetry = onRetry)
+        }
     }
 }
 

@@ -33,7 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
@@ -123,7 +123,7 @@ fun SetIdvFilterSection(
         // Row 2: Full-Width Editable Rupee Field
         // ==========================================
         val borderColor = when {
-            isOutOfRange -> Color(0xFFDC2626)
+            isOutOfRange -> AppColors.BadgeRedText
             isFocused -> AppColors.PrimaryBlue
             else -> AppColors.BorderSecondary
         }
@@ -132,7 +132,7 @@ fun SetIdvFilterSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(10.dp))
-                .background(Color.White)
+                .background(AppColors.White)
                 .border(1.2.dp, borderColor, RoundedCornerShape(10.dp))
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -193,7 +193,7 @@ fun SetIdvFilterSection(
                 text = warningText,
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Medium,
-                color = Color(0xFFDC2626),
+                color = AppColors.BadgeRedText,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 4.dp),
@@ -204,7 +204,7 @@ fun SetIdvFilterSection(
         Spacer(modifier = Modifier.height(20.dp))
 
         // ==========================================
-        // Custom Material 3 IDV Slider
+        // Custom Material 3 IDV Slider (Slate Track & PrimaryDark-Framed Blue Thumb)
         // ==========================================
         Slider(
             value = sliderDisplayValue,
@@ -222,19 +222,35 @@ fun SetIdvFilterSection(
                 Box(
                     modifier = Modifier
                         .size(22.dp)
-                        .shadow(elevation = 3.dp, shape = CircleShape)
-                        .background(Color.White, shape = CircleShape)
-                        .padding(2.5.dp)
-                        .background(AppColors.PrimaryBlue, shape = CircleShape)
+                        .shadow(
+                            elevation = 4.dp,
+                            shape = CircleShape,
+                            ambientColor = AppColors.PrimaryDark.copy(alpha = 0.25f),
+                            spotColor = AppColors.PrimaryDark.copy(alpha = 0.35f)
+                        )
+                        .background(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    AppColors.AccentBlueLight,
+                                    AppColors.PrimaryBlue
+                                )
+                            ),
+                            shape = CircleShape
+                        )
+                        .border(
+                            width = 1.5.dp,
+                            color = AppColors.PrimaryDark,
+                            shape = CircleShape
+                        )
                 )
             },
             track = { sliderState ->
                 SliderDefaults.Track(
                     sliderState = sliderState,
-                    modifier = Modifier.height(7.dp),
+                    modifier = Modifier.height(6.dp),
                     colors = SliderDefaults.colors(
                         activeTrackColor = AppColors.PrimaryBlue,
-                        inactiveTrackColor = Color(0xFFE2E8F0)
+                        inactiveTrackColor = AppColors.Slate600
                     ),
                     drawStopIndicator = null,
                     thumbTrackGapSize = 0.dp
