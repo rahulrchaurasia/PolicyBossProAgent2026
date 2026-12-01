@@ -123,10 +123,16 @@ fun MotorQuoteFilterScreen(
                         FilterCategory.DISCOUNTS -> {
                             DiscountsFilterSection(
                                 antiTheftDevice = uiState.draftQuoteFilter.antiTheftDevice,
+                                garageBenefit = uiState.draftQuoteFilter.garageBenefit,
                                 payAsYouDrive = uiState.draftQuoteFilter.payAsYouDrive,
+                                odometerReading = uiState.draftQuoteFilter.odometerReading,
+                                insuredNoOfKms = uiState.draftQuoteFilter.insuredNoOfKms,
                                 voluntaryExcess = uiState.draftQuoteFilter.voluntaryExcess,
                                 onUpdateAntiTheft = { onAction(NewCarAction.OnUpdateDraftAntiTheft(it)) },
+                                onUpdateGarageBenefit = { onAction(NewCarAction.OnUpdateDraftGarageBenefit(it)) },
                                 onUpdatePayAsYouDrive = { onAction(NewCarAction.OnUpdateDraftPayAsYouDrive(it)) },
+                                onUpdateOdometerReading = { onAction(NewCarAction.OnUpdateDraftOdometerReading(it)) },
+                                onSelectInsuredKms = { onAction(NewCarAction.OnSelectDraftInsuredKms(it)) },
                                 onSelectVoluntaryExcess = { onAction(NewCarAction.OnSelectDraftVoluntaryExcess(it)) }
                             )
                         }
@@ -142,15 +148,17 @@ fun MotorQuoteFilterScreen(
         )
 
         // 3. Pinned Bottom CTA Bar (Reset on Left, Apply on Right)
+        val isApplyEnabled = uiState.isTpOnlyFilter ||
+            (uiState.draftQuoteFilter.isAccessoriesValid && uiState.draftQuoteFilter.isDiscountsValid)
         FilterBottomCtaBar(
             activeFilterCount = uiState.draftFilterCount,
             onApplyClick = {
-                if (uiState.draftQuoteFilter.isAccessoriesValid) {
+                if (isApplyEnabled) {
                     onApplyClick()
                 }
             },
             onResetClick = { onAction(NewCarAction.OnResetDraftFilters) },
-            isApplyEnabled = uiState.draftQuoteFilter.isAccessoriesValid
+            isApplyEnabled = isApplyEnabled
         )
     }
 }

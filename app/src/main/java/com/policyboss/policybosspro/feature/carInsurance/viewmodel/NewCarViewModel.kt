@@ -1085,7 +1085,10 @@ class NewCarViewModel @Inject constructor(
                             electricalAccessoriesAmount = "0",
                             nonElectricalAccessoriesAmount = "0",
                             antiTheftDevice = false,
+                            garageBenefit = false,
                             payAsYouDrive = false,
+                            odometerReading = "",
+                            insuredNoOfKms = "Upto 5000",
                             voluntaryExcess = "No"
                         )
                     )
@@ -1175,11 +1178,44 @@ class NewCarViewModel @Inject constructor(
                 }
             }
 
+            is NewCarAction.OnUpdateDraftGarageBenefit -> {
+                _uiState.update {
+                    it.copy(
+                        draftQuoteFilter = it.draftQuoteFilter.copy(
+                            garageBenefit = action.enabled
+                        )
+                    )
+                }
+            }
+
             is NewCarAction.OnUpdateDraftPayAsYouDrive -> {
                 _uiState.update {
                     it.copy(
                         draftQuoteFilter = it.draftQuoteFilter.copy(
-                            payAsYouDrive = action.enabled
+                            payAsYouDrive = action.enabled,
+                            odometerReading = if (action.enabled) it.draftQuoteFilter.odometerReading else "",
+                            insuredNoOfKms = if (action.enabled) it.draftQuoteFilter.insuredNoOfKms else "Upto 5000"
+                        )
+                    )
+                }
+            }
+
+            is NewCarAction.OnUpdateDraftOdometerReading -> {
+                val cleaned = action.reading.filter { it.isDigit() }.take(7)
+                _uiState.update {
+                    it.copy(
+                        draftQuoteFilter = it.draftQuoteFilter.copy(
+                            odometerReading = cleaned
+                        )
+                    )
+                }
+            }
+
+            is NewCarAction.OnSelectDraftInsuredKms -> {
+                _uiState.update {
+                    it.copy(
+                        draftQuoteFilter = it.draftQuoteFilter.copy(
+                            insuredNoOfKms = action.kms
                         )
                     )
                 }
@@ -1208,6 +1244,12 @@ class NewCarViewModel @Inject constructor(
                 val unNamedBeforeApply = _uiState.value.appliedQuoteFilter.selectedUnNamedPassengerCover
                 val electricalBeforeApply = _uiState.value.appliedQuoteFilter.electricalAccessoriesAmount
                 val nonElectricalBeforeApply = _uiState.value.appliedQuoteFilter.nonElectricalAccessoriesAmount
+                val antiTheftBeforeApply = _uiState.value.appliedQuoteFilter.antiTheftDevice
+                val garageBeforeApply = _uiState.value.appliedQuoteFilter.garageBenefit
+                val paydBeforeApply = _uiState.value.appliedQuoteFilter.payAsYouDrive
+                val odometerBeforeApply = _uiState.value.appliedQuoteFilter.odometerReading
+                val kmsBeforeApply = _uiState.value.appliedQuoteFilter.insuredNoOfKms
+                val excessBeforeApply = _uiState.value.appliedQuoteFilter.voluntaryExcess
                 _uiState.update { current ->
                     val clampedIdv = current.draftQuoteFilter.selectedIdv.coerceIn(
                         current.draftQuoteFilter.minIdv,
@@ -1263,12 +1305,19 @@ class NewCarViewModel @Inject constructor(
                     newState.appliedQuoteFilter.selectedUnNamedPassengerCover != unNamedBeforeApply ||
                     newState.appliedQuoteFilter.electricalAccessoriesAmount != electricalBeforeApply ||
                     newState.appliedQuoteFilter.nonElectricalAccessoriesAmount != nonElectricalBeforeApply
+                val discountsChanged =
+                    newState.appliedQuoteFilter.antiTheftDevice != antiTheftBeforeApply ||
+                    newState.appliedQuoteFilter.garageBenefit != garageBeforeApply ||
+                    newState.appliedQuoteFilter.payAsYouDrive != paydBeforeApply ||
+                    newState.appliedQuoteFilter.odometerReading != odometerBeforeApply ||
+                    newState.appliedQuoteFilter.insuredNoOfKms != kmsBeforeApply ||
+                    newState.appliedQuoteFilter.voluntaryExcess != excessBeforeApply
 
                 if (addonsChanged) {
                     saveAddonsAndRequote(addonsNow)
                 } else if (idvChanged) {
                     runPremiumQuoteBundle(QuoteBundleTrigger.IDV_CHANGE)
-                } else if (additionalCoverChanged) {
+                } else if (additionalCoverChanged || discountsChanged) {
                     runPremiumQuoteBundle(QuoteBundleTrigger.ADDITIONAL_COVER_CHANGE)
                 } else if (newState.hasQuotesOnScreen()) {
                     // Always re-quote on ApplyFilter even when Add-ons, IDV, and Additional Covers did not change

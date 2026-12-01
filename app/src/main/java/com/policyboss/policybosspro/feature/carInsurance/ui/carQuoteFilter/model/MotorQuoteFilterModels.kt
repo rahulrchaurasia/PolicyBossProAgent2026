@@ -64,8 +64,11 @@ data class QuoteFilterState(
     val nonElectricalAccessoriesAmount: String = "0",
 
     // Discounts
-    val antiTheftDevice: Boolean = true,
-    val payAsYouDrive: Boolean = true,
+    val antiTheftDevice: Boolean = false,
+    val garageBenefit: Boolean = false,
+    val payAsYouDrive: Boolean = false,
+    val odometerReading: String = "",
+    val insuredNoOfKms: String = "Upto 5000",
     val voluntaryExcess: String = "No"
 ) {
     val electricalAmountInt: Int
@@ -94,6 +97,15 @@ data class QuoteFilterState(
 
     val isAccessoriesValid: Boolean
         get() = isElectricalValid && isNonElectricalValid
+
+    val isOdometerValid: Boolean
+        get() = !payAsYouDrive || (
+            odometerReading.all { it.isDigit() } &&
+                odometerReading.length <= 7
+            )
+
+    val isDiscountsValid: Boolean
+        get() = !payAsYouDrive || (isOdometerValid && insuredNoOfKms in MotorQuoteFilterData.insuredKmsOptions)
 
     val isIdvActive: Boolean
         get() = isIdvExplicitlyChanged || (selectedIdv != defaultIdv)
@@ -128,6 +140,7 @@ data class QuoteFilterState(
             count += selectedAddOnIds.size
             count += accessoriesFilterCount
             if (antiTheftDevice) count++
+            if (garageBenefit) count++
             if (payAsYouDrive) count++
             if (voluntaryExcess != "No") count++
             count
@@ -166,6 +179,7 @@ data class QuoteFilterState(
             if (isElectricalActive) count++
             if (isNonElectricalActive) count++
             if (antiTheftDevice) count++
+            if (garageBenefit) count++
             if (payAsYouDrive) count++
             if (voluntaryExcess != "No") count++
             return count
@@ -309,6 +323,8 @@ object MotorQuoteFilterData {
     val liabilityItems = additionalCoverItems
 
     val unNamedPassengerOptions = listOf("No", "₹ 50,000", "₹ 1,00,000", "₹ 2,00,000")
+
+    val insuredKmsOptions = listOf("Upto 5000", "Upto 7500", "Upto 10000", "Unlimited")
 
     val voluntaryExcessOptions = listOf("No", "2,500", "5,000", "7,500", "15,000")
 }

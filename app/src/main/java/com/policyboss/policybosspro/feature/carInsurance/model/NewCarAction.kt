@@ -112,7 +112,10 @@ sealed interface NewCarAction {
     data class OnUpdateDraftElectricalAccessories(val amount: String) : NewCarAction
     data class OnUpdateDraftNonElectricalAccessories(val amount: String) : NewCarAction
     data class OnUpdateDraftAntiTheft(val enabled: Boolean) : NewCarAction
+    data class OnUpdateDraftGarageBenefit(val enabled: Boolean) : NewCarAction
     data class OnUpdateDraftPayAsYouDrive(val enabled: Boolean) : NewCarAction
+    data class OnUpdateDraftOdometerReading(val reading: String) : NewCarAction
+    data class OnSelectDraftInsuredKms(val kms: String) : NewCarAction
     data class OnSelectDraftVoluntaryExcess(val amount: String) : NewCarAction
     data object DiscardDraftFilter : NewCarAction
     data object ApplyFilter : NewCarAction

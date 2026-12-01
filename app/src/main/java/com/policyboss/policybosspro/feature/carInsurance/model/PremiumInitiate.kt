@@ -32,7 +32,13 @@ data class PremiumInitiateInput(
     val nonElectricalAccessory: Int = 0,
     val vehicleExpectedIdv: Int = 0,
     val addonApplied: Boolean = false,
-    val zdNoOfClaim: String = ""
+    val zdNoOfClaim: String = "",
+    val isAntitheftFit: Boolean = false,
+    val isGarageBenefit: Boolean = false,
+    val payAsYouDrive: Boolean = false,
+    val odometerRed: Int = 0,
+    val insuredNoOfKms: String = "0",
+    val voluntaryDeductible: String = "0"
 )
 
 /**
@@ -82,6 +88,33 @@ fun NewCarUiState.toPremiumInitiateInput(vehicle: VehicleInfoDomain): PremiumIni
             appliedQuoteFilter.selectedZeroDepClaimLimit.shortLabel
         } else {
             ""
+        },
+        isAntitheftFit = if (isTpOnlyFilter) false else appliedQuoteFilter.antiTheftDevice,
+        isGarageBenefit = if (isTpOnlyFilter) false else appliedQuoteFilter.garageBenefit,
+        payAsYouDrive = if (isTpOnlyFilter) false else appliedQuoteFilter.payAsYouDrive,
+        odometerRed = if (!isTpOnlyFilter && appliedQuoteFilter.payAsYouDrive) {
+            appliedQuoteFilter.odometerReading.filter { it.isDigit() }.toIntOrNull() ?: 0
+        } else {
+            0
+        },
+        insuredNoOfKms = if (!isTpOnlyFilter && appliedQuoteFilter.payAsYouDrive) {
+            when (appliedQuoteFilter.insuredNoOfKms) {
+                "Upto 5000" -> "5000"
+                "Upto 7500" -> "7500"
+                "Upto 10000" -> "10000"
+                "Unlimited" -> "Unlimited"
+                else -> "0"
+            }
+        } else {
+            "0"
+        },
+        voluntaryDeductible = if (isTpOnlyFilter) {
+            "0"
+        } else {
+            appliedQuoteFilter.voluntaryExcess
+                .takeIf { !it.equals("No", ignoreCase = true) }
+                ?.filter { it.isDigit() }
+                ?.ifBlank { "0" } ?: "0"
         }
     )
 
