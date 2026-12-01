@@ -620,7 +620,8 @@ data class NewCarUiState(
     val draftFilterCount: Int
         get() = draftQuoteFilter.activeFilterCount(
             additionalCoverOnly = isTpOnlyFilter,
-            odOnly = isOdOnlyFilter
+            odOnly = isOdOnlyFilter,
+            isCompany = isCompany
         )
 
     /** [category] if it is available for this policy type, else the first available one. */
