@@ -69,6 +69,8 @@ class AppDataManager @Inject constructor(
         private val KEY_DEVICE_ID = stringPreferencesKey("key_device_id")
         private val KEY_SUPPORT_NUMBER = stringPreferencesKey("key_support_number")
         private val KEY_RAW_HORIZON_JSON = stringPreferencesKey("key_raw_horizon_json")
+        private val KEY_PENDING_HOME_TOUR = booleanPreferencesKey("key_pending_home_tour")
+        private val KEY_HOME_TOUR_COMPLETED = booleanPreferencesKey("key_home_tour_completed")
     }
 
     /**
@@ -106,6 +108,16 @@ class AppDataManager @Inject constructor(
 
     val userErpId: Flow<String> = prefFlow.map { pref ->
         pref[KEY_USER_ERPID]?.takeIf { it.isNotBlank() } ?: "0"
+    }
+
+    /**
+     * Emits true only on the first install -> login -> Home arrival until the user taps Skip or Finish.
+     * Once completed, [KEY_HOME_TOUR_COMPLETED] stays true across app restarts and logout/re-login.
+     */
+    val pendingHomeTour: Flow<Boolean> = prefFlow.map { pref ->
+        val isPending = pref[KEY_PENDING_HOME_TOUR] ?: false
+        val isCompleted = pref[KEY_HOME_TOUR_COMPLETED] ?: false
+        isPending && !isCompleted
     }
 
     val userType: Flow<String> = prefFlow.map { pref ->
@@ -304,7 +316,20 @@ class AppDataManager @Inject constructor(
     }
 
     suspend fun saveLoginState(isLogin: Boolean) {
-        dataStore.edit { pref -> pref[KEY_IS_LOGIN] = isLogin }
+        dataStore.edit { pref ->
+            pref[KEY_IS_LOGIN] = isLogin
+            if (isLogin && pref[KEY_HOME_TOUR_COMPLETED] != true) {
+                pref[KEY_PENDING_HOME_TOUR] = true
+            }
+        }
+    }
+
+    /** Marks the Home spotlight tour as permanently completed for this app install. */
+    suspend fun markHomeTourCompleted() {
+        dataStore.edit { pref ->
+            pref[KEY_HOME_TOUR_COMPLETED] = true
+            pref[KEY_PENDING_HOME_TOUR] = false
+        }
     }
 
     suspend fun saveUserName(name: String) {
@@ -384,6 +409,7 @@ class AppDataManager @Inject constructor(
             pref.remove(KEY_USER_TYPE)
             pref.remove(KEY_USER_DESIGNATION)
             pref.remove(KEY_USER_ADDRESS)
+            pref.remove(KEY_PENDING_HOME_TOUR)
 
             val syncKeys = pref.asMap().keys.filter { it.name.startsWith("key_is_contact_sync_completed_") }
             syncKeys.forEach { key ->

@@ -3,6 +3,7 @@ package com.policyboss.policybosspro.navigation
 
 import android.app.Activity
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -15,8 +16,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -30,6 +33,10 @@ import com.policyboss.policybosspro.mainScreen.customBottomNavBar.CustomBottomNa
 import com.policyboss.policybosspro.navigation.graphs.authGraph
 import com.policyboss.policybosspro.navigation.graphs.mainGraph
 import com.policyboss.policybosspro.ui.CustomSplashScreen
+import com.policyboss.policybosspro.ui.components.coachmark.HomeTourRegistry
+import com.policyboss.policybosspro.ui.components.coachmark.HomeTourSteps
+import com.policyboss.policybosspro.ui.components.coachmark.LocalHomeTourRegistry
+import com.policyboss.policybosspro.ui.components.coachmark.SpotlightCoachMarkOverlay
 import com.policyboss.policybosspro.ui.components.snackBar.LocalAppSnackbar
 import com.policyboss.policybosspro.utils.extension.clearFocusOnTap
 import kotlin.system.exitProcess
@@ -90,7 +97,9 @@ fun AppRoot(
     navController: NavHostController,
     startDestination: Dest,
     initialDestinationOverride: String? = null,
-    authStartDestination: Dest = Dest.Welcome
+    authStartDestination: Dest = Dest.Welcome,
+    showHomeTour: Boolean = false,
+    onDismissHomeTour: () -> Unit = {}
 ) {
     val appNavigator = remember(navController) { AppNavigator(navController) }
 
@@ -203,6 +212,20 @@ fun AppRoot(
 
 
     val appSnackbarHostState = remember { SnackbarHostState() }
+    val tourRegistry = remember { HomeTourRegistry() }
+    var tourStepIndex by rememberSaveable(showHomeTour) { mutableIntStateOf(0) }
+    val tourSteps = HomeTourSteps.all
+    val currentTourStep = tourSteps.getOrNull(tourStepIndex)
+    val currentTourTarget = if (
+        showHomeTour &&
+        isHomeRoot &&
+        tourRegistry.isHomeContentVisible &&
+        currentTourStep != null
+    ) {
+        tourRegistry.targets[currentTourStep.target]?.takeIf { !it.isEmpty }
+    } else {
+        null
+    }
 
     if (showExitDialog) {
         ExitConfirmationDialog(
@@ -211,52 +234,74 @@ fun AppRoot(
         )
     }
 
-    CompositionLocalProvider(LocalAppSnackbar provides appSnackbarHostState) {
-        Scaffold(
+    CompositionLocalProvider(
+        LocalAppSnackbar provides appSnackbarHostState,
+        LocalHomeTourRegistry provides tourRegistry
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Scaffold(
 
-            // 🚀 APPLIED GLOBALLY HERE: It covers the entire app's background
-            modifier = Modifier
-                .fillMaxSize()
-                .clearFocusOnTap(),
+                // 🚀 APPLIED GLOBALLY HERE: It covers the entire app's background
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clearFocusOnTap(),
 
-            // 🚀 FIX: You must mount the SnackbarHost here!
-            snackbarHost = { SnackbarHost(hostState = appSnackbarHostState) },
+                // 🚀 FIX: You must mount the SnackbarHost here!
+                snackbarHost = { SnackbarHost(hostState = appSnackbarHostState) },
 
-            bottomBar = {
-                if (shouldShowBottomBar) {
-                    CustomBottomNavigationBar(
-                        items = bottomNavItems,
-                        currentDestination = currentDestination,
-                        onTabSelected = { destination -> appNavigator.navigateToTab(destination) }
+                bottomBar = {
+                    if (shouldShowBottomBar) {
+                        CustomBottomNavigationBar(
+                            items = bottomNavItems,
+                            currentDestination = currentDestination,
+                            onTabSelected = { destination -> appNavigator.navigateToTab(destination) }
+                        )
+                    }
+                }
+            ) { padding ->
+
+                NavHost(
+                    navController = navController,
+                    startDestination = startDestination   // dynamic — decided by RootViewModel
+                ) {
+
+                    composable<Dest.CustomSplash> {
+                        CustomSplashScreen(
+                            onTimeout = {
+                                appNavigator.navigateTo(Dest.AuthGraph) {
+                                    popUpTo<Dest.CustomSplash> { inclusive = true }
+                                }
+                            }
+                        )
+                    }
+
+                    authGraph(
+                        navigator = appNavigator,
+                        startDestination = authStartDestination
+                    )
+
+                    mainGraph(
+                        // navController = navController,
+                        navigator = appNavigator,
+                        padding = padding
                     )
                 }
             }
-        ) { padding ->
 
-            NavHost(
-                navController = navController,
-                startDestination = startDestination   // dynamic — decided by RootViewModel
-            ) {
-
-                composable<Dest.CustomSplash> {
-                    CustomSplashScreen(
-                        onTimeout = {
-                            appNavigator.navigateTo(Dest.AuthGraph) {
-                                popUpTo<Dest.CustomSplash> { inclusive = true }
-                            }
+            if (currentTourTarget != null) {
+                SpotlightCoachMarkOverlay(
+                    steps = tourSteps,
+                    currentStepIndex = tourStepIndex,
+                    targetRect = currentTourTarget,
+                    onNext = {
+                        if (tourStepIndex < tourSteps.lastIndex) {
+                            tourStepIndex++
+                        } else {
+                            onDismissHomeTour()
                         }
-                    )
-                }
-
-                authGraph(
-                    navigator = appNavigator,
-                    startDestination = authStartDestination
-                )
-
-                mainGraph(
-                    // navController = navController,
-                    navigator = appNavigator,
-                    padding = padding
+                    },
+                    onSkip = onDismissHomeTour,
+                    onFinish = onDismissHomeTour
                 )
             }
         }

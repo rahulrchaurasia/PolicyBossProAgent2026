@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -65,6 +66,7 @@ import com.policyboss.policybosspro.feature.home.model.homeState.HomeAction
 import com.policyboss.policybosspro.feature.home.model.homeState.HomeUiState
 import com.policyboss.policybosspro.ui.components.offline.OfflineBanner
 import com.policyboss.policybosspro.ui.components.offline.NoInternetContent
+import com.policyboss.policybosspro.ui.components.coachmark.LocalHomeTourRegistry
 import com.policyboss.policybosspro.ui.theme.AppColors
 import com.policyboss.policybosspro.ui.theme.gradients.AppGradients
 
@@ -93,6 +95,12 @@ fun HomeScreen(
             contentPadding = contentPadding
         )
         return
+    }
+
+    val tourRegistry = LocalHomeTourRegistry.current
+    DisposableEffect(tourRegistry) {
+        tourRegistry?.updateHomeContentVisibility(true)
+        onDispose { tourRegistry?.updateHomeContentVisibility(false) }
     }
 
     // 1. Safe area handling for edge-to-edge status bar & camera cutout

@@ -7,8 +7,11 @@ import com.policyboss.policybosspro.navigation.Dest
 
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -24,8 +27,21 @@ class RootViewModel @Inject constructor(
     val uiState =
         _uiState.asStateFlow()
 
+    val pendingHomeTour: StateFlow<Boolean> = appDataManager.pendingHomeTour
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = false
+        )
+
     init {
         checkSession()
+    }
+
+    fun dismissHomeTour() {
+        viewModelScope.launch {
+            appDataManager.markHomeTourCompleted()
+        }
     }
 
     private fun checkSession() {

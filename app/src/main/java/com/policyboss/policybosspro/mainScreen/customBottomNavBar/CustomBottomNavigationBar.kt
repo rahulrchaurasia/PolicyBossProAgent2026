@@ -36,6 +36,8 @@ import kotlin.reflect.KClass
 
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
+import com.policyboss.policybosspro.ui.components.coachmark.HomeTourTarget
+import com.policyboss.policybosspro.ui.components.coachmark.homeTourTarget
 import com.policyboss.policybosspro.ui.theme.bottomNavLabelUnSelected
 
 
@@ -152,6 +154,7 @@ fun CustomBottomNavigationBar(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
+                                .homeTourTarget(bottomNavTourTarget(item.graphDestination))
                                 .selectable(
                                     selected = isSelected,
                                     onClick = {
@@ -227,6 +230,15 @@ private fun NavDestination?.isSelectedGraph(
     graphDestination: Dest
 ): Boolean {
     return isInGraph(graphDestination)
+}
+
+private fun bottomNavTourTarget(destination: Dest): HomeTourTarget? = when (destination) {
+    Dest.HomeGraph -> HomeTourTarget.BOTTOM_TAB_HOME
+    Dest.ClaimGraph -> HomeTourTarget.BOTTOM_TAB_LEADS
+    Dest.DashboardGraph -> HomeTourTarget.BOTTOM_TAB_DASHBOARD
+    Dest.SalesGraph -> HomeTourTarget.BOTTOM_TAB_SALES
+    Dest.VaultGraph -> HomeTourTarget.BOTTOM_TAB_GROW
+    else -> null
 }
 /**
  * Returns true if the current destination belongs to the supplied destination

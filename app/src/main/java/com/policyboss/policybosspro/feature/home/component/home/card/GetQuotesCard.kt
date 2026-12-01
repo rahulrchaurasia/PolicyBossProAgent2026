@@ -43,6 +43,8 @@ import com.policyboss.policybosspro.feature.dummyData.AppDummyData
 import com.policyboss.policybosspro.feature.home.model.menu.QuoteTabItem
 import com.policyboss.policybosspro.feature.home.util.VehicleRegistrationValidator
 import com.policyboss.policybosspro.ui.components.button.PrimaryCTAButton
+import com.policyboss.policybosspro.ui.components.coachmark.HomeTourTarget
+import com.policyboss.policybosspro.ui.components.coachmark.homeTourTarget
 import com.policyboss.policybosspro.ui.components.textfield.VehicleRegistrationTextField
 import com.policyboss.policybosspro.ui.components.text.TextWithChevron
 import com.policyboss.policybosspro.ui.theme.AppColors
@@ -93,7 +95,9 @@ fun GetQuotesCard(
             ) {
                 tabs.forEach { item ->
                     val isSelected = selectedTab == item.title
-                    Box {
+                    Box(
+                        modifier = Modifier.homeTourTarget(quoteTabTourTarget(item.title))
+                    ) {
                         Surface(
                             modifier = Modifier
                                 .clickable {
@@ -207,4 +211,11 @@ private fun GetQuotesCardPreview() {
         onGetQuoteClick = {},
         onNoRegistrationClick = {}
     )
+}
+
+private fun quoteTabTourTarget(title: String): HomeTourTarget? = when {
+    title.equals("Car", ignoreCase = true) -> HomeTourTarget.QUOTE_TAB_CAR
+    title.equals("TW", ignoreCase = true) -> HomeTourTarget.QUOTE_TAB_TW
+    title.equals("CV", ignoreCase = true) -> HomeTourTarget.QUOTE_TAB_CV
+    else -> null
 }

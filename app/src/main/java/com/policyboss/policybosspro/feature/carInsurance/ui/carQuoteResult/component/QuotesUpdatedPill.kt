@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.policyboss.policybosspro.feature.carInsurance.model.QuotesUpdatedNotice
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 /** How long the pill stays on screen before sliding away. */
 private const val PILL_VISIBLE_MS = 2200L
@@ -65,9 +66,9 @@ fun QuotesUpdatedPill(
         }
         text = notice.message
         visible = true
-        delay(PILL_VISIBLE_MS)
+        delay(PILL_VISIBLE_MS.milliseconds)
         visible = false
-        delay(250) // let the exit animation finish
+        delay(250.milliseconds) // let the exit animation finish
         currentOnShown()
     }
 
