@@ -1398,9 +1398,27 @@ class NewCarViewModel @Inject constructor(
         drainPendingQuoteLoadingEvents()
         cancelPremiumPolling()
         isRefreshingQuotesInPlace = false
+        pendingCpaRollback = null
 
         _uiState.update {
+            // New search from the form: the results screen always opens on the default CPA
+            // (Individual -> Zextra Switch, Company -> No CPA). owner_driver_pa follows CPA, so
+            // it is dropped too (Insurer CPA is the only option that carries it).
+            val defaultCpa = if (it.isCompany) CpaCoverageOption.NO_CPA else CpaCoverageOption.ZEXTRA_SWITCH
             it.copy(
+                cpaCoverageOption = defaultCpa,
+                isZextraBundleEnabled = defaultCpa == CpaCoverageOption.ZEXTRA_SWITCH,
+                cpaNoticeText = if (defaultCpa == CpaCoverageOption.ZEXTRA_SWITCH) {
+                    "Special Zextra Bundle (CPA + RSA) included"
+                } else {
+                    "CPA: Don't have Personal Accident cover"
+                },
+                draftQuoteFilter = it.draftQuoteFilter.copy(
+                    selectedLiabilityCoverIds = it.draftQuoteFilter.selectedLiabilityCoverIds - "owner_driver_pa"
+                ),
+                appliedQuoteFilter = it.appliedQuoteFilter.copy(
+                    selectedLiabilityCoverIds = it.appliedQuoteFilter.selectedLiabilityCoverIds - "owner_driver_pa"
+                ),
                 quoteState = QuoteFetchState.Loading,
                 premiumInitiate = null,
                 premiumPollStatus = null,
@@ -2048,7 +2066,15 @@ class NewCarViewModel @Inject constructor(
     }
 
     fun ensureQuotesLoaded() {
-        if (_uiState.value.quotes.isNotEmpty() || _uiState.value.premiumInitiate != null) return
+        val state = _uiState.value
+        if (state.quotes.isNotEmpty() || state.premiumInitiate != null) return
+        // Coming back from Filters / Policy Detail while an in-place re-quote is running (or just
+        // failed): the list is empty on purpose. Treating that as "no quotes" injected dummy data
+        // and reset the agent's CPA toggle (Insurer CPA -> Zextra Switch).
+        if (isRefreshingQuotesInPlace ||
+            state.quoteState is QuoteFetchState.Loading ||
+            state.premiumPollStatus != null
+        ) return
 
         if (!AppConfig.USE_DUMMY_DATA) {
             // No real quotes in memory (e.g. restored after process death): never fabricate
@@ -2058,13 +2084,13 @@ class NewCarViewModel @Inject constructor(
             return
         }
 
+        // Debug demo quotes only. The CPA toggle is left as the agent set it: the default
+        // (Zextra Switch) is applied once per new search in handleGetQuotes, never here.
         _uiState.update { current ->
-            val defaultCpa = if (current.isCompany) CpaCoverageOption.NO_CPA else CpaCoverageOption.ZEXTRA_SWITCH
             current.copy(
                 quotes = com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteDefaults.generateDefaultQuotes(),
                 expandedAddOnQuoteIds = setOf("ACKO-01"),
-                cpaCoverageOption = if (current.cpaCoverageOption == CpaCoverageOption.INSURER_CPA) defaultCpa else current.cpaCoverageOption,
-                isZextraBundleEnabled = (if (current.cpaCoverageOption == CpaCoverageOption.INSURER_CPA) defaultCpa else current.cpaCoverageOption) == CpaCoverageOption.ZEXTRA_SWITCH
+                isZextraBundleEnabled = current.cpaCoverageOption == CpaCoverageOption.ZEXTRA_SWITCH
             )
         }
     }
