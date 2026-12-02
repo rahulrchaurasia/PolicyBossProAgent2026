@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuote
+import com.policyboss.policybosspro.ui.components.image.ZextraSwitchLogo
 import com.policyboss.policybosspro.ui.theme.AppColors
 
 @Composable
@@ -258,35 +259,7 @@ fun QuoteControlsCard(
                     onToggle = { onSelectCpaOption(CpaCoverageOption.ZEXTRA_SWITCH) },
                     onInfoClick = { onCpaOptionInfoClick(CpaCoverageOption.ZEXTRA_SWITCH) },
                     leadContent = {
-                        // Zextra Switch Logo Badge
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(Color(0xFFFDB833))
-                                .padding(horizontal = 6.dp, vertical = 2.5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = "Zextra",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = AppColors.Slate900
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(3.dp))
-                                    .background(AppColors.PrimaryBlue)
-                                    .padding(horizontal = 4.dp, vertical = 1.dp)
-                            ) {
-                                Text(
-                                    text = "Switch",
-                                    fontSize = 8.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                            }
-                        }
+                        ZextraSwitchLogo(height = 22.dp)
                     }
                 )
 
