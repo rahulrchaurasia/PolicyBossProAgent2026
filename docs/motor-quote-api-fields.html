@@ -1,0 +1,192 @@
+<title>Motor Quote API Fields</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE work — a reference document for the Android + backend team
+   IDEA an engineering signal map: each screen action wired to the request fields it flips
+   PICTURE action → API chain board: rows of actions, lit cells for the APIs each one calls
+   COLOUR ice ground, ink text, hot pink for "this field changes"
+   TYPE Space Grotesk + Inter, mono for field names
+   LAYOUT title + finding across the top, the board full width beneath; tables below */
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--paper:light-dark(#ffffff,#0b2f3d);--ink:light-dark(#06222e,#e6f4f9);--mute:light-dark(#3d5d6b,#9fbfcc);--line:light-dark(#b9dbe7,#1d4a5b);--hot:#ff2e7e;--hotbg:light-dark(#ffe1ec,#4a1430);--ok:light-dark(#0b7a55,#5fd6a5);--off:light-dark(#e9f4f8,#0d3646)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:700 clamp(32px,4.4vw,48px)/1.05 "Space Grotesk",sans-serif;letter-spacing:-.02em;margin:0 0 14px;max-width:20ch}
+h2{font:700 26px/1.15 "Space Grotesk",sans-serif;letter-spacing:-.01em;margin:0 0 8px}
+p{margin:0 0 12px;max-width:72ch}
+.lead{font-size:18px;max-width:64ch}
+.top{display:grid;gap:24px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:end}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:10px}
+.kpi{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi b{display:block;font:700 30px/1 "Space Grotesk",sans-serif}
+.kpi span{font-size:13px;color:var(--mute)}
+code,.f{font:13.5px/1.4 "JetBrains Mono",ui-monospace,monospace;overflow-wrap:anywhere}
+.f{background:var(--hotbg);color:var(--ink);border-radius:4px;padding:1px 5px;white-space:nowrap}
+.scroll{overflow-x:auto;background:var(--paper);border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:13px;background:var(--off)}
+tr:last-child td{border-bottom:0}
+.board td.api{text-align:center;width:9%}
+.dot{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--hot)}
+.no{display:inline-block;width:14px;height:2px;background:var(--line);vertical-align:middle}
+.step{font:600 12px/1 Inter;color:var(--hot);display:block;margin-top:3px}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--mute);margin:10px 0 0}
+.yes{color:var(--ok);font-weight:600}
+.cols{display:grid;gap:24px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.card h3{font:700 18px/1.2 "Space Grotesk";margin:0 0 8px}
+ul{margin:0;padding-left:20px}li{margin:4px 0}
+pre{overflow-x:auto;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px;font:13px/1.55 "JetBrains Mono",monospace;white-space:pre-wrap}
+.note{border-left:4px solid var(--hot);padding:10px 14px;background:var(--paper);border-radius:0 10px 10px 0;margin:14px 0}
+section+section{border-top:1px solid var(--line)}
+@media(max-width:860px){.top,.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:7px 6px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 8px}.stack td::before{content:attr(data-l);color:var(--mute);font-size:12px;flex:none}}
+</style>
+
+<section class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Only premium_initiate carries your filter choices</h1>
+      <p class="lead">Every Filter Apply, CPA toggle or variant change re-runs all three quote APIs. The filter values travel only in the <code>premium_initiate</code> body; <code>premium_summary</code> and <code>premium_list_db</code> just send the new <code>search_reference_number</code>. Sorting calls no API.</p>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><b>24</b><span>initiate fields that filters / CPA can change</span></div>
+      <div class="kpi"><b>3</b><span>fields in summary &amp; list_db body (fixed shape)</span></div>
+      <div class="kpi"><b>0</b><span>always sent as <code>crn</code> → new CRN every re-quote</span></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Which action calls which API</h2>
+  <p>Results-screen actions, in the order the app runs the calls (source: <code>NewCarViewModel.onAction → runPremiumQuoteBundle</code>).</p>
+  <div class="scroll"><table class="board stack">
+    <thead><tr><th>Action on screen</th><th>save_user_data</th><th>premium_initiate</th><th>premium_summary</th><th>premium_list_db</th><th>premium_initiate fields that change</th></tr></thead>
+    <tbody id="board"></tbody>
+  </table></div>
+  <div class="legend"><span><i class="dot" style="width:10px;height:10px"></i> called</span><span><i class="no"></i> not called</span><span>summary + list_db poll until all insurers answer</span></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>CPA toggle → request flags</h2>
+  <p>The three toggles on the results card map to four <code>premium_initiate</code> fields. The Owner Driver PA checkbox in Additional Cover is linked: ticking it selects Insurer CPA; unticking it (when it was ticked) selects No CPA.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Toggle</th><th>is_bundle_cpa_rsa</th><th>is_pa_od</th><th>pa_owner_driver_si</th><th>is_opted_standalone_cpa</th><th>Owner Driver PA ticked</th></tr></thead>
+    <tbody id="cpa"></tbody>
+  </table></div>
+  <div class="note">Company owner: <code>is_bundle_cpa_rsa</code> and <code>is_pa_od</code> are forced to <code>no</code> and the default toggle is No CPA. OD Only policy: all CPA flags go <code>no</code>.</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Filter field dictionary (premium_initiate)</h2>
+  <p>Screen label, the JSON field it writes, and the exact value format. Unchanged fields keep their default.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Filter tab</th><th>Screen label</th><th>JSON field</th><th>Value sent</th><th>Default</th></tr></thead>
+    <tbody id="dict"></tbody>
+  </table></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Your screenshot, as the request body</h2>
+  <p>Insurer CPA on, then Additional Cover as in image 2. These are the fields that differ from a default search.</p>
+  <div class="cols">
+    <pre id="example"></pre>
+    <div class="card">
+      <h3>premium_summary / premium_list_db body</h3>
+      <pre style="border:0;padding:0;margin:0 0 12px">{
+  "search_reference_number": "&lt;Summary.Request_Unique_Id from premium_initiate&gt;",
+  "secret_key": "…",
+  "client_key": "…"
+}</pre>
+      <p>No filter values here. The backend reads the stored request. <code>premium_summary</code> echoes that request back (<code>Request.is_bundle_cpa_rsa</code>, <code>Request.is_pa_od</code>, <code>Request.vehicle_insurance_subtype</code>); <code>premium_list_db</code> returns plans plus <code>min_idv</code>, <code>max_idv</code>, <code>vehicle_expected_idv</code>, which reset the Set IDV slider.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Bug fixed: CPA toggle jumped back to Zextra Switch</h2>
+  <div class="cols">
+    <div class="card">
+      <h3>Cause</h3>
+      <p>Filters is its own screen. On Apply, the re-quote empties the quote list, then the results screen comes back and its <code>LaunchedEffect</code> calls <code>ensureQuotesLoaded()</code>. That saw "no quotes", loaded debug demo quotes and reset Insurer CPA to the default Zextra Switch. In a release build the same path would have sent the agent back to the form with "quotes expired".</p>
+    </div>
+    <div class="card">
+      <h3>Change (NewCarViewModel.kt)</h3>
+      <ul>
+        <li><code>ensureQuotesLoaded()</code> does nothing while a re-quote is running or just failed.</li>
+        <li>Its demo branch no longer touches the CPA choice.</li>
+        <li><code>handleGetQuotes()</code> (Get Quotes on the form) sets the default: Zextra Switch for Individual, No CPA for Company, and clears Owner Driver PA. This is the only place the default is applied.</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<script>
+{
+const D='<i class="dot"></i>',N='<i class="no"></i>';
+const f=s=>s.split(',').map(x=>'<span class="f">'+x.trim()+'</span>').join(' ');
+const rows=[
+ ['Get Quotes (form → loader)',0,1,1,1,'all fields; CPA reset to default (Zextra Switch / No CPA)'],
+ ['CPA toggle: Zextra / Insurer CPA / No CPA',0,1,1,1,f('is_bundle_cpa_rsa, is_pa_od, pa_owner_driver_si, is_opted_standalone_cpa')],
+ ['Filter › Set IDV',0,1,1,1,f('vehicle_expected_idv')],
+ ['Filter › Add-ons',1,1,1,1,'save_user_data: '+f('addon_standalone')+' then '+f('addon_applied, zd_no_of_claim')],
+ ['Filter › Additional Cover',0,1,1,1,f('is_llpd, pa_paid_driver_si, is_tppd, pa_unnamed_passenger_si, electrical_accessory, non_electrical_accessory')+' + CPA fields if Owner Driver PA changed'],
+ ['Filter › Discounts',0,1,1,1,f('is_antitheft_fit, is_garage_benefit, pay_as_you_drive, odometer_red, insured_no_of_kms, voluntary_deductible')],
+ ['Filter › Apply with nothing changed',0,1,1,1,'none (same body, new search)'],
+ ['Variant dropdown (results card)',0,1,1,1,f('vehicle_id')],
+ ['Sort by',0,0,0,0,'none — sorted on device'],
+ ['Expand add-ons, compare, share',0,0,0,0,'none']
+];
+const H=['Action','save_user_data','premium_initiate','premium_summary','premium_list_db','Fields'];
+document.getElementById('board').innerHTML=rows.map(r=>'<tr><td data-l="">'+'<b>'+r[0]+'</b></td>'+[1,2,3,4].map(i=>'<td class="api" data-l="'+H[i]+'">'+(r[i]?D:N)+'</td>').join('')+'<td data-l="Changes">'+r[5]+'</td></tr>').join('');
+
+const cpa=[['Zextra Switch (default, Individual)','yes','no','0','yes','no'],['Insurer CPA','no','yes','1500000','yes','yes'],['No CPA','no','no','0','no','no']];
+const CH=['Toggle','is_bundle_cpa_rsa','is_pa_od','pa_owner_driver_si','is_opted_standalone_cpa','Owner Driver PA'];
+document.getElementById('cpa').innerHTML=cpa.map(r=>'<tr>'+r.map((c,i)=>'<td data-l="'+(i?CH[i]:'')+'">'+(i?'<code'+(c==='yes'?' class="yes"':'')+'>'+c+'</code>':'<b>'+c+'</b>')+'</td>').join('')+'</tr>').join('');
+
+const dict=[
+ ['Set IDV','Car value slider','vehicle_expected_idv','IDV as integer, e.g. 245000; 0 if not changed','0'],
+ ['Add-ons','Any add-on ticked','addon_applied','"yes" / "no"','"no"'],
+ ['Add-ons','Zero Dep claim limit','zd_no_of_claim','"1" / "2" / "Unlimited"; "" if Zero Dep not ticked','""'],
+ ['Add-ons','Selected add-ons','addon_standalone (save_user_data)','{ "&lt;addon_id&gt;": "yes", … }','{}'],
+ ['Additional Cover','Owner Driver PA Cover','is_pa_od + pa_owner_driver_si','via CPA toggle (table above)','Zextra values'],
+ ['Additional Cover','Paid Driver Legal Liability','is_llpd','"yes" / "no"','"no"'],
+ ['Additional Cover','Paid Driver PA Cover','pa_paid_driver_si','"100000" / "0"','"0"'],
+ ['Additional Cover','Limited 3rd Party Damage of 6,000','is_tppd','"yes" / "no"','"no"'],
+ ['Additional Cover','Un-Named Passenger Cover','pa_unnamed_passenger_si','"50000" / "100000" / "200000" / "0" for No','"0"'],
+ ['Additional Cover','Electrical Accessories','electrical_accessory','integer 10000–50000, else 0','0'],
+ ['Additional Cover','Non-Electrical Accessories','non_electrical_accessory','integer 10000–50000, else 0','0'],
+ ['Discounts','Anti-theft device','is_antitheft_fit','"yes" / "no"','"no"'],
+ ['Discounts','Garage benefit','is_garage_benefit','"yes" / "no"','"no"'],
+ ['Discounts','Pay as you drive','pay_as_you_drive','"yes" / "no"','"no"'],
+ ['Discounts','Odometer reading','odometer_red','integer (PAYD on only)','0'],
+ ['Discounts','Insured kms','insured_no_of_kms','"5000" / "7500" / "10000" / "Unlimited" (PAYD on only)','"0"'],
+ ['Discounts','Voluntary excess','voluntary_deductible','amount digits, "0" for No','"0"'],
+ ['Results card','Variant','vehicle_id','numeric variant master id','vahan variant']
+];
+const DH=['Tab','Label','Field','Value','Default'];
+document.getElementById('dict').innerHTML=dict.map(r=>'<tr>'+r.map((c,i)=>'<td data-l="'+DH[i]+'">'+(i==2?'<span class="f">'+c+'</span>':c)+'</td>').join('')+'</tr>').join('');
+
+document.getElementById('example').textContent=`// POST quote/premium_initiate (changed fields only)
+{
+  "crn": 0,
+  "is_bundle_cpa_rsa": "no",        // Insurer CPA
+  "is_pa_od": "yes",
+  "pa_owner_driver_si": 1500000,
+  "is_opted_standalone_cpa": "yes",
+  "is_llpd": "no",                  // Paid Driver LL unticked
+  "pa_paid_driver_si": "100000",    // Paid Driver PA ticked
+  "is_tppd": "yes",                 // Limited TP damage 6,000
+  "pa_unnamed_passenger_si": "100000",
+  "electrical_accessory": 30000,
+  "non_electrical_accessory": 15000
+}
+// Discounts are skipped for TP Only; liability,
+// passenger and CPA flags are skipped for OD Only.`;
+}
+</script>
