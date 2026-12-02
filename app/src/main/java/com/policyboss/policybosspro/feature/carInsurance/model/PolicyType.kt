@@ -25,5 +25,11 @@ enum class PolicyType(
                 else -> COMPREHENSIVE
             }
         }
+
+        fun fromApiSubtype(subtype: String?): PolicyType? {
+            val normalized = subtype?.trim().orEmpty()
+            if (normalized.isEmpty()) return null
+            return entries.firstOrNull { it.apiSubtype.equals(normalized, ignoreCase = true) }
+        }
     }
 }

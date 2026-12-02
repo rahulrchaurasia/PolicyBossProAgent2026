@@ -105,7 +105,21 @@ enum class CpaCoverageOption(val infoTitle: String, val infoMessage: String) {
     NO_CPA(
         infoTitle = "Regular Quote",
         infoMessage = "Normal quote without Insurer CPA"
-    )
+    );
+
+    companion object {
+        fun fromApiFlags(isBundleCpaRsa: String?, isPaOd: String?): CpaCoverageOption? {
+            val bundle = isBundleCpaRsa?.trim()
+            val paOd = isPaOd?.trim()
+            return when {
+                bundle.equals("yes", ignoreCase = true) -> ZEXTRA_SWITCH
+                bundle.equals("no", ignoreCase = true) && paOd.equals("yes", ignoreCase = true) -> INSURER_CPA
+                bundle.equals("no", ignoreCase = true) && paOd.equals("no", ignoreCase = true) -> NO_CPA
+                bundle.isNullOrBlank() && paOd.equals("yes", ignoreCase = true) -> INSURER_CPA
+                else -> null
+            }
+        }
+    }
 }
 
 @Immutable
@@ -227,8 +241,8 @@ data class NewCarUiState(
 
     // Filter Screen State
     val selectedFilterCategory: FilterCategory = FilterCategory.SET_IDV,
-    val appliedQuoteFilter: QuoteFilterState = if (ownershipType == OwnershipType.COMPANY) QuoteFilterState(selectedLiabilityCoverIds = emptySet()) else QuoteFilterState(),
-    val draftQuoteFilter: QuoteFilterState = if (ownershipType == OwnershipType.COMPANY) QuoteFilterState(selectedLiabilityCoverIds = emptySet()) else QuoteFilterState(),
+    val appliedQuoteFilter: QuoteFilterState = QuoteFilterState(),
+    val draftQuoteFilter: QuoteFilterState = QuoteFilterState(),
 
     // Quote Controls & CPA Options State
     val cpaCoverageOption: CpaCoverageOption = if (ownershipType == OwnershipType.COMPANY) CpaCoverageOption.NO_CPA else CpaCoverageOption.ZEXTRA_SWITCH,

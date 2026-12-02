@@ -24,8 +24,12 @@ data class PremiumInitiateInput(
      */
     val hasClaim: Boolean = false,
     val isPaOd: Boolean = false,
+    val paOwnerDriverSi: Int = 0,
+    val isBundleCpaRsa: Boolean = false,
+    val isZextraPaymentDone: Boolean = false,
     val isLlpd: Boolean = false,
     val isOptedStandaloneCpa: Boolean = false,
+    val paPaidDriverSi: String = "0",
     val isTppd: Boolean = false,
     val paUnnamedPassengerSi: String = "0",
     val electricalAccessory: Int = 0,
@@ -64,8 +68,16 @@ fun NewCarUiState.toPremiumInitiateInput(vehicle: VehicleInfoDomain): PremiumIni
             else -> shouldShowClaimAndNcb && hasClaim
         },
         isPaOd = sendsInsurerCpa(),
+        paOwnerDriverSi = if (sendsInsurerCpa()) 1_500_000 else 0,
+        isBundleCpaRsa = !isCompany && !isOdOnlyFilter && cpaCoverageOption == CpaCoverageOption.ZEXTRA_SWITCH,
+        isZextraPaymentDone = false,
         isLlpd = if (isOdOnlyFilter) false else appliedQuoteFilter.selectedLiabilityCoverIds.contains("paid_driver_liability"),
-        isOptedStandaloneCpa = if (isOdOnlyFilter) false else appliedQuoteFilter.selectedLiabilityCoverIds.contains("paid_driver_pa"),
+        isOptedStandaloneCpa = !isOdOnlyFilter && cpaCoverageOption != CpaCoverageOption.NO_CPA,
+        paPaidDriverSi = if (!isOdOnlyFilter && appliedQuoteFilter.selectedLiabilityCoverIds.contains("paid_driver_pa")) {
+            "100000"
+        } else {
+            "0"
+        },
         isTppd = if (isOdOnlyFilter) false else appliedQuoteFilter.selectedLiabilityCoverIds.contains("limited_tp_damage"),
         paUnnamedPassengerSi = if (isOdOnlyFilter) "0" else {
             appliedQuoteFilter.selectedUnNamedPassengerCover

@@ -271,7 +271,20 @@ open class CarInsuranceRepository @Inject constructor(
     open suspend fun premiumSummary(searchReferenceNumber: String): Resource<PremiumProgress> =
         quoteSearchCall("premium_summary", CarInsuranceApi.PREMIUM_SUMMARY_URL, searchReferenceNumber,
             call = { carInsuranceApi.premiumSummary(it) },
-            map = { body -> body.summary.toPremiumProgress().let { p -> if (p.status.isBlank()) p.copy(status = body.status.orEmpty()) else p } }
+            map = { body ->
+                body.summary.toPremiumProgress().let { p ->
+                    p.copy(
+                        status = p.status.ifBlank { body.status.orEmpty() },
+                        syncedPolicyType = com.policyboss.policybosspro.feature.carInsurance.model.PolicyType
+                            .fromApiSubtype(body.request?.vehicleInsuranceSubtype),
+                        syncedCpaOption = com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption
+                            .fromApiFlags(
+                                isBundleCpaRsa = body.request?.isBundleCpaRsa,
+                                isPaOd = body.request?.isPaOd
+                            )
+                    )
+                }
+            }
         )
 
     /** One `quote/premium_list_db` call: the insurer plans and premiums for [searchReferenceNumber]. */

@@ -107,7 +107,13 @@ class PremiumInitiateRequestMapperTest {
 
         assertEquals(6917, json.getValue("vehicle_id").jsonPrimitive.int)
         assertEquals(true, json.getValue("vehicle_ncb_current").jsonPrimitive.isString)
-        assertEquals(1_500_000, json.getValue("pa_owner_driver_si").jsonPrimitive.int)
+        assertEquals(0, json.getValue("pa_owner_driver_si").jsonPrimitive.int)
+        assertEquals("yes", json.getValue("is_bundle_cpa_rsa").jsonPrimitive.content)
+        assertEquals("no", json.getValue("is_zextra_payment_done").jsonPrimitive.content)
+        assertEquals("yes", json.getValue("is_opted_standalone_cpa").jsonPrimitive.content)
+        assertEquals("0", json.getValue("pa_paid_driver_si").jsonPrimitive.content)
+        assertEquals("no", json.getValue("addon_applied").jsonPrimitive.content)
+        assertEquals("no", json.getValue("is_pa_od").jsonPrimitive.content)
         assertEquals("renew", json.getValue("vehicle_insurance_type").jsonPrimitive.content)
         assertEquals("diy", json.getValue("search_from").jsonPrimitive.content)
         assertEquals(true, json.containsKey("g-recaptcha-response").not())
@@ -301,5 +307,68 @@ class PremiumInitiateRequestMapperTest {
         assertEquals(0, tpRequest.odometerRed)
         assertEquals("0", tpRequest.insuredNoOfKms)
         assertEquals("0", tpRequest.voluntaryDeductible)
+    }
+
+    @Test
+    fun `policy type maps bi-directionally to vehicle_insurance_subtype`() {
+        assertEquals("1CH_0TP", build(formState { copy(policyType = PolicyType.COMPREHENSIVE) }).vehicleInsuranceSubtype)
+        assertEquals("0CH_1TP", build(formState { copy(policyType = PolicyType.TP_ONLY) }).vehicleInsuranceSubtype)
+        assertEquals("1OD_0TP", build(formState { copy(policyType = PolicyType.OD_ONLY) }).vehicleInsuranceSubtype)
+
+        assertEquals(PolicyType.COMPREHENSIVE, PolicyType.fromApiSubtype("1CH_0TP"))
+        assertEquals(PolicyType.TP_ONLY, PolicyType.fromApiSubtype("0CH_1TP"))
+        assertEquals(PolicyType.OD_ONLY, PolicyType.fromApiSubtype("1OD_0TP"))
+        assertNull(PolicyType.fromApiSubtype(""))
+        assertNull(PolicyType.fromApiSubtype(null))
+    }
+
+    @Test
+    fun `Comprehensive Zextra Switch and Insurer CPA map exact CPA and Paid Driver PA parameters`() {
+        // Default Zextra Switch with no add-ons or Paid Driver PA
+        val defaultZextra = build(formState())
+        assertEquals("yes", defaultZextra.isOptedStandaloneCpa)
+        assertEquals("yes", defaultZextra.isBundleCpaRsa)
+        assertEquals("no", defaultZextra.isZextraPaymentDone)
+        assertEquals("no", defaultZextra.addonApplied)
+        assertEquals("no", defaultZextra.isPaOd)
+        assertEquals(0, defaultZextra.paOwnerDriverSi)
+        assertEquals("0", defaultZextra.paPaidDriverSi)
+
+        // Zextra Switch with Paid Driver PA + Add-ons
+        val zextraWithPaidDriverAndAddon = build(
+            formState {
+                copy(
+                    appliedQuoteFilter = com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.QuoteFilterState(
+                        selectedAddOnIds = setOf("addon_zero_dep_cover"),
+                        selectedLiabilityCoverIds = setOf("paid_driver_pa")
+                    )
+                )
+            }
+        )
+        assertEquals("yes", zextraWithPaidDriverAndAddon.isBundleCpaRsa)
+        assertEquals("no", zextraWithPaidDriverAndAddon.isPaOd)
+        assertEquals(0, zextraWithPaidDriverAndAddon.paOwnerDriverSi)
+        assertEquals("yes", zextraWithPaidDriverAndAddon.isOptedStandaloneCpa)
+        assertEquals("no", zextraWithPaidDriverAndAddon.isZextraPaymentDone)
+        assertEquals("100000", zextraWithPaidDriverAndAddon.paPaidDriverSi)
+        assertEquals("yes", zextraWithPaidDriverAndAddon.addonApplied)
+
+        // Insurer CPA with Paid Driver PA
+        val insurerCpa = build(
+            formState {
+                copy(
+                    cpaCoverageOption = com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption.INSURER_CPA,
+                    appliedQuoteFilter = com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.QuoteFilterState(
+                        selectedLiabilityCoverIds = setOf("owner_driver_pa", "paid_driver_pa")
+                    )
+                )
+            }
+        )
+        assertEquals("no", insurerCpa.isBundleCpaRsa)
+        assertEquals("yes", insurerCpa.isPaOd)
+        assertEquals(1_500_000, insurerCpa.paOwnerDriverSi)
+        assertEquals("yes", insurerCpa.isOptedStandaloneCpa)
+        assertEquals("no", insurerCpa.isZextraPaymentDone)
+        assertEquals("100000", insurerCpa.paPaidDriverSi)
     }
 }

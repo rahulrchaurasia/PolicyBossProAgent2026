@@ -52,7 +52,7 @@ data class QuoteFilterState(
     val selectedZeroDepClaimLimit: ZeroDepClaimLimit = ZeroDepClaimLimit.ONE_CLAIM,
 
     // Liability Covers / Additional Cover
-    val selectedLiabilityCoverIds: Set<String> = setOf("owner_driver_pa"),
+    val selectedLiabilityCoverIds: Set<String> = emptySet(),
     val liabilityCoverRanges: Map<String, ClosedFloatingPointRange<Float>> = mapOf(
         "owner_driver_pa" to 300f..4000f,
         "paid_driver_liability" to 300f..4000f,

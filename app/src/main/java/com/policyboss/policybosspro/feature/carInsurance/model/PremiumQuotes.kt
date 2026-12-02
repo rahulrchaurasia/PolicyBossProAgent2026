@@ -9,7 +9,9 @@ data class PremiumProgress(
     val total: Int = 0,
     val pending: Int = 0,
     val success: Int = 0,
-    val fail: Int = 0
+    val fail: Int = 0,
+    val syncedPolicyType: PolicyType? = null,
+    val syncedCpaOption: CpaCoverageOption? = null
 ) {
     /** All insurers answered: backend says `complete`, or nothing is pending any more. */
     val isComplete: Boolean

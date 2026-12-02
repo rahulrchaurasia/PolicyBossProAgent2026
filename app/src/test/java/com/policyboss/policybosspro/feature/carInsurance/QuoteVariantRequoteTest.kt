@@ -598,4 +598,160 @@ class QuoteVariantRequoteTest {
         advanceUntilIdle()
         assertEquals(3, repo.premiumInitiateInputs.size)
     }
+
+    @Test
+    fun `Comprehensive defaults to Zextra Switch with all filters unchecked and syncs bidirectionally`() = runTest {
+        val repo = idvRepository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+
+        val initial = vm.uiState.value
+        assertEquals(CpaCoverageOption.ZEXTRA_SWITCH, initial.cpaCoverageOption)
+        assertTrue(initial.isZextraBundleEnabled)
+        assertTrue(initial.appliedQuoteFilter.selectedAddOnIds.isEmpty())
+        assertTrue(initial.appliedQuoteFilter.selectedLiabilityCoverIds.isEmpty())
+        assertFalse(initial.appliedQuoteFilter.antiTheftDevice)
+        assertFalse(initial.appliedQuoteFilter.garageBenefit)
+        assertFalse(initial.appliedQuoteFilter.payAsYouDrive)
+        assertEquals("No", initial.appliedQuoteFilter.voluntaryExcess)
+
+        val initialInput = repo.premiumInitiateInputs.first()
+        assertTrue(initialInput.isBundleCpaRsa)
+        assertFalse(initialInput.isPaOd)
+        assertEquals(0, initialInput.paOwnerDriverSi)
+        assertTrue(initialInput.isOptedStandaloneCpa)
+        assertFalse(initialInput.isZextraPaymentDone)
+        assertFalse(initialInput.addonApplied)
+        assertEquals("0", initialInput.paPaidDriverSi)
+
+        // Filter -> Toggle: checking owner_driver_pa switches Zextra Switch to Insurer CPA
+        vm.onAction(NewCarAction.OnToggleDraftLiabilityCover("owner_driver_pa"))
+        vm.onAction(NewCarAction.ApplyFilter)
+        advanceUntilIdle()
+
+        val afterFilterApply = vm.uiState.value
+        assertEquals(CpaCoverageOption.INSURER_CPA, afterFilterApply.cpaCoverageOption)
+        assertFalse(afterFilterApply.isZextraBundleEnabled)
+        assertTrue(afterFilterApply.appliedQuoteFilter.selectedLiabilityCoverIds.contains("owner_driver_pa"))
+        assertEquals(1, afterFilterApply.appliedQuoteFilter.additionalCoverFilterCount(isCompany = false))
+
+        val insurerInput = repo.premiumInitiateInputs.last()
+        assertFalse(insurerInput.isBundleCpaRsa)
+        assertTrue(insurerInput.isPaOd)
+        assertEquals(1_500_000, insurerInput.paOwnerDriverSi)
+        assertTrue(insurerInput.isOptedStandaloneCpa)
+        assertFalse(insurerInput.isZextraPaymentDone)
+    }
+
+    @Test
+    fun `stale premium_summary and premium_list_db responses preserve CPA toggle and all filter selections`() = runTest {
+        val repo = object : FakeCarInsuranceRepository(
+            fuelVariants = { _, _ -> Resource.Success(seltosCatalog) }
+        ) {
+            override suspend fun getCarQuotes(request: CarQuoteRequest): Resource<CarQuoteResponse> =
+                error("car-number journey must not call getCarQuotes")
+
+            override suspend fun premiumSummary(searchReferenceNumber: String) =
+                Resource.Success(
+                    com.policyboss.policybosspro.feature.carInsurance.model.PremiumProgress(
+                        status = com.policyboss.policybosspro.feature.carInsurance.model.PremiumProgress.STATUS_COMPLETE,
+                        total = 2,
+                        pending = 0,
+                        success = 2,
+                        fail = 0,
+                        syncedCpaOption = CpaCoverageOption.ZEXTRA_SWITCH
+                    )
+                )
+        }
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+
+        // User selects Add-ons, Additional Cover, Discounts, and IDV, then switches to Insurer CPA
+        vm.onAction(NewCarAction.OnUpdateDraftIdv(120_000f))
+        vm.onAction(NewCarAction.OnToggleDraftAddOn("addon_zero_dep_cover"))
+        vm.onAction(NewCarAction.OnToggleDraftLiabilityCover("paid_driver_pa"))
+        vm.onAction(NewCarAction.OnUpdateDraftAntiTheft(true))
+        vm.onAction(NewCarAction.ApplyFilter)
+        advanceUntilIdle()
+
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.INSURER_CPA))
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertEquals(CpaCoverageOption.INSURER_CPA, state.cpaCoverageOption)
+        assertFalse(state.isZextraBundleEnabled)
+        assertTrue(state.appliedQuoteFilter.isIdvExplicitlyChanged)
+        assertEquals(120_000f, state.appliedQuoteFilter.selectedIdv)
+        assertEquals(setOf("addon_zero_dep_cover"), state.appliedQuoteFilter.selectedAddOnIds)
+        assertEquals(setOf("paid_driver_pa", "owner_driver_pa"), state.appliedQuoteFilter.selectedLiabilityCoverIds)
+        assertTrue(state.appliedQuoteFilter.antiTheftDevice)
+    }
+
+    @Test
+    fun `CPA toggle rolls back to previous selection when PremiumQuoteBundle fails`() = runTest {
+        var calls = 0
+        val repo = repository(
+            premium = {
+                calls++
+                if (calls == 1) Resource.Success(samplePremiumInitiateResult())
+                else Resource.Error("Network error")
+            }
+        )
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        assertEquals(CpaCoverageOption.ZEXTRA_SWITCH, vm.uiState.value.cpaCoverageOption)
+
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.INSURER_CPA))
+        advanceUntilIdle()
+
+        assertEquals(CpaCoverageOption.ZEXTRA_SWITCH, vm.uiState.value.cpaCoverageOption)
+        assertTrue(vm.uiState.value.isZextraBundleEnabled)
+        assertFalse(vm.uiState.value.appliedQuoteFilter.selectedLiabilityCoverIds.contains("owner_driver_pa"))
+    }
+
+    @Test
+    fun `owner_driver_pa filter transitions strictly between Insurer CPA and No CPA while preserving Zextra on unrelated filters`() = runTest {
+        val repo = idvRepository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        assertEquals(CpaCoverageOption.ZEXTRA_SWITCH, vm.uiState.value.cpaCoverageOption)
+
+        // Rule: Unrelated filter change while Zextra Switch is active keeps Zextra Switch
+        vm.onAction(NewCarAction.OnUpdateDraftAntiTheft(true))
+        vm.onAction(NewCarAction.ApplyFilter)
+        advanceUntilIdle()
+
+        assertEquals(CpaCoverageOption.ZEXTRA_SWITCH, vm.uiState.value.cpaCoverageOption)
+        assertTrue(vm.uiState.value.appliedQuoteFilter.antiTheftDevice)
+        val zextraInput = repo.premiumInitiateInputs.last()
+        assertTrue(zextraInput.isBundleCpaRsa)
+        assertFalse(zextraInput.isPaOd)
+        assertEquals(0, zextraInput.paOwnerDriverSi)
+
+        // Rule 1: Check Owner Driver PA Cover + Apply filters -> Insurer CPA
+        vm.onAction(NewCarAction.OnToggleDraftLiabilityCover("owner_driver_pa"))
+        vm.onAction(NewCarAction.ApplyFilter)
+        advanceUntilIdle()
+
+        assertEquals(CpaCoverageOption.INSURER_CPA, vm.uiState.value.cpaCoverageOption)
+        assertFalse(vm.uiState.value.isZextraBundleEnabled)
+        val insurerInput = repo.premiumInitiateInputs.last()
+        assertFalse(insurerInput.isBundleCpaRsa)
+        assertTrue(insurerInput.isPaOd)
+        assertEquals(1_500_000, insurerInput.paOwnerDriverSi)
+
+        // Rule 2: Uncheck Owner Driver PA Cover + Apply filters -> No CPA (never Zextra Switch)
+        vm.onAction(NewCarAction.OnToggleDraftLiabilityCover("owner_driver_pa"))
+        vm.onAction(NewCarAction.ApplyFilter)
+        advanceUntilIdle()
+
+        assertEquals(CpaCoverageOption.NO_CPA, vm.uiState.value.cpaCoverageOption)
+        assertFalse(vm.uiState.value.isZextraBundleEnabled)
+        assertFalse(vm.uiState.value.appliedQuoteFilter.selectedLiabilityCoverIds.contains("owner_driver_pa"))
+        assertTrue(vm.uiState.value.appliedQuoteFilter.antiTheftDevice)
+        val noCpaInput = repo.premiumInitiateInputs.last()
+        assertFalse(noCpaInput.isBundleCpaRsa)
+        assertFalse(noCpaInput.isPaOd)
+        assertEquals(0, noCpaInput.paOwnerDriverSi)
+    }
 }

@@ -557,11 +557,16 @@ class NewCarViewModel @Inject constructor(
             }
 
             is NewCarAction.SelectPolicyType -> {
+                val previousType = _uiState.value.policyType
+                val quotesOnScreen = _uiState.value.hasQuotesOnScreen()
                 _uiState.update {
                     it.copy(
                         policyType = action.policyType,
                         selectedPolicyType = action.policyType.displayName
                     )
+                }
+                if (quotesOnScreen && action.policyType != previousType) {
+                    runPremiumQuoteBundle(QuoteBundleTrigger.FILTER_APPLY)
                 }
             }
 
@@ -1265,14 +1270,13 @@ class NewCarViewModel @Inject constructor(
                         selectedLiabilityCoverIds = liabilityCovers
                     )
                     // Two-way CPA <-> owner_driver_pa sync (Individual only)
+                    val wasOwnerDriverPaChecked =
+                        current.appliedQuoteFilter.selectedLiabilityCoverIds.contains("owner_driver_pa")
+                    val isOwnerDriverPaChecked = liabilityCovers.contains("owner_driver_pa")
                     val resolvedCpa = if (!current.isCompany) {
                         when {
-                            liabilityCovers.contains("owner_driver_pa") &&
-                                    current.cpaCoverageOption != CpaCoverageOption.INSURER_CPA ->
-                                CpaCoverageOption.INSURER_CPA
-                            !liabilityCovers.contains("owner_driver_pa") &&
-                                    current.cpaCoverageOption == CpaCoverageOption.INSURER_CPA ->
-                                CpaCoverageOption.NO_CPA
+                            isOwnerDriverPaChecked -> CpaCoverageOption.INSURER_CPA
+                            wasOwnerDriverPaChecked && !isOwnerDriverPaChecked -> CpaCoverageOption.NO_CPA
                             else -> current.cpaCoverageOption
                         }
                     } else {
@@ -1547,6 +1551,9 @@ class NewCarViewModel @Inject constructor(
         // Demo / manual flow has no vahan vehicle to price through premium_initiate
         val vehicle = vehicleInfo ?: return
         val openResults = trigger == QuoteBundleTrigger.GET_QUOTES
+        if (trigger != QuoteBundleTrigger.CPA_CHANGE) {
+            pendingCpaRollback = null
+        }
 
         quoteJob?.cancel()
         cancelPremiumPolling()
@@ -1586,10 +1593,13 @@ class NewCarViewModel @Inject constructor(
                         }
 
                         is PremiumQuoteBundleEvent.Summary -> {
-                            _uiState.update { it.copy(premiumProgress = event.progress) }
+                            _uiState.update { current ->
+                                current.copy(premiumProgress = event.progress)
+                            }
                         }
 
                         is PremiumQuoteBundleEvent.Quotes -> {
+                            pendingCpaRollback = null
                             val result = initiate ?: return@collect
                             if (isFirst && !openResults) holdLoaderForMinimumTime(refreshStarted)
                             applyPremiumQuotes(result, event.list, event.status, isFirst, openResults)
@@ -1746,6 +1756,14 @@ class NewCarViewModel @Inject constructor(
      * re-quote via [runPremiumQuoteBundle]. Callers decide whether a consent popup comes first.
      */
     private fun applyCpaCoverageOption(option: CpaCoverageOption) {
+        val before = _uiState.value
+        pendingCpaRollback = CpaRollbackSnapshot(
+            cpaCoverageOption = before.cpaCoverageOption,
+            isZextraBundleEnabled = before.isZextraBundleEnabled,
+            cpaNoticeText = before.cpaNoticeText,
+            draftLiabilityIds = before.draftQuoteFilter.selectedLiabilityCoverIds,
+            appliedLiabilityIds = before.appliedQuoteFilter.selectedLiabilityCoverIds
+        )
         _uiState.update { current ->
             val zextraEnabled = option == CpaCoverageOption.ZEXTRA_SWITCH
             val notice = when (option) {
@@ -1808,10 +1826,39 @@ class NewCarViewModel @Inject constructor(
         _uiState.update { it.copy(activeQuotePopup = null, pendingQuoteVariant = null) }
     }
 
+    private data class CpaRollbackSnapshot(
+        val cpaCoverageOption: CpaCoverageOption,
+        val isZextraBundleEnabled: Boolean,
+        val cpaNoticeText: String,
+        val draftLiabilityIds: Set<String>,
+        val appliedLiabilityIds: Set<String>
+    )
+
+    private var pendingCpaRollback: CpaRollbackSnapshot? = null
+
+    private fun restorePendingCpaRollback() {
+        val snapshot = pendingCpaRollback ?: return
+        pendingCpaRollback = null
+        _uiState.update { current ->
+            current.copy(
+                cpaCoverageOption = snapshot.cpaCoverageOption,
+                isZextraBundleEnabled = snapshot.isZextraBundleEnabled,
+                cpaNoticeText = snapshot.cpaNoticeText,
+                draftQuoteFilter = current.draftQuoteFilter.copy(
+                    selectedLiabilityCoverIds = snapshot.draftLiabilityIds
+                ),
+                appliedQuoteFilter = current.appliedQuoteFilter.copy(
+                    selectedLiabilityCoverIds = snapshot.appliedLiabilityIds
+                )
+            )
+        }
+    }
+
     /** Error from premium_initiate or the first premium_list_db answer. */
     private fun failQuoteFetch(message: String, openResults: Boolean) {
         showQuoteError(message)
         if (!openResults) {
+            restorePendingCpaRollback()
             // Results stay open: stop the loaders and tell the agent
             _uiState.update { it.copy(premiumPollStatus = PremiumPollStatus.STOPPED_ON_ERROR) }
             sendFormEvent(NewCarUiEvent.ShowSnackbar(message))
@@ -1844,6 +1891,8 @@ class NewCarViewModel @Inject constructor(
         }
         if (openResults) {
             sendQuoteLoadingEvent(QuoteLoadingUiEvent.NavigateBackToFormForValidation)
+        } else {
+            restorePendingCpaRollback()
         }
     }
 
@@ -1878,11 +1927,6 @@ class NewCarViewModel @Inject constructor(
             val newMinIdv = list.minIdv.toFloat().takeIf { it > 0f } ?: current.draftQuoteFilter.minIdv
             val newMaxIdv = maxOf(newMinIdv, list.maxIdv.toFloat().takeIf { it > 0f } ?: current.draftQuoteFilter.maxIdv)
             val apiExpectedIdv = list.vehicleExpectedIdv.takeIf { it > 0 }?.toFloat()?.coerceIn(newMinIdv, newMaxIdv)
-            val syncedAddOns = if (list.appliedAddonIds.isNotEmpty()) {
-                list.appliedAddonIds
-            } else {
-                current.appliedQuoteFilter.selectedAddOnIds
-            }
             val updatedDraftIdv = current.draftQuoteFilter.copy(
                 minIdv = newMinIdv,
                 maxIdv = newMaxIdv,
@@ -1892,9 +1936,7 @@ class NewCarViewModel @Inject constructor(
                         current.draftQuoteFilter.selectedIdv.coerceIn(newMinIdv, newMaxIdv)
                     apiExpectedIdv != null -> apiExpectedIdv
                     else -> newMinIdv
-                },
-                isIdvExplicitlyChanged = current.draftQuoteFilter.isIdvExplicitlyChanged || apiExpectedIdv != null,
-                selectedAddOnIds = if (isFirst) syncedAddOns else current.draftQuoteFilter.selectedAddOnIds
+                }
             )
             val updatedAppliedIdv = current.appliedQuoteFilter.copy(
                 minIdv = newMinIdv,
@@ -1905,9 +1947,7 @@ class NewCarViewModel @Inject constructor(
                         current.appliedQuoteFilter.selectedIdv.coerceIn(newMinIdv, newMaxIdv)
                     apiExpectedIdv != null -> apiExpectedIdv
                     else -> newMinIdv
-                },
-                isIdvExplicitlyChanged = current.appliedQuoteFilter.isIdvExplicitlyChanged || apiExpectedIdv != null,
-                selectedAddOnIds = syncedAddOns
+                }
             )
             current.copy(
                 quoteState = if (isFirst) {
