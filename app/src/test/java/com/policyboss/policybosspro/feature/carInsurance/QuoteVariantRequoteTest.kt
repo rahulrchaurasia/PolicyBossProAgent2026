@@ -5,6 +5,7 @@ import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteRequ
 import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteResponse
 import com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode
 import com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption
+import com.policyboss.policybosspro.feature.carInsurance.model.PolicyType
 import com.policyboss.policybosspro.feature.carInsurance.model.CarVariantItem
 import com.policyboss.policybosspro.feature.carInsurance.model.FuelVariantCatalog
 import com.policyboss.policybosspro.feature.carInsurance.model.FuelVariantState
@@ -597,6 +598,49 @@ class QuoteVariantRequoteTest {
         vm.onAction(NewCarAction.OnGetQuotesClick)
         advanceUntilIdle()
         assertEquals(3, repo.premiumInitiateInputs.size)
+    }
+
+    @Test
+    fun `OD Only Insurer CPA sends is_pa_od yes once then the toggle shows No CPA`() = runTest {
+        val repo = idvRepository()
+        val vm = NewCarViewModel(repo)
+        vm.initForMode(entryMode = CarEntryMode.WITH_CAR_NUMBER, carNumber = "RJ14-1234")
+        advanceUntilIdle()
+        vm.onAction(NewCarAction.SelectPolicyType(PolicyType.OD_ONLY))
+        vm.onAction(NewCarAction.OnExistingPolicyToggle(false))
+        vm.onAction(NewCarAction.OnTpInsurerSelected(DropdownOption("ACKO", "Acko General Insurance")))
+        advanceUntilIdle()
+        vm.onAction(NewCarAction.OnGetQuotesClick)
+        advanceUntilIdle()
+        vm.onAction(NewCarAction.OnQuoteNavigationHandled)
+        assertTrue(vm.uiState.value.isOdOnlyFilter)
+        assertEquals(CpaCoverageOption.ZEXTRA_SWITCH, vm.uiState.value.cpaCoverageOption)
+        val zextraInput = repo.premiumInitiateInputs.last()
+        assertTrue(zextraInput.isBundleCpaRsa)
+        assertFalse(zextraInput.isPaOd)
+        val callsBefore = repo.premiumInitiateInputs.size
+
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.INSURER_CPA))
+        advanceUntilIdle()
+
+        // Exactly one premium_initiate with Insurer CPA values
+        assertEquals(callsBefore + 1, repo.premiumInitiateInputs.size)
+        val insurerInput = repo.premiumInitiateInputs.last()
+        assertFalse(insurerInput.isBundleCpaRsa)
+        assertTrue(insurerInput.isPaOd)
+        // ...then the toggle moves to No CPA without another call
+        val after = vm.uiState.value
+        assertEquals(CpaCoverageOption.NO_CPA, after.cpaCoverageOption)
+        assertFalse(after.isZextraBundleEnabled)
+        assertFalse(after.appliedQuoteFilter.selectedLiabilityCoverIds.contains("owner_driver_pa"))
+
+        // Filter Apply keeps No CPA for OD
+        vm.onAction(NewCarAction.ApplyFilter)
+        advanceUntilIdle()
+        assertEquals(CpaCoverageOption.NO_CPA, vm.uiState.value.cpaCoverageOption)
+        val noCpaInput = repo.premiumInitiateInputs.last()
+        assertFalse(noCpaInput.isBundleCpaRsa)
+        assertFalse(noCpaInput.isPaOd)
     }
 
     @Test

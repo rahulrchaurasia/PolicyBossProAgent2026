@@ -77,32 +77,47 @@ Every toggle change sends a fresh request, then <code>premium_summary</code> →
 "is_opted_standalone_cpa": "no"</pre>
 </div>
 
-<h2>4. Exceptions (both fields forced to "no")</h2>
-<div class="note">
-<ul>
-<li><b>Owner = Company:</b> <code>is_bundle_cpa_rsa</code> and <code>is_pa_od</code> are always <code>"no"</code>, and <code>pa_owner_driver_si</code> is <code>0</code>. Company has no CPA; the default toggle is No CPA.</li>
-<li><b>Preferred Policy = OD Only:</b> both fields are <code>"no"</code>, <code>pa_owner_driver_si</code> is <code>0</code>, <code>is_opted_standalone_cpa</code> is <code>"no"</code> (OD has no TP/CPA part).</li>
-</ul>
+<h2>4. Preferred Policy = OD (Individual owner)</h2>
+<div class="card scroll">
+<p style="margin-top:0">The toggle value is sent as-is. Only <b>Zextra Switch</b> and <b>No CPA</b> stay selected; <b>Insurer CPA</b> is sent once, then the toggle moves to No CPA.</p>
+<table>
+<tr><th>Toggle tapped</th><th>is_bundle_cpa_rsa</th><th>is_pa_od</th><th>pa_owner_driver_si</th><th>is_opted_standalone_cpa</th><th>Toggle after API call</th></tr>
+<tr><td><b>Zextra Switch</b></td><td><span class="y">"yes"</span></td><td><span class="n">"no"</span></td><td><code>0</code></td><td><span class="y">"yes"</span></td><td>Zextra Switch</td></tr>
+<tr><td><b>Insurer CPA</b></td><td><span class="n">"no"</span></td><td><span class="y">"yes"</span></td><td><code>1500000</code></td><td><span class="y">"yes"</span></td><td><b>Auto-switches to No CPA</b></td></tr>
+<tr><td><b>No CPA</b></td><td><span class="n">"no"</span></td><td><span class="n">"no"</span></td><td><code>0</code></td><td><span class="n">"no"</span></td><td>No CPA</td></tr>
+</table>
+<ol>
+<li>Agent taps Insurer CPA → one <code>premium_initiate</code> goes out with <code>is_pa_od="yes"</code>, then <code>premium_summary</code> → <code>premium_list_db</code>.</li>
+<li>When the first answer arrives (success <i>or</i> failure), the toggle shows <b>No CPA</b>. No second API call is made.</li>
+<li>The quotes on screen are the ones priced with Insurer CPA; the next re-quote (Filter Apply, Sort re-quote, etc.) sends No CPA values.</li>
+<li>Owner Driver PA is hidden for OD, so Filter Apply never switches OD to Insurer CPA.</li>
+</ol>
 </div>
 
-<h2>5. Toggle behaviour</h2>
+<h2>5. Exception: Owner = Company</h2>
+<div class="note">
+<code>is_bundle_cpa_rsa</code> and <code>is_pa_od</code> are always <code>"no"</code>, and <code>pa_owner_driver_si</code> is <code>0</code>, for every policy type. Company has no CPA; the default toggle is No CPA.
+</div>
+
+<h2>6. Toggle behaviour</h2>
 <div class="card">
 <ol>
 <li><b>Default:</b> set once, when results first open after New Car → Get Quotes. Individual → Zextra Switch, Company → No CPA.</li>
 <li><b>Agent choice is kept:</b> Filter Apply, Sort and returning to the screen do not reset the toggle.</li>
-<li><b>Two-way sync:</b> ticking <i>Owner Driver PA</i> in Filter → Additional Cover switches the toggle to Insurer CPA; choosing Zextra / No CPA un-ticks it.</li>
-<li><b>Rollback:</b> if the re-quote fails, the previous toggle and filter state is restored.</li>
+<li><b>Two-way sync (Comprehensive / TP):</b> ticking <i>Owner Driver PA</i> in Filter → Additional Cover switches the toggle to Insurer CPA; choosing Zextra / No CPA un-ticks it. Not for OD.</li>
+<li><b>Rollback:</b> if the re-quote fails, the previous toggle and filter state is restored (except OD + Insurer CPA, which always ends on No CPA).</li>
 </ol>
 </div>
 
-<h2>6. Code reference</h2>
+<h2>7. Code reference</h2>
 <div class="card scroll">
 <table>
 <tr><th>What</th><th>File</th></tr>
-<tr><td>Toggle → field values</td><td><code>feature/carInsurance/model/PremiumInitiate.kt</code> — <code>sendsInsurerCpa()</code> (line 52), <code>toPremiumInitiateInput()</code> lines 70-75</td></tr>
+<tr><td>Toggle → field values</td><td><code>feature/carInsurance/model/PremiumInitiate.kt</code> — <code>sendsInsurerCpa()</code>, <code>toPremiumInitiateInput()</code> (isPaOd / isBundleCpaRsa / isOptedStandaloneCpa)</td></tr>
 <tr><td>Company override, yes/no strings</td><td><code>feature/carInsurance/data/mapper/PremiumInitiateRequestMapper.kt</code> lines 60-70</td></tr>
 <tr><td>JSON names</td><td><code>feature/carInsurance/data/model/PremiumInitiateRequest.kt</code> — <code>is_pa_od</code> (47), <code>is_bundle_cpa_rsa</code> (50)</td></tr>
 <tr><td>Toggle click → re-quote</td><td><code>feature/carInsurance/viewmodel/NewCarViewModel.kt</code> — <code>applyCpaCoverageOption()</code> (~line 1776) → <code>runPremiumQuoteBundle(CPA_CHANGE)</code></td></tr>
+<tr><td>OD Insurer CPA → No CPA</td><td><code>NewCarViewModel.runPremiumQuoteBundle()</code> (<code>switchOdInsurerCpaToNoCpa</code>) → <code>showNoCpaAfterOdInsurerCpa()</code></td></tr>
 <tr><td>Default on first open</td><td><code>NewCarViewModel.handleGetQuotes()</code></td></tr>
 </table>
 </div>

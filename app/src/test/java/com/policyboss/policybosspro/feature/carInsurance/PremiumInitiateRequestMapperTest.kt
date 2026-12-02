@@ -258,13 +258,39 @@ class PremiumInitiateRequestMapperTest {
         )
 
         assertEquals("1OD_0TP", request.vehicleInsuranceSubtype)
-        assertEquals("no", request.isPaOd)
+        // OD Only sends the CPA toggle as-is (Insurer CPA here)
+        assertEquals("yes", request.isPaOd)
+        assertEquals("no", request.isBundleCpaRsa)
+        assertEquals("yes", request.isOptedStandaloneCpa)
         assertEquals("no", request.isLlpd)
-        assertEquals("no", request.isOptedStandaloneCpa)
         assertEquals("no", request.isTppd)
         assertEquals("0", request.paUnnamedPassengerSi)
         assertEquals(15000, request.electricalAccessory)
         assertEquals(25000, request.nonElectricalAccessory)
+    }
+
+    @Test
+    fun `OD Only sends the CPA toggle values for Zextra, Insurer CPA and No CPA`() {
+        fun od(option: com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption) =
+            build(formState { copy(policyType = PolicyType.OD_ONLY, cpaCoverageOption = option) })
+
+        val zextra = od(com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption.ZEXTRA_SWITCH)
+        assertEquals("yes", zextra.isBundleCpaRsa)
+        assertEquals("no", zextra.isPaOd)
+        assertEquals(0, zextra.paOwnerDriverSi)
+        assertEquals("yes", zextra.isOptedStandaloneCpa)
+
+        val insurer = od(com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption.INSURER_CPA)
+        assertEquals("no", insurer.isBundleCpaRsa)
+        assertEquals("yes", insurer.isPaOd)
+        assertEquals(1_500_000, insurer.paOwnerDriverSi)
+        assertEquals("yes", insurer.isOptedStandaloneCpa)
+
+        val noCpa = od(com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption.NO_CPA)
+        assertEquals("no", noCpa.isBundleCpaRsa)
+        assertEquals("no", noCpa.isPaOd)
+        assertEquals(0, noCpa.paOwnerDriverSi)
+        assertEquals("no", noCpa.isOptedStandaloneCpa)
     }
 
     @Test

@@ -1260,7 +1260,8 @@ class NewCarViewModel @Inject constructor(
                         current.draftQuoteFilter.minIdv,
                         current.draftQuoteFilter.maxIdv
                     )
-                    val liabilityCovers = if (current.isCompany) {
+                    // Company has no CPA; OD Only hides Owner Driver PA, so it never drives the toggle
+                    val liabilityCovers = if (current.isCompany || current.isOdOnlyFilter) {
                         current.draftQuoteFilter.selectedLiabilityCoverIds - "owner_driver_pa"
                     } else {
                         current.draftQuoteFilter.selectedLiabilityCoverIds
@@ -1273,7 +1274,7 @@ class NewCarViewModel @Inject constructor(
                     val wasOwnerDriverPaChecked =
                         current.appliedQuoteFilter.selectedLiabilityCoverIds.contains("owner_driver_pa")
                     val isOwnerDriverPaChecked = liabilityCovers.contains("owner_driver_pa")
-                    val resolvedCpa = if (!current.isCompany) {
+                    val resolvedCpa = if (!current.isCompany && !current.isOdOnlyFilter) {
                         when {
                             isOwnerDriverPaChecked -> CpaCoverageOption.INSURER_CPA
                             wasOwnerDriverPaChecked && !isOwnerDriverPaChecked -> CpaCoverageOption.NO_CPA
@@ -1598,6 +1599,12 @@ class NewCarViewModel @Inject constructor(
         val state = _uiState.value
         val input = state.toPremiumInitiateInput(vehicle.withFormSelections(state))
         val firstAnswer = CompletableDeferred<Unit>()
+        // OD Only: Insurer CPA is sent once (is_pa_od = yes), then the toggle moves to No CPA
+        val switchOdInsurerCpaToNoCpa = trigger == QuoteBundleTrigger.CPA_CHANGE &&
+            state.isOdOnlyFilter && !state.isCompany &&
+            state.cpaCoverageOption == CpaCoverageOption.INSURER_CPA
+        // No rollback for that case: success or failure, the toggle ends on No CPA
+        if (switchOdInsurerCpaToNoCpa) pendingCpaRollback = null
 
         val bundleJob = viewModelScope.launch {
             try {
@@ -1658,6 +1665,9 @@ class NewCarViewModel @Inject constructor(
         quoteJob = viewModelScope.launch {
             try {
                 firstAnswer.await()
+                if (switchOdInsurerCpaToNoCpa && quoteJob === coroutineContext[Job]) {
+                    showNoCpaAfterOdInsurerCpa()
+                }
             } catch (e: CancellationException) {
                 bundleJob.cancel()
                 throw e
@@ -1819,6 +1829,30 @@ class NewCarViewModel @Inject constructor(
     }
 
     private fun NewCarUiState.hasQuotesOnScreen() = premiumInitiate != null || quotes.isNotEmpty()
+
+    /**
+     * OD Only + Insurer CPA: after the premium_initiate call (success or failure) the toggle shows
+     * No CPA. State only; no second quote call.
+     */
+    private fun showNoCpaAfterOdInsurerCpa() {
+        pendingCpaRollback = null
+        _uiState.update { current ->
+            if (!current.isOdOnlyFilter || current.cpaCoverageOption != CpaCoverageOption.INSURER_CPA) {
+                return@update current
+            }
+            current.copy(
+                cpaCoverageOption = CpaCoverageOption.NO_CPA,
+                isZextraBundleEnabled = false,
+                cpaNoticeText = "CPA: Don't have Personal Accident cover",
+                draftQuoteFilter = current.draftQuoteFilter.copy(
+                    selectedLiabilityCoverIds = current.draftQuoteFilter.selectedLiabilityCoverIds - "owner_driver_pa"
+                ),
+                appliedQuoteFilter = current.appliedQuoteFilter.copy(
+                    selectedLiabilityCoverIds = current.appliedQuoteFilter.selectedLiabilityCoverIds - "owner_driver_pa"
+                )
+            )
+        }
+    }
 
     private var quotesUpdatedNoticeSeq = 0L
 

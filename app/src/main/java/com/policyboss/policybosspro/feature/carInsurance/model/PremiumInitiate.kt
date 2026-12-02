@@ -46,11 +46,12 @@ data class PremiumInitiateInput(
 )
 
 /**
- * `is_paod` for premium_initiate: Insurer CPA is priced into the quotes only for an individual
- * owner, outside OD Only, with the Insurer CPA option. A change of this value needs a re-quote.
+ * `is_pa_od` for premium_initiate: Insurer CPA is priced into the quotes only for an individual
+ * owner with the Insurer CPA option (OD Only included: the toggle value is sent as-is and the
+ * view model moves OD back to No CPA after the call). A change of this value needs a re-quote.
  */
 fun NewCarUiState.sendsInsurerCpa(): Boolean =
-    !isCompany && !isOdOnlyFilter && cpaCoverageOption == CpaCoverageOption.INSURER_CPA
+    !isCompany && cpaCoverageOption == CpaCoverageOption.INSURER_CPA
 
 fun NewCarUiState.toPremiumInitiateInput(vehicle: VehicleInfoDomain): PremiumInitiateInput =
     PremiumInitiateInput(
@@ -69,10 +70,10 @@ fun NewCarUiState.toPremiumInitiateInput(vehicle: VehicleInfoDomain): PremiumIni
         },
         isPaOd = sendsInsurerCpa(),
         paOwnerDriverSi = if (sendsInsurerCpa()) 1_500_000 else 0,
-        isBundleCpaRsa = !isCompany && !isOdOnlyFilter && cpaCoverageOption == CpaCoverageOption.ZEXTRA_SWITCH,
+        isBundleCpaRsa = !isCompany && cpaCoverageOption == CpaCoverageOption.ZEXTRA_SWITCH,
         isZextraPaymentDone = false,
         isLlpd = if (isOdOnlyFilter) false else appliedQuoteFilter.selectedLiabilityCoverIds.contains("paid_driver_liability"),
-        isOptedStandaloneCpa = !isOdOnlyFilter && cpaCoverageOption != CpaCoverageOption.NO_CPA,
+        isOptedStandaloneCpa = cpaCoverageOption != CpaCoverageOption.NO_CPA,
         paPaidDriverSi = if (!isOdOnlyFilter && appliedQuoteFilter.selectedLiabilityCoverIds.contains("paid_driver_pa")) {
             "100000"
         } else {
