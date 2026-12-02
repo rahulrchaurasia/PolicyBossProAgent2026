@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CPA Toggle Fields</title>
+<style>
+:root{--bg:#fafaf7;--card:#fff;--text:#1d1d1b;--muted:#5f5f5a;--line:#e3e2dc;--accent:#2f5bd3;--yes:#1f7a3f;--yes-bg:#e5f4ea;--no:#8a8a84;--no-bg:#f0efea;--warn-bg:#fff6e0;--warn:#7a5600;--code-bg:#f3f2ed}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151514;--card:#1e1e1c;--text:#ecebe6;--muted:#a5a49d;--line:#33332f;--accent:#8aa8ff;--yes:#7fd49b;--yes-bg:#1d3324;--no:#9a9a93;--no-bg:#2a2a27;--warn-bg:#352b12;--warn:#f0cd7a;--code-bg:#2a2a27}}
+:root[data-theme="dark"]{--bg:#151514;--card:#1e1e1c;--text:#ecebe6;--muted:#a5a49d;--line:#33332f;--accent:#8aa8ff;--yes:#7fd49b;--yes-bg:#1d3324;--no:#9a9a93;--no-bg:#2a2a27;--warn-bg:#352b12;--warn:#f0cd7a;--code-bg:#2a2a27}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:32px 16px 64px}
+h1{font-size:26px;margin:0 0 4px}
+h2{font-size:18px;margin:36px 0 10px}
+p.sub{color:var(--muted);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin:12px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:560px}
+th,td{border-bottom:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--muted);font-weight:600}
+code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code-bg);padding:1px 5px;border-radius:4px}
+pre{background:var(--code-bg);padding:12px;border-radius:8px;overflow-x:auto;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;margin:8px 0}
+.y{background:var(--yes-bg);color:var(--yes);font-weight:600;padding:2px 8px;border-radius:999px;font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.n{background:var(--no-bg);color:var(--no);font-weight:600;padding:2px 8px;border-radius:999px;font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.note{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:12px 14px;margin:12px 0}
+ol li,ul li{margin:4px 0}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+<h1>CPA toggle → premium_initiate fields</h1>
+<p class="sub">Reference for the Zextra Switch / Insurer CPA / No CPA toggle on MotorQuoteResultsScreen. Preferred Policy: <b>Comprehensive</b>, Owner: <b>Individual</b>.</p>
+
+<div class="card">
+<b>Endpoint:</b> <code>POST https://api.policyboss.com:5443/quote/premium_initiate</code><br>
+Every toggle change sends a fresh request, then <code>premium_summary</code> → <code>premium_list_db</code> run again with the new <code>search_reference_number</code>.
+</div>
+
+<h2>1. Main fields (confirmed in code)</h2>
+<div class="card scroll">
+<table>
+<tr><th>Toggle</th><th>is_bundle_cpa_rsa</th><th>is_pa_od</th></tr>
+<tr><td><b>Zextra Switch</b></td><td><span class="y">"yes"</span></td><td><span class="n">"no"</span></td></tr>
+<tr><td><b>Insurer CPA</b></td><td><span class="n">"no"</span></td><td><span class="y">"yes"</span></td></tr>
+<tr><td><b>No CPA</b></td><td><span class="n">"no"</span></td><td><span class="n">"no"</span></td></tr>
+</table>
+</div>
+
+<h2>2. Other fields that change with the toggle</h2>
+<div class="card scroll">
+<table>
+<tr><th>Toggle</th><th>pa_owner_driver_si</th><th>is_opted_standalone_cpa</th><th>Filter: Owner Driver PA</th></tr>
+<tr><td><b>Zextra Switch</b></td><td><code>0</code></td><td><span class="y">"yes"</span></td><td>removed</td></tr>
+<tr><td><b>Insurer CPA</b></td><td><code>1500000</code></td><td><span class="y">"yes"</span></td><td>auto-ticked</td></tr>
+<tr><td><b>No CPA</b></td><td><code>0</code></td><td><span class="n">"no"</span></td><td>removed</td></tr>
+</table>
+</div>
+
+<h2>3. Sample request snippets</h2>
+<div class="card">
+<b>Zextra Switch</b>
+<pre>"is_bundle_cpa_rsa": "yes",
+"is_pa_od": "no",
+"pa_owner_driver_si": 0,
+"is_opted_standalone_cpa": "yes"</pre>
+<b>Insurer CPA</b>
+<pre>"is_bundle_cpa_rsa": "no",
+"is_pa_od": "yes",
+"pa_owner_driver_si": 1500000,
+"is_opted_standalone_cpa": "yes"</pre>
+<b>No CPA</b>
+<pre>"is_bundle_cpa_rsa": "no",
+"is_pa_od": "no",
+"pa_owner_driver_si": 0,
+"is_opted_standalone_cpa": "no"</pre>
+</div>
+
+<h2>4. Exceptions (both fields forced to "no")</h2>
+<div class="note">
+<ul>
+<li><b>Owner = Company:</b> <code>is_bundle_cpa_rsa</code> and <code>is_pa_od</code> are always <code>"no"</code>, and <code>pa_owner_driver_si</code> is <code>0</code>. Company has no CPA; the default toggle is No CPA.</li>
+<li><b>Preferred Policy = OD Only:</b> both fields are <code>"no"</code>, <code>pa_owner_driver_si</code> is <code>0</code>, <code>is_opted_standalone_cpa</code> is <code>"no"</code> (OD has no TP/CPA part).</li>
+</ul>
+</div>
+
+<h2>5. Toggle behaviour</h2>
+<div class="card">
+<ol>
+<li><b>Default:</b> set once, when results first open after New Car → Get Quotes. Individual → Zextra Switch, Company → No CPA.</li>
+<li><b>Agent choice is kept:</b> Filter Apply, Sort and returning to the screen do not reset the toggle.</li>
+<li><b>Two-way sync:</b> ticking <i>Owner Driver PA</i> in Filter → Additional Cover switches the toggle to Insurer CPA; choosing Zextra / No CPA un-ticks it.</li>
+<li><b>Rollback:</b> if the re-quote fails, the previous toggle and filter state is restored.</li>
+</ol>
+</div>
+
+<h2>6. Code reference</h2>
+<div class="card scroll">
+<table>
+<tr><th>What</th><th>File</th></tr>
+<tr><td>Toggle → field values</td><td><code>feature/carInsurance/model/PremiumInitiate.kt</code> — <code>sendsInsurerCpa()</code> (line 52), <code>toPremiumInitiateInput()</code> lines 70-75</td></tr>
+<tr><td>Company override, yes/no strings</td><td><code>feature/carInsurance/data/mapper/PremiumInitiateRequestMapper.kt</code> lines 60-70</td></tr>
+<tr><td>JSON names</td><td><code>feature/carInsurance/data/model/PremiumInitiateRequest.kt</code> — <code>is_pa_od</code> (47), <code>is_bundle_cpa_rsa</code> (50)</td></tr>
+<tr><td>Toggle click → re-quote</td><td><code>feature/carInsurance/viewmodel/NewCarViewModel.kt</code> — <code>applyCpaCoverageOption()</code> (~line 1776) → <code>runPremiumQuoteBundle(CPA_CHANGE)</code></td></tr>
+<tr><td>Default on first open</td><td><code>NewCarViewModel.handleGetQuotes()</code></td></tr>
+</table>
+</div>
+
+<p class="sub" style="margin-top:28px">See also: <a href="motor-quote-api-fields.html">motor-quote-api-fields.html</a> (all filter / sort / discount fields).</p>
+</main>
+</body>
+</html>
