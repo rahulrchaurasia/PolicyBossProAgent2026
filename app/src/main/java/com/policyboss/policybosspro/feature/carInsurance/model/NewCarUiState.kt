@@ -236,6 +236,7 @@ data class NewCarUiState(
     val showSortSheet: Boolean = false,
     val showFilterSheet: Boolean = false,
     val showFeedbackDialog: Boolean = false,
+    val showRemoveZextraSheet: Boolean = false,
     val feedbackRating: Int = 5,
     val feedbackText: String = "",
 

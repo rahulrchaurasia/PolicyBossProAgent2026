@@ -798,4 +798,73 @@ class QuoteVariantRequoteTest {
         assertFalse(noCpaInput.isPaOd)
         assertEquals(0, noCpaInput.paOwnerDriverSi)
     }
+
+    @Test
+    fun `cancelling Remove Zextra sheet keeps Zextra active with zero API calls`() = runTest {
+        val repo = idvRepository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        val callsBefore = repo.quoteApiCalls.toList()
+
+        vm.onAction(NewCarAction.OnShowRemoveZextraSheet(true))
+        assertTrue(vm.uiState.value.showRemoveZextraSheet)
+
+        vm.onAction(NewCarAction.OnShowRemoveZextraSheet(false))
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.showRemoveZextraSheet)
+        assertEquals(CpaCoverageOption.ZEXTRA_SWITCH, vm.uiState.value.cpaCoverageOption)
+        assertTrue(vm.uiState.value.isZextraBundleEnabled)
+        assertEquals(callsBefore, repo.quoteApiCalls)
+    }
+
+    @Test
+    fun `confirming No CPA in Remove Zextra sheet triggers NoCpaConsent and preserves API request flags`() = runTest {
+        val repo = idvRepository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        val callsBefore = repo.quoteApiCalls.toList()
+
+        vm.onAction(NewCarAction.OnShowRemoveZextraSheet(true))
+        vm.onAction(NewCarAction.OnConfirmRemoveZextraBundle(CpaCoverageOption.NO_CPA))
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.showRemoveZextraSheet)
+        assertEquals(QuotePopup.NoCpaConsent, vm.uiState.value.activeQuotePopup)
+        assertEquals(CpaCoverageOption.ZEXTRA_SWITCH, vm.uiState.value.cpaCoverageOption)
+        assertEquals(callsBefore, repo.quoteApiCalls)
+
+        vm.onAction(NewCarAction.OnConfirmQuotePopup)
+        advanceUntilIdle()
+
+        assertEquals(CpaCoverageOption.NO_CPA, vm.uiState.value.cpaCoverageOption)
+        assertFalse(vm.uiState.value.isZextraBundleEnabled)
+        val input = repo.premiumInitiateInputs.last()
+        assertFalse(input.isBundleCpaRsa)
+        assertFalse(input.isPaOd)
+        assertEquals(0, input.paOwnerDriverSi)
+        assertEquals(callsBefore + listOf("initiate", "summary", "list"), repo.quoteApiCalls)
+    }
+
+    @Test
+    fun `confirming Insurer CPA in Remove Zextra sheet applies immediately with is_pa_od yes`() = runTest {
+        val repo = idvRepository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        val callsBefore = repo.quoteApiCalls.toList()
+
+        vm.onAction(NewCarAction.OnShowRemoveZextraSheet(true))
+        vm.onAction(NewCarAction.OnConfirmRemoveZextraBundle(CpaCoverageOption.INSURER_CPA))
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.showRemoveZextraSheet)
+        assertNull(vm.uiState.value.activeQuotePopup)
+        assertEquals(CpaCoverageOption.INSURER_CPA, vm.uiState.value.cpaCoverageOption)
+        assertFalse(vm.uiState.value.isZextraBundleEnabled)
+        val input = repo.premiumInitiateInputs.last()
+        assertFalse(input.isBundleCpaRsa)
+        assertTrue(input.isPaOd)
+        assertEquals(1_500_000, input.paOwnerDriverSi)
+        assertEquals(callsBefore + listOf("initiate", "summary", "list"), repo.quoteApiCalls)
+    }
 }

@@ -1330,23 +1330,15 @@ class NewCarViewModel @Inject constructor(
                 }
             }
 
-            is NewCarAction.OnSelectCpaCoverageOption -> {
-                val current = _uiState.value.cpaCoverageOption
-                when {
-                    // Re-tapping the active toggle: no popup, no re-quote
-                    action.option == current -> Unit
-                    else -> {
-                        // Zextra / No CPA need the agent's consent first; nothing changes (and no
-                        // quote API runs) until Confirm. Default selections on entry come from
-                        // state, never this action, so they never show a popup.
-                        val consent = QuotePopup.cpaConsentFor(action.option)
-                        if (consent != null) {
-                            _uiState.update { it.copy(activeQuotePopup = consent) }
-                        } else {
-                            applyCpaCoverageOption(action.option)
-                        }
-                    }
-                }
+            is NewCarAction.OnSelectCpaCoverageOption -> handleSelectCpaCoverageOption(action.option)
+
+            is NewCarAction.OnShowRemoveZextraSheet -> {
+                _uiState.update { it.copy(showRemoveZextraSheet = action.show) }
+            }
+
+            is NewCarAction.OnConfirmRemoveZextraBundle -> {
+                _uiState.update { it.copy(showRemoveZextraSheet = false) }
+                handleSelectCpaCoverageOption(action.option)
             }
 
             is NewCarAction.OnShowVariantSheet -> {
@@ -1779,6 +1771,20 @@ class NewCarViewModel @Inject constructor(
         runPremiumQuoteBundle(QuoteBundleTrigger.VARIANT_CHANGE)
     }
 
+    private fun handleSelectCpaCoverageOption(option: CpaCoverageOption) {
+        val current = _uiState.value.cpaCoverageOption
+        if (option == current) return
+        // Zextra / No CPA need the agent's consent first; nothing changes (and no
+        // quote API runs) until Confirm. Default selections on entry come from
+        // state, never this action, so they never show a popup.
+        val consent = QuotePopup.cpaConsentFor(option)
+        if (consent != null) {
+            _uiState.update { it.copy(activeQuotePopup = consent) }
+        } else {
+            applyCpaCoverageOption(option)
+        }
+    }
+
     /**
      * Applies a CPA choice: notice text, owner_driver_pa liability cover, and an in-place
      * re-quote via [runPremiumQuoteBundle]. Callers decide whether a consent popup comes first.
@@ -1875,7 +1881,13 @@ class NewCarViewModel @Inject constructor(
 
     /** X, back press or outside tap: drop whatever the popup was confirming. No API calls. */
     private fun dismissQuotePopup() {
-        _uiState.update { it.copy(activeQuotePopup = null, pendingQuoteVariant = null) }
+        _uiState.update {
+            it.copy(
+                activeQuotePopup = null,
+                pendingQuoteVariant = null,
+                showRemoveZextraSheet = false
+            )
+        }
     }
 
     private data class CpaRollbackSnapshot(

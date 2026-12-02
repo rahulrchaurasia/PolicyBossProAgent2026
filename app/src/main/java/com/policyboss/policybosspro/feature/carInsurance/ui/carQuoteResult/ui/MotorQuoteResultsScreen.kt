@@ -2,6 +2,7 @@ package com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.ui
 
 import androidx.compose.runtime.getValue
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.expandVertically
@@ -42,9 +43,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -68,6 +72,7 @@ import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.compo
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.QuoteSummaryCard
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.QuoteValidityBanner
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.QuotesUpdatedPill
+import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.RemoveZextraBundleBottomSheet
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.SortBottomSheet
 import com.policyboss.policybosspro.ui.components.bottomSheet.AppSearchableBottomSheet
 import com.policyboss.policybosspro.ui.components.dialog.AppConfirmPopup
@@ -85,16 +90,27 @@ fun MotorQuoteResultsScreen(
     modifier: Modifier = Modifier
 ) {
     val listState = rememberLazyListState()
+    val isZextraSelected = uiState.cpaCoverageOption == CpaCoverageOption.ZEXTRA_SWITCH
 
-    // Cyan/Teal to Primary Blue gradient matching design reference
-    val topGradient = Brush.verticalGradient(
-        colors = listOf(
-            Color(0xFF14B8A6), // Vibrant cyan-teal
-            Color(0xFF1EA0FA),
-            Color(0xFF2E90FA)  // Primary Blue
-        ),
-        startY = 0f,
-        endY = 900f
+    val zextraMidColor = lerp(
+        AppColors.MotorZextraGradientStart,
+        AppColors.MotorZextraGradientEnd,
+        0.5f
+    )
+    val headerGradientStart by animateColorAsState(
+        targetValue = if (isZextraSelected) AppColors.MotorZextraGradientStart else AppColors.MotorDefaultGradientStart,
+        animationSpec = tween(durationMillis = 300),
+        label = "headerGradientStart"
+    )
+    val headerGradientMid by animateColorAsState(
+        targetValue = if (isZextraSelected) zextraMidColor else AppColors.MotorDefaultGradientMid,
+        animationSpec = tween(durationMillis = 300),
+        label = "headerGradientMid"
+    )
+    val headerGradientEnd by animateColorAsState(
+        targetValue = if (isZextraSelected) AppColors.MotorZextraGradientEnd else AppColors.MotorDefaultGradientEnd,
+        animationSpec = tween(durationMillis = 300),
+        label = "headerGradientEnd"
     )
 
     Scaffold(
@@ -120,7 +136,15 @@ fun MotorQuoteResultsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(360.dp)
-                    .background(topGradient)
+                    .drawBehind {
+                        drawRect(
+                            brush = Brush.linearGradient(
+                                colors = listOf(headerGradientStart, headerGradientMid, headerGradientEnd),
+                                start = Offset.Zero,
+                                end = if (isZextraSelected) Offset(size.width, size.height) else Offset(0f, size.height)
+                            )
+                        )
+                    }
             )
 
             // Scrollable Content
@@ -432,6 +456,13 @@ fun MotorQuoteResultsScreen(
             selectedOption = uiState.selectedSortOption,
             onOptionSelected = { onAction(NewCarAction.OnSortOptionSelected(it)) },
             onDismissRequest = { onAction(NewCarAction.OnShowSortSheet(false)) }
+        )
+    }
+
+    if (uiState.showRemoveZextraSheet) {
+        RemoveZextraBundleBottomSheet(
+            onDismiss = { onAction(NewCarAction.OnShowRemoveZextraSheet(false)) },
+            onConfirm = { option -> onAction(NewCarAction.OnConfirmRemoveZextraBundle(option)) }
         )
     }
 

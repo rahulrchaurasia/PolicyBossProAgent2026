@@ -7,6 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -49,7 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuote
-import com.policyboss.policybosspro.ui.components.image.ZextraSwitchLogo
+import com.policyboss.policybosspro.ui.components.radio.AppRadioButton
 import com.policyboss.policybosspro.ui.theme.AppColors
 
 @Composable
@@ -157,15 +157,17 @@ fun QuoteControlsCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                // Vibrant Blue Gradient CRN Badge
+                // Dynamic Gradient CRN Badge (Zextra linear theme when Zextra Switch selected)
+                val isZextraSelected = selectedCpaOption == CpaCoverageOption.ZEXTRA_SWITCH
                 Box(
                     modifier = Modifier
                         .shadow(elevation = 2.dp, shape = RoundedCornerShape(8.dp))
                         .clip(RoundedCornerShape(8.dp))
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(Color(0xFF1D4ED8), Color(0xFF3B82F6))
-                            )
+                        .zextraThemedGradientBackground(
+                            isZextraTheme = isZextraSelected,
+                            defaultStart = AppColors.MotorCrnDefaultStart,
+                            defaultEnd = AppColors.MotorCrnDefaultEnd,
+                            endYFraction = 0f
                         )
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                     contentAlignment = Alignment.Center
@@ -246,83 +248,24 @@ fun QuoteControlsCard(
             Spacer(modifier = Modifier.height(14.dp))
 
             // ==========================================
-            // Row 5, 6, 7: 3 Single-Line Custom Toggle Rows (Vertical Stack)
+            // Row 5 & 6: Insurer CPA & No CPA Radio Rows (Vertical Stack)
             // ==========================================
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Row 1: Zextra Switch
-                CpaToggleRow(
-                    infoLabel = "Zextra Switch",
-                    isSelected = selectedCpaOption == CpaCoverageOption.ZEXTRA_SWITCH,
-                    onToggle = { onSelectCpaOption(CpaCoverageOption.ZEXTRA_SWITCH) },
-                    onInfoClick = { onCpaOptionInfoClick(CpaCoverageOption.ZEXTRA_SWITCH) },
-                    leadContent = {
-                        ZextraSwitchLogo(height = 22.dp)
-                    }
-                )
-
-                // Row 2: Insurer CPA
-                CpaToggleRow(
-                    infoLabel = "Insurer CPA",
+                CpaRadioRow(
+                    label = "Insurer CPA",
                     isSelected = selectedCpaOption == CpaCoverageOption.INSURER_CPA,
-                    onToggle = { onSelectCpaOption(CpaCoverageOption.INSURER_CPA) },
-                    onInfoClick = { onCpaOptionInfoClick(CpaCoverageOption.INSURER_CPA) },
-                    leadContent = {
-                        Text(
-                            text = "Insurer CPA",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = AppColors.TextPrimary,
-                            maxLines = 1
-                        )
-                    }
+                    onSelect = { onSelectCpaOption(CpaCoverageOption.INSURER_CPA) },
+                    onInfoClick = { onCpaOptionInfoClick(CpaCoverageOption.INSURER_CPA) }
                 )
 
-                // Row 3: No CPA
-                CpaToggleRow(
-                    infoLabel = "No CPA",
+                CpaRadioRow(
+                    label = "No CPA",
                     isSelected = selectedCpaOption == CpaCoverageOption.NO_CPA,
-                    onToggle = { onSelectCpaOption(CpaCoverageOption.NO_CPA) },
-                    onInfoClick = { onCpaOptionInfoClick(CpaCoverageOption.NO_CPA) },
-                    leadContent = {
-                        Text(
-                            text = "No CPA",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = AppColors.TextPrimary,
-                            maxLines = 1
-                        )
-                    }
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // ==========================================
-            // Bottom Banner: Stylish Zextra Qualification Strip
-            // ==========================================
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(Color(0xFFDBEAFE), Color(0xFFBFDBFE))
-                        )
-                    )
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "This search qualifies for special Zextra Bundle - CPA/RSA",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = AppColors.TextPrimary,
-                    textAlign = TextAlign.Center,
-                    lineHeight = 16.sp,
-                    maxLines = 2
+                    onSelect = { onSelectCpaOption(CpaCoverageOption.NO_CPA) },
+                    onInfoClick = { onCpaOptionInfoClick(CpaCoverageOption.NO_CPA) }
                 )
             }
         }
@@ -419,21 +362,19 @@ private fun QuoteParameterRow(
 }
 
 /**
- * Reusable single-line CPA toggle row with subtle border, left-aligned badge/text + red info icon,
- * and right-aligned sleek custom toggle switch.
+ * Reusable single-line CPA radio row with subtle border, left-aligned label + red info icon,
+ * and right-aligned custom [AppRadioButton].
  */
 @Composable
-private fun CpaToggleRow(
-    /** Spoken name of the option, used for the info icon's content description. */
-    infoLabel: String,
+private fun CpaRadioRow(
+    label: String,
     isSelected: Boolean,
-    onToggle: () -> Unit,
+    onSelect: () -> Unit,
     onInfoClick: () -> Unit,
-    leadContent: @Composable () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val cardBg by animateColorAsState(
-        targetValue = if (isSelected) Color(0xFFF0FDF4) else Color.White,
+        targetValue = if (isSelected) AppColors.ChipGreenLight else AppColors.White,
         animationSpec = tween(durationMillis = 200),
         label = "cpaRowBgColor"
     )
@@ -449,7 +390,11 @@ private fun CpaToggleRow(
             .clip(RoundedCornerShape(10.dp))
             .background(cardBg)
             .border(1.dp, cardBorder, RoundedCornerShape(10.dp))
-            .clickable { onToggle() }
+            .selectable(
+                selected = isSelected,
+                role = Role.RadioButton,
+                onClick = onSelect
+            )
             .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
         Row(
@@ -457,16 +402,22 @@ private fun CpaToggleRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // Left Content: Lead content + Red Info (ⓘ) icon
+            // Left Content: Option Label + Red Info (ⓘ) icon
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f)
             ) {
-                leadContent()
+                Text(
+                    text = label,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AppColors.TextPrimary,
+                    maxLines = 1
+                )
 
                 Spacer(modifier = Modifier.width(2.dp))
 
-                // Red Info (ⓘ) icon in a 32.dp touch target; consumes the tap so the row doesn't toggle
+                // Red Info (ⓘ) icon in a 32.dp touch target; consumes the tap so the row doesn't select
                 Box(
                     modifier = Modifier
                         .size(32.dp)
@@ -476,17 +427,18 @@ private fun CpaToggleRow(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Info,
-                        contentDescription = "$infoLabel info",
-                        tint = Color(0xFFDC2626), // AppColors.ErrorRed
+                        contentDescription = "$label info",
+                        tint = AppColors.BadgeRedText,
                         modifier = Modifier.size(18.dp)
                     )
                 }
             }
 
-            // Right Content: Compact custom toggle switch
-            CompactSwitch(
-                checked = isSelected,
-                onCheckedChange = { onToggle() }
+            AppRadioButton(
+                selected = isSelected,
+                onClick = null,
+                selectedColor = AppColors.PrimaryBlue,
+                selectedBorderColor = AppColors.PrimaryDark
             )
         }
     }

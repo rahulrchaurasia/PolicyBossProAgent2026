@@ -122,6 +122,8 @@ sealed interface NewCarAction {
 
     // Quote Controls & CPA Options Actions
     data class OnSelectCpaCoverageOption(val option: CpaCoverageOption) : NewCarAction
+    data class OnShowRemoveZextraSheet(val show: Boolean) : NewCarAction
+    data class OnConfirmRemoveZextraBundle(val option: CpaCoverageOption) : NewCarAction
     data class OnShowVariantSheet(val show: Boolean) : NewCarAction
     /** Primary button of NewCarUiState.activeQuotePopup. */
     data object OnConfirmQuotePopup : NewCarAction

@@ -387,4 +387,17 @@ object AppColors {
     val BossCoinGold = Color(0xFFFDB022)
     val BossCoinTextMedium = Color(0xFF164E33)
     val BossCoinTextBold = Color(0xFF0F3824)
+
+    // ===================================================
+    // MOTOR QUOTE RESULTS HEADER & ZEXTRA CARD GRADIENTS
+    // ===================================================
+    val MotorZextraGradientStart = Color(0xFF2E8FF9)
+    val MotorZextraGradientEnd = Color(0xFFC0A3FF)
+    val MotorDefaultGradientStart = Color(0xFF14B8A6)
+    val MotorDefaultGradientMid = Color(0xFF1EA0FA)
+    val MotorDefaultGradientEnd = Color(0xFF2E90FA)
+    val MotorVahanDefaultStart = Color(0xFF157EFB)
+    val MotorVahanDefaultEnd = Color(0xFF66B3FF)
+    val MotorCrnDefaultStart = Color(0xFF1D4ED8)
+    val MotorCrnDefaultEnd = Color(0xFF3B82F6)
 }

@@ -46,7 +46,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -500,7 +499,7 @@ fun InsurerQuoteCard(
                     }
                 }
 
-                // Tier 2 — Zextra Switch Cover Row (Rich Gradient Strip matching CRN badge)
+                // Tier 2 — Zextra Switch Cover Row (Unified Zextra linear gradient)
                 AnimatedVisibility(
                     visible = isZextraBundleEnabled && quote.zextraSwitchCoverPrice > 0,
                     enter = fadeIn() + expandVertically(),
@@ -510,14 +509,11 @@ fun InsurerQuoteCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
-                            .background(
-                                brush = Brush.horizontalGradient(
-                                    colors = listOf(
-                                        Color(0xFF1D4ED8), // Deep Royal Blue (matches CRN Badge start)
-                                        Color(0xFF3B82F6), // Vibrant Electric Blue
-                                        Color(0xFF7C3AED)  // Rich Violet/Purple (matches Image 1 end)
-                                    )
-                                )
+                            .zextraThemedGradientBackground(
+                                isZextraTheme = isZextraBundleEnabled,
+                                defaultStart = AppColors.MotorCrnDefaultStart,
+                                defaultEnd = AppColors.MotorCrnDefaultEnd,
+                                endYFraction = 0.25f
                             )
                             .padding(horizontal = 10.dp, vertical = 7.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,

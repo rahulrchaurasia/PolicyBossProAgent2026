@@ -27,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -37,25 +36,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.policyboss.policybosspro.ui.theme.AppColors
 
 @Composable
 fun VahanDataCard(
     vahanDescription: String,
     registrationNumber: String,
     modifier: Modifier = Modifier,
-    isNewCar: Boolean = false
+    isNewCar: Boolean = false,
+    isZextraTheme: Boolean = false
 ) {
     val context = LocalContext.current
     @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
     val hasValidRegNo = !isNewCar && registrationNumber.isNotBlank() && !registrationNumber.equals("NEW CAR", ignoreCase = true)
-
-    val blueGradient = Brush.linearGradient(
-        colors = listOf(
-            Color(0xFF157EFB),
-            Color(0xFF66B3FF)
-        )
-    )
 
     Box(
         modifier = modifier
@@ -66,7 +60,11 @@ fun VahanDataCard(
                 spotColor = Color.Black.copy(alpha = 0.08f)
             )
             .clip(RoundedCornerShape(14.dp))
-            .background(blueGradient)
+            .zextraThemedGradientBackground(
+                isZextraTheme = isZextraTheme,
+                defaultStart = AppColors.MotorVahanDefaultStart,
+                defaultEnd = AppColors.MotorVahanDefaultEnd
+            )
     ) {
         // Decorative background watermark shape for depth
         Box(
@@ -207,24 +205,26 @@ fun VahanDataCard(
     }
 }
 
-@Preview(name = "Vahan Data Card - Registered Vehicle", showBackground = true)
+@Preview(name = "Vahan Data Card - Registered Vehicle (Zextra Theme)", showBackground = true)
 @Composable
 private fun VahanDataCardPreview() {
     VahanDataCard(
         vahanDescription = "KIA INDIA PRIVATE LIMITED, SELTOS D1.5 6AT GTX PLUS, DIESEL",
         registrationNumber = "RJ 14 CV 0002",
         isNewCar = false,
+        isZextraTheme = true,
         modifier = Modifier.padding(16.dp)
     )
 }
 
-@Preview(name = "Vahan Data Card - New Car", showBackground = true)
+@Preview(name = "Vahan Data Card - New Car (Default Blue)", showBackground = true)
 @Composable
 private fun VahanDataCardNewCarPreview() {
     VahanDataCard(
         vahanDescription = "HYUNDAI MOTOR INDIA, CRETA 1.5 SX (O) CVT, PETROL",
         registrationNumber = "",
         isNewCar = true,
+        isZextraTheme = false,
         modifier = Modifier.padding(16.dp)
     )
 }

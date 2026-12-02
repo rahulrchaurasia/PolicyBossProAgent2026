@@ -1,8 +1,12 @@
 package com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.animation.core.animateIntAsState
@@ -19,7 +23,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
@@ -27,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -42,6 +51,7 @@ import com.policyboss.policybosspro.feature.carInsurance.model.NewCarAction
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiState
 import com.policyboss.policybosspro.feature.carInsurance.model.QuoteControlInfo
 import com.policyboss.policybosspro.ui.components.dialog.InfoBadgeStyle
+import com.policyboss.policybosspro.ui.components.image.ZextraSwitchLogo
 import com.policyboss.policybosspro.ui.components.loading.AppCircularLottieLoader
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.FilterCategory
 import com.policyboss.policybosspro.ui.theme.AppColors
@@ -201,7 +211,32 @@ fun QuoteSummaryCard(
                 }
             }
 
-            // 2. Embedded Blue Vahan Data Child Card
+            // 2. Featured Zextra Bundle Switch Card (Directly below stats row & above VahanDataCard)
+            val isZextraSelected = uiState.cpaCoverageOption == CpaCoverageOption.ZEXTRA_SWITCH
+            Spacer(modifier = Modifier.height(12.dp))
+            ZextraSwitchBannerCard(
+                isSelected = isZextraSelected,
+                onToggle = {
+                    if (isZextraSelected) {
+                        onAction(NewCarAction.OnShowRemoveZextraSheet(true))
+                    } else {
+                        onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.ZEXTRA_SWITCH))
+                    }
+                },
+                onInfoClick = {
+                    onAction(
+                        NewCarAction.OnShowQuoteControlInfo(
+                            QuoteControlInfo(
+                                message = CpaCoverageOption.ZEXTRA_SWITCH.infoMessage,
+                                title = CpaCoverageOption.ZEXTRA_SWITCH.infoTitle,
+                                badge = InfoBadgeStyle.Alert
+                            )
+                        )
+                    )
+                }
+            )
+
+            // 3. Embedded Blue Vahan Data Child Card
             val isNewCar = uiState.entryMode == CarEntryMode.NEW_CAR
             val regNumber = if (!isNewCar && uiState.registrationNumber.isNotBlank()) {
                 uiState.formattedRegistrationNumber
@@ -214,7 +249,8 @@ fun QuoteSummaryCard(
                 VahanDataCard(
                     vahanDescription = uiState.vahanDescriptionText,
                     registrationNumber = regNumber,
-                    isNewCar = isNewCar
+                    isNewCar = isNewCar,
+                    isZextraTheme = isZextraSelected
                 )
             }
 
@@ -340,6 +376,90 @@ private fun SummaryLoadingOverlay(modifier: Modifier = Modifier) {
             fallbackSize = 24.dp,
             fallbackColor = AppColors.PrimaryBlue,
             fallbackStrokeWidth = 2.5.dp
+        )
+    }
+}
+
+/**
+ * Featured Zextra Bundle toggle banner card placed directly below the 3-stat summary row
+ * and above [VahanDataCard]. Shifts from the vibrant blue-lavender linear gradient when
+ * [isSelected] to a calm neutral card when another CPA option is active.
+ */
+@Composable
+private fun ZextraSwitchBannerCard(
+    isSelected: Boolean,
+    onToggle: () -> Unit,
+    onInfoClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val borderColor by animateColorAsState(
+        targetValue = if (isSelected) AppColors.MotorZextraGradientStart.copy(alpha = 0.28f) else AppColors.Slate200,
+        animationSpec = tween(durationMillis = 250),
+        label = "zextraBannerBorder"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (isSelected) AppColors.White else AppColors.TextPrimary,
+        animationSpec = tween(durationMillis = 250),
+        label = "zextraBannerText"
+    )
+    val infoTint by animateColorAsState(
+        targetValue = if (isSelected) AppColors.White else AppColors.PrimaryBlue,
+        animationSpec = tween(durationMillis = 250),
+        label = "zextraBannerInfoTint"
+    )
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .zextraThemedGradientBackground(
+                isZextraTheme = isSelected,
+                defaultStart = AppColors.Slate50,
+                defaultEnd = AppColors.Slate50,
+                durationMillis = 250
+            )
+            .border(1.dp, borderColor, RoundedCornerShape(12.dp))
+            .clickable(onClick = onToggle)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                ZextraSwitchLogo(height = 22.dp)
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button, onClick = onInfoClick),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = "Zextra Switch info",
+                        tint = infoTint,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Text(
+                text = "This search qualifies for special Zextra Bundle - CPA/RSA",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                lineHeight = 18.sp,
+                color = contentColor
+            )
+        }
+
+        CompactSwitch(
+            checked = isSelected,
+            onCheckedChange = { onToggle() }
         )
     }
 }
