@@ -391,6 +391,9 @@ object AppColors {
     // ===================================================
     // MOTOR QUOTE RESULTS HEADER & ZEXTRA CARD GRADIENTS
     // ===================================================
+    val MotorZextraHeaderStart = Color(0xFF6B99FC)
+    val MotorZextraHeaderMid = Color(0xFFA0A3FE)
+    val MotorZextraHeaderEnd = Color(0xFFC4A7FF)
     val MotorZextraGradientStart = Color(0xFF2E8FF9)
     val MotorZextraGradientEnd = Color(0xFFC0A3FF)
     val MotorDefaultGradientStart = Color(0xFF14B8A6)

@@ -11,19 +11,24 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import com.policyboss.policybosspro.ui.theme.titleMediumBold
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -40,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,12 +54,14 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import com.policyboss.policybosspro.R
 import com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode
 import com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption
@@ -80,6 +88,7 @@ import com.policyboss.policybosspro.ui.components.dialog.AppInfoPopup
 import com.policyboss.policybosspro.ui.components.dialog.AppWarningPopup
 import androidx.compose.runtime.key
 import com.policyboss.policybosspro.ui.theme.AppColors
+import com.policyboss.policybosspro.utils.extension.findActivity
 
 @Composable
 fun MotorQuoteResultsScreen(
@@ -91,24 +100,39 @@ fun MotorQuoteResultsScreen(
 ) {
     val listState = rememberLazyListState()
     val isZextraSelected = uiState.cpaCoverageOption == CpaCoverageOption.ZEXTRA_SWITCH
+    val view = LocalView.current
 
-    val zextraMidColor = lerp(
-        AppColors.MotorZextraGradientStart,
-        AppColors.MotorZextraGradientEnd,
-        0.5f
-    )
+    // Keep status bar icons light (white) against the colored header gradient
+    if (!view.isInEditMode) {
+        DisposableEffect(view) {
+            val window = view.context.findActivity()?.window
+            val insetsController = window?.let { WindowCompat.getInsetsController(it, view) }
+            val previousLightStatusBars = insetsController?.isAppearanceLightStatusBars
+            insetsController?.isAppearanceLightStatusBars = false
+            onDispose {
+                if (previousLightStatusBars != null) {
+                    insetsController.isAppearanceLightStatusBars = previousLightStatusBars
+                }
+            }
+        }
+    }
+
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val displayCutoutTop = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
+    val topSafeArea = max(statusBarTop, displayCutoutTop)
+
     val headerGradientStart by animateColorAsState(
-        targetValue = if (isZextraSelected) AppColors.MotorZextraGradientStart else AppColors.MotorDefaultGradientStart,
+        targetValue = if (isZextraSelected) AppColors.MotorZextraHeaderStart else AppColors.MotorDefaultGradientStart,
         animationSpec = tween(durationMillis = 300),
         label = "headerGradientStart"
     )
     val headerGradientMid by animateColorAsState(
-        targetValue = if (isZextraSelected) zextraMidColor else AppColors.MotorDefaultGradientMid,
+        targetValue = if (isZextraSelected) AppColors.MotorZextraHeaderMid else AppColors.MotorDefaultGradientMid,
         animationSpec = tween(durationMillis = 300),
         label = "headerGradientMid"
     )
     val headerGradientEnd by animateColorAsState(
-        targetValue = if (isZextraSelected) AppColors.MotorZextraGradientEnd else AppColors.MotorDefaultGradientEnd,
+        targetValue = if (isZextraSelected) AppColors.MotorZextraHeaderEnd else AppColors.MotorDefaultGradientEnd,
         animationSpec = tween(durationMillis = 300),
         label = "headerGradientEnd"
     )
@@ -116,6 +140,7 @@ fun MotorQuoteResultsScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = AppColors.ScreenBackground,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             QuoteResultsBottomBar(
                 vehicleSummary = uiState.vehicleSummaryText,
@@ -131,19 +156,32 @@ fun MotorQuoteResultsScreen(
                 .fillMaxSize()
                 .padding(bottom = innerPadding.calculateBottomPadding())
         ) {
-            // Gradient Header Background extending under summary cards
+            // Gradient Header Background extending edge-to-edge behind status bar and under summary cards
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(360.dp)
+                    .height(360.dp + topSafeArea)
                     .drawBehind {
-                        drawRect(
-                            brush = Brush.linearGradient(
+                        val gradientBrush = if (isZextraSelected) {
+                            // Span blue -> purple across the visible upper header band (status bar to card top)
+                            // so bottom-left stays softly blue while most of the top header sweeps lavender-purple.
+                            val bandHeightPx = (topSafeArea + 135.dp).toPx().coerceAtLeast(1f)
+                            val dx = 0.45f / size.width.coerceAtLeast(1f)
+                            val dy = -0.55f / bandHeightPx
+                            val normSq = dx * dx + dy * dy
+                            Brush.linearGradient(
+                                colors = listOf(headerGradientStart, headerGradientMid, headerGradientEnd),
+                                start = Offset(0f, bandHeightPx),
+                                end = Offset(dx / normSq, bandHeightPx + dy / normSq)
+                            )
+                        } else {
+                            Brush.linearGradient(
                                 colors = listOf(headerGradientStart, headerGradientMid, headerGradientEnd),
                                 start = Offset.Zero,
-                                end = if (isZextraSelected) Offset(size.width, size.height) else Offset(0f, size.height)
+                                end = Offset(0f, size.height)
                             )
-                        )
+                        }
+                        drawRect(brush = gradientBrush)
                     }
             )
 
@@ -158,7 +196,7 @@ fun MotorQuoteResultsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .statusBarsPadding()
+                            .padding(top = topSafeArea)
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -242,51 +280,19 @@ fun MotorQuoteResultsScreen(
                 val recommended = uiState.recommendedQuote
                 if (recommended != null) {
                     item(key = "recommended_header") {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        // Blue Recommended badge (left) + "N Plans Found" (right)
+                        // Counts up as polling binds more plans
+                        val animatedPlansCount by animateIntAsState(
+                            targetValue = uiState.totalQuotesCount,
+                            animationSpec = tween(durationMillis = 600),
+                            label = "plansFound"
+                        )
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp),
+                            horizontalArrangement = Arrangement.End,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(
-                                        RoundedCornerShape(
-                                            topStart = 8.dp,
-                                            topEnd = 8.dp,
-                                            bottomEnd = 8.dp,
-                                            bottomStart = 0.dp
-                                        )
-                                    )
-                                    .background(AppColors.PrimaryBlue)
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Star,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = "Recommended",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White
-                                    )
-                                }
-                            }
-
-                            // Counts up as polling binds more plans
-                            val animatedPlansCount by animateIntAsState(
-                                targetValue = uiState.totalQuotesCount,
-                                animationSpec = tween(durationMillis = 600),
-                                label = "plansFound"
-                            )
                             Text(
                                 text = plansFoundText(animatedPlansCount),
                                 style = MaterialTheme.typography.titleMediumBold,
@@ -301,37 +307,75 @@ fun MotorQuoteResultsScreen(
                                 uiState.appliedQuoteFilter.selectedUnNamedPassengerCover != "No") ||
                             uiState.appliedQuoteFilter.isElectricalActive ||
                             uiState.appliedQuoteFilter.isNonElectricalActive
-                        InsurerQuoteCard(
-                            quote = recommended,
-                            isZextraBundleEnabled = uiState.isZextraBundleEnabled,
-                            showAddOns = !uiState.isTpOnlyFilter,
-                            showIdv = !uiState.isTpOnlyFilter,
-                            selectedFilterAddOnIds = uiState.appliedQuoteFilter.selectedAddOnIds,
-                            showAdditionalCoverBreakdown = hasActiveAdditionalCover || recommended.additionalCoverPrices.isNotEmpty(),
-                            isAddOnsExpanded = uiState.expandedAddOnQuoteIds.contains(recommended.id),
-                            isCompared = uiState.selectedQuotesForComparison.contains(recommended.id),
-                            onToggleAddOnsExpanded = {
-                                onAction(NewCarAction.ToggleAddOnsExpanded(recommended.id))
-                            },
-                            onToggleAddOn = { addOnId ->
-                                onAction(NewCarAction.ToggleAddOnSelected(recommended.id, addOnId))
-                            },
-                            onToggleCompare = {
-                                onAction(NewCarAction.ToggleCompareQuote(recommended.id))
-                            },
-                            onBuyNowClick = {
-                                onAction(NewCarAction.OnBuyNowClick(recommended))
-                            },
-                            onShareClick = {
-                                onAction(NewCarAction.OnShareQuoteClick(recommended))
-                            },
-                            onPolicyDetailsClick = {
-                                onAction(NewCarAction.OnPolicyDetailsClick(recommended))
-                            },
+
+                        Surface(
                             modifier = Modifier
                                 .animateItem()
-                                .padding(horizontal = 16.dp)
-                        )
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp),
+                            shape = RoundedCornerShape(20.dp),
+                            color = AppColors.ProfileCardBackground,
+                            border = BorderStroke(1.dp, AppColors.RewardPillBorder)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(AppColors.PrimaryBlue)
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Star,
+                                            contentDescription = null,
+                                            tint = AppColors.White,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = "Recommended",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = AppColors.White
+                                        )
+                                    }
+                                }
+
+                                InsurerQuoteCard(
+                                    quote = recommended,
+                                    isZextraBundleEnabled = uiState.isZextraBundleEnabled,
+                                    showAddOns = !uiState.isTpOnlyFilter,
+                                    showIdv = !uiState.isTpOnlyFilter,
+                                    selectedFilterAddOnIds = uiState.appliedQuoteFilter.selectedAddOnIds,
+                                    showAdditionalCoverBreakdown = hasActiveAdditionalCover || recommended.additionalCoverPrices.isNotEmpty(),
+                                    isAddOnsExpanded = uiState.expandedAddOnQuoteIds.contains(recommended.id),
+                                    isCompared = uiState.selectedQuotesForComparison.contains(recommended.id),
+                                    onToggleAddOnsExpanded = {
+                                        onAction(NewCarAction.ToggleAddOnsExpanded(recommended.id))
+                                    },
+                                    onToggleAddOn = { addOnId ->
+                                        onAction(NewCarAction.ToggleAddOnSelected(recommended.id, addOnId))
+                                    },
+                                    onToggleCompare = {
+                                        onAction(NewCarAction.ToggleCompareQuote(recommended.id))
+                                    },
+                                    onBuyNowClick = {
+                                        onAction(NewCarAction.OnBuyNowClick(recommended))
+                                    },
+                                    onShareClick = {
+                                        onAction(NewCarAction.OnShareQuoteClick(recommended))
+                                    },
+                                    onPolicyDetailsClick = {
+                                        onAction(NewCarAction.OnPolicyDetailsClick(recommended))
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -461,6 +505,7 @@ fun MotorQuoteResultsScreen(
 
     if (uiState.showRemoveZextraSheet) {
         RemoveZextraBundleBottomSheet(
+            initialOption = uiState.cpaCoverageOption,
             onDismiss = { onAction(NewCarAction.OnShowRemoveZextraSheet(false)) },
             onConfirm = { option -> onAction(NewCarAction.OnConfirmRemoveZextraBundle(option)) }
         )

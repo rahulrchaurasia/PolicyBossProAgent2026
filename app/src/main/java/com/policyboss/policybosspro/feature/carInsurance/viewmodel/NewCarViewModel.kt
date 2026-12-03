@@ -1337,8 +1337,13 @@ class NewCarViewModel @Inject constructor(
             }
 
             is NewCarAction.OnConfirmRemoveZextraBundle -> {
+                val current = _uiState.value.cpaCoverageOption
                 _uiState.update { it.copy(showRemoveZextraSheet = false) }
-                handleSelectCpaCoverageOption(action.option)
+                // The bottom sheet displays the full No-CPA declaration inline before Confirm,
+                // so confirming applies the selected CPA option directly without a second popup.
+                if (action.option != current) {
+                    applyCpaCoverageOption(action.option)
+                }
             }
 
             is NewCarAction.OnShowVariantSheet -> {

@@ -7,7 +7,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,9 +30,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,7 +45,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuote
-import com.policyboss.policybosspro.ui.components.radio.AppRadioButton
 import com.policyboss.policybosspro.ui.theme.AppColors
 
 @Composable
@@ -74,8 +69,6 @@ fun QuoteControlsCard(
     onAddonsInfoClick: () -> Unit,
     onAdditionalCoverClick: () -> Unit,
     onAdditionalCoverInfoClick: (() -> Unit)? = null,
-    onSelectCpaOption: (CpaCoverageOption) -> Unit,
-    onCpaOptionInfoClick: (CpaCoverageOption) -> Unit,
     modifier: Modifier = Modifier,
     /** TP-only policies have no car value (IDV) or add-ons, so these rows are hidden. */
     showCarValue: Boolean = true,
@@ -244,30 +237,6 @@ fun QuoteControlsCard(
                     row()
                 }
             }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // ==========================================
-            // Row 5 & 6: Insurer CPA & No CPA Radio Rows (Vertical Stack)
-            // ==========================================
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                CpaRadioRow(
-                    label = "Insurer CPA",
-                    isSelected = selectedCpaOption == CpaCoverageOption.INSURER_CPA,
-                    onSelect = { onSelectCpaOption(CpaCoverageOption.INSURER_CPA) },
-                    onInfoClick = { onCpaOptionInfoClick(CpaCoverageOption.INSURER_CPA) }
-                )
-
-                CpaRadioRow(
-                    label = "No CPA",
-                    isSelected = selectedCpaOption == CpaCoverageOption.NO_CPA,
-                    onSelect = { onSelectCpaOption(CpaCoverageOption.NO_CPA) },
-                    onInfoClick = { onCpaOptionInfoClick(CpaCoverageOption.NO_CPA) }
-                )
-            }
         }
     }
 }
@@ -362,89 +331,6 @@ private fun QuoteParameterRow(
 }
 
 /**
- * Reusable single-line CPA radio row with subtle border, left-aligned label + red info icon,
- * and right-aligned custom [AppRadioButton].
- */
-@Composable
-private fun CpaRadioRow(
-    label: String,
-    isSelected: Boolean,
-    onSelect: () -> Unit,
-    onInfoClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val cardBg by animateColorAsState(
-        targetValue = if (isSelected) AppColors.ChipGreenLight else AppColors.White,
-        animationSpec = tween(durationMillis = 200),
-        label = "cpaRowBgColor"
-    )
-    val cardBorder by animateColorAsState(
-        targetValue = if (isSelected) AppColors.SuccessGreenDark else AppColors.Slate200,
-        animationSpec = tween(durationMillis = 200),
-        label = "cpaRowBorderColor"
-    )
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(cardBg)
-            .border(1.dp, cardBorder, RoundedCornerShape(10.dp))
-            .selectable(
-                selected = isSelected,
-                role = Role.RadioButton,
-                onClick = onSelect
-            )
-            .padding(horizontal = 12.dp, vertical = 10.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            // Left Content: Option Label + Red Info (ⓘ) icon
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    text = label,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = AppColors.TextPrimary,
-                    maxLines = 1
-                )
-
-                Spacer(modifier = Modifier.width(2.dp))
-
-                // Red Info (ⓘ) icon in a 32.dp touch target; consumes the tap so the row doesn't select
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .clickable(role = Role.Button, onClick = onInfoClick),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Info,
-                        contentDescription = "$label info",
-                        tint = AppColors.BadgeRedText,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-
-            AppRadioButton(
-                selected = isSelected,
-                onClick = null,
-                selectedColor = AppColors.PrimaryBlue,
-                selectedBorderColor = AppColors.PrimaryDark
-            )
-        }
-    }
-}
-
-/**
  * Compact custom toggle switch matching the sleek proportions of PolicyBoss Pro cards.
  * Provides a slim width (38.dp) and height (22.dp) with smooth thumb sliding animation.
  */
@@ -486,8 +372,6 @@ fun CompactSwitch(
 @Preview(name = "Quote Controls Card - Interactive", showBackground = true)
 @Composable
 private fun QuoteControlsCardInteractivePreview() {
-    var selectedOption by remember { mutableStateOf(CpaCoverageOption.ZEXTRA_SWITCH) }
-
     QuoteControlsCard(
         make = "Kia",
         model = "Seltos",
@@ -500,15 +384,13 @@ private fun QuoteControlsCardInteractivePreview() {
         addonsCount = 17,
         addonsValue = "17 Addons",
         additionalCoverValue = "1 Selected",
-        selectedCpaOption = selectedOption,
+        selectedCpaOption = CpaCoverageOption.ZEXTRA_SWITCH,
         onVariantClick = {},
         onIdvClick = {},
         onIdvInfoClick = {},
         onAddonsClick = {},
         onAddonsInfoClick = {},
-        onAdditionalCoverClick = {},
-        onSelectCpaOption = { selectedOption = it },
-        onCpaOptionInfoClick = {}
+        onAdditionalCoverClick = {}
     )
 }
 
@@ -533,9 +415,7 @@ private fun QuoteControlsCardInsurerCpaPreview() {
         onIdvInfoClick = {},
         onAddonsClick = {},
         onAddonsInfoClick = {},
-        onAdditionalCoverClick = {},
-        onSelectCpaOption = {},
-        onCpaOptionInfoClick = {}
+        onAdditionalCoverClick = {}
     )
 }
 
@@ -560,17 +440,13 @@ private fun QuoteControlsCardNewCarPreview() {
         onIdvInfoClick = {},
         onAddonsClick = {},
         onAddonsInfoClick = {},
-        onAdditionalCoverClick = {},
-        onSelectCpaOption = {},
-        onCpaOptionInfoClick = {}
+        onAdditionalCoverClick = {}
     )
 }
 
 @Preview(name = "Quote Controls - TP only", showBackground = true)
 @Composable
 private fun QuoteControlsCardInteractivePreviewTp() {
-    var selectedOption by remember { mutableStateOf(CpaCoverageOption.ZEXTRA_SWITCH) }
-
     QuoteControlsCard(
         make = "Kia",
         model = "Seltos",
@@ -583,15 +459,13 @@ private fun QuoteControlsCardInteractivePreviewTp() {
         addonsCount = 17,
         addonsValue = "17 Addons",
         additionalCoverValue = "1 Selected",
-        selectedCpaOption = selectedOption,
+        selectedCpaOption = CpaCoverageOption.ZEXTRA_SWITCH,
         onVariantClick = {},
         onIdvClick = {},
         onIdvInfoClick = {},
         onAddonsClick = {},
         onAddonsInfoClick = {},
         onAdditionalCoverClick = {},
-        onSelectCpaOption = { selectedOption = it },
-        onCpaOptionInfoClick = {},
         showCarValue = false,
         showAddons = false
     )

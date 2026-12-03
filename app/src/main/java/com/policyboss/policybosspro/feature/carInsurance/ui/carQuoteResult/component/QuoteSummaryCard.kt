@@ -1,6 +1,11 @@
 package com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.border
@@ -26,6 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -33,13 +39,23 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,7 +66,6 @@ import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuote
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarAction
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiState
 import com.policyboss.policybosspro.feature.carInsurance.model.QuoteControlInfo
-import com.policyboss.policybosspro.ui.components.dialog.InfoBadgeStyle
 import com.policyboss.policybosspro.ui.components.image.ZextraSwitchLogo
 import com.policyboss.policybosspro.ui.components.loading.AppCircularLottieLoader
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.FilterCategory
@@ -222,19 +237,23 @@ fun QuoteSummaryCard(
                     } else {
                         onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.ZEXTRA_SWITCH))
                     }
-                },
-                onInfoClick = {
-                    onAction(
-                        NewCarAction.OnShowQuoteControlInfo(
-                            QuoteControlInfo(
-                                message = CpaCoverageOption.ZEXTRA_SWITCH.infoMessage,
-                                title = CpaCoverageOption.ZEXTRA_SWITCH.infoTitle,
-                                badge = InfoBadgeStyle.Alert
-                            )
-                        )
-                    )
                 }
             )
+
+            // 2b. Single-line Active CPA Status Card right below Zextra banner (shown when Zextra is OFF)
+            AnimatedVisibility(
+                visible = !isZextraSelected,
+                enter = fadeIn(tween(200)) + expandVertically(),
+                exit = fadeOut(tween(150)) + shrinkVertically()
+            ) {
+                Column {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    CpaStatusCard(
+                        noticeText = uiState.cpaNoticeText,
+                        onEditClick = { onAction(NewCarAction.OnShowRemoveZextraSheet(true)) }
+                    )
+                }
+            }
 
             // 3. Embedded Blue Vahan Data Child Card
             val isNewCar = uiState.entryMode == CarEntryMode.NEW_CAR
@@ -319,19 +338,7 @@ fun QuoteSummaryCard(
                 },
                 onAdditionalCoverClick = { onNavigateToFilters(FilterCategory.ADDITIONAL_COVER) },
                 showCarValue = !uiState.isTpOnlyFilter,
-                showAddons = !uiState.isTpOnlyFilter,
-                onSelectCpaOption = { onAction(NewCarAction.OnSelectCpaCoverageOption(it)) },
-                onCpaOptionInfoClick = { option ->
-                    onAction(
-                        NewCarAction.OnShowQuoteControlInfo(
-                            QuoteControlInfo(
-                                message = option.infoMessage,
-                                title = option.infoTitle,
-                                badge = InfoBadgeStyle.Alert
-                            )
-                        )
-                    )
-                }
+                showAddons = !uiState.isTpOnlyFilter
             )
         }
     }
@@ -389,9 +396,11 @@ private fun SummaryLoadingOverlay(modifier: Modifier = Modifier) {
 private fun ZextraSwitchBannerCard(
     isSelected: Boolean,
     onToggle: () -> Unit,
-    onInfoClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showInfoPopover by remember { mutableStateOf(false) }
+    var infoAnchorCenterXPx by remember { mutableFloatStateOf(-1f) }
+
     val borderColor by animateColorAsState(
         targetValue = if (isSelected) AppColors.MotorZextraGradientStart.copy(alpha = 0.28f) else AppColors.Slate200,
         animationSpec = tween(durationMillis = 250),
@@ -432,9 +441,12 @@ private fun ZextraSwitchBannerCard(
                 ZextraSwitchLogo(height = 22.dp)
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(32.dp)
                         .clip(CircleShape)
-                        .clickable(role = Role.Button, onClick = onInfoClick),
+                        .onGloballyPositioned { coords ->
+                            infoAnchorCenterXPx = coords.boundsInWindow().center.x
+                        }
+                        .clickable(role = Role.Button) { showInfoPopover = true },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -443,6 +455,14 @@ private fun ZextraSwitchBannerCard(
                         tint = infoTint,
                         modifier = Modifier.size(19.dp)
                     )
+                    if (showInfoPopover) {
+                        ZextraInfoPopover(
+                            title = CpaCoverageOption.ZEXTRA_SWITCH.infoTitle,
+                            message = CpaCoverageOption.ZEXTRA_SWITCH.infoMessage,
+                            anchorCenterXPx = infoAnchorCenterXPx,
+                            onDismiss = { showInfoPopover = false }
+                        )
+                    }
                 }
             }
 
@@ -461,5 +481,74 @@ private fun ZextraSwitchBannerCard(
             checked = isSelected,
             onCheckedChange = { onToggle() }
         )
+    }
+}
+
+/**
+ * Single-line card placed directly below [ZextraSwitchBannerCard] when Zextra is OFF,
+ * showing the active CPA state (`No CPA` / `Insurer CPA`) and a trailing edit icon to
+ * reopen [RemoveZextraBundleBottomSheet].
+ */
+@Composable
+private fun CpaStatusCard(
+    noticeText: String,
+    onEditClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val detailText = noticeText.removePrefix("CPA:").trim()
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = 1.5.dp,
+                shape = RoundedCornerShape(12.dp),
+                spotColor = AppColors.Black.copy(alpha = 0.06f)
+            )
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onEditClick),
+        shape = RoundedCornerShape(12.dp),
+        color = AppColors.White,
+        border = BorderStroke(1.dp, AppColors.Slate200)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = buildAnnotatedString {
+                    withStyle(
+                        SpanStyle(
+                            fontWeight = FontWeight.Bold,
+                            color = AppColors.TextPrimary
+                        )
+                    ) {
+                        append("CPA: ")
+                    }
+                    withStyle(
+                        SpanStyle(
+                            fontWeight = FontWeight.Normal,
+                            color = AppColors.Slate600
+                        )
+                    ) {
+                        append(detailText)
+                    }
+                },
+                fontSize = 13.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            Icon(
+                imageVector = Icons.Outlined.Edit,
+                contentDescription = "Edit CPA",
+                tint = AppColors.Slate800,
+                modifier = Modifier.size(19.dp)
+            )
+        }
     }
 }

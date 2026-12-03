@@ -819,7 +819,7 @@ class QuoteVariantRequoteTest {
     }
 
     @Test
-    fun `confirming No CPA in Remove Zextra sheet triggers NoCpaConsent and preserves API request flags`() = runTest {
+    fun `confirming No CPA in Remove Zextra sheet applies directly without second popup and preserves API request flags`() = runTest {
         val repo = idvRepository()
         val vm = NewCarViewModel(repo)
         openResults(vm)
@@ -830,13 +830,7 @@ class QuoteVariantRequoteTest {
         advanceUntilIdle()
 
         assertFalse(vm.uiState.value.showRemoveZextraSheet)
-        assertEquals(QuotePopup.NoCpaConsent, vm.uiState.value.activeQuotePopup)
-        assertEquals(CpaCoverageOption.ZEXTRA_SWITCH, vm.uiState.value.cpaCoverageOption)
-        assertEquals(callsBefore, repo.quoteApiCalls)
-
-        vm.onAction(NewCarAction.OnConfirmQuotePopup)
-        advanceUntilIdle()
-
+        assertNull(vm.uiState.value.activeQuotePopup)
         assertEquals(CpaCoverageOption.NO_CPA, vm.uiState.value.cpaCoverageOption)
         assertFalse(vm.uiState.value.isZextraBundleEnabled)
         val input = repo.premiumInitiateInputs.last()
