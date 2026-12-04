@@ -337,6 +337,41 @@ data class NewCarUiState(
     val isSaodPolicy: Boolean
         get() = policyType == PolicyType.OD_ONLY
 
+    /**
+     * Breakdown row keys to display on each quote card, matching only the Additional Covers
+     * currently selected in [appliedQuoteFilter] and allowed for the active [policyType].
+     */
+    val selectedAdditionalCoverBreakdownKeys: Set<String>
+        get() = buildSet {
+            if (!isOdOnlyFilter) {
+                if (!isCompany && appliedQuoteFilter.selectedLiabilityCoverIds.contains("owner_driver_pa")) {
+                    add("owner_driver_pa")
+                }
+                if (appliedQuoteFilter.selectedLiabilityCoverIds.contains("paid_driver_liability")) {
+                    add("paid_driver_liability")
+                }
+                if (appliedQuoteFilter.selectedLiabilityCoverIds.contains("paid_driver_pa")) {
+                    add("paid_driver_pa")
+                }
+                if (appliedQuoteFilter.selectedLiabilityCoverIds.contains("limited_tp_damage")) {
+                    add("limited_tp_damage")
+                }
+                if (!appliedQuoteFilter.selectedUnNamedPassengerCover.isNullOrBlank() &&
+                    !appliedQuoteFilter.selectedUnNamedPassengerCover.equals("No", ignoreCase = true)
+                ) {
+                    add("unnamed_passenger")
+                }
+            }
+            if (!isTpOnlyFilter) {
+                if (appliedQuoteFilter.isElectricalActive) {
+                    add("electrical_accessories")
+                }
+                if (appliedQuoteFilter.isNonElectricalActive) {
+                    add("non_electrical_accessories")
+                }
+            }
+        }
+
     val shouldShowExistingPolicySection: Boolean
         get() = entryMode != CarEntryMode.NEW_CAR
 

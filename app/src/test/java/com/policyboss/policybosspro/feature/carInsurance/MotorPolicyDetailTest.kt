@@ -139,8 +139,11 @@ class MotorPolicyDetailTest {
         assertTrue(details.baseCoverGroup!!.items.any { it.label == "Non-Electrical Accessories" && it.amount == 225 })
 
         assertEquals(2569, details.thirdPartyGroup.totalAmount)
-        assertTrue(details.thirdPartyGroup.items.any { it.label == "Owner Driver PA Cover" && it.amount == 325 })
-        assertTrue(details.thirdPartyGroup.items.none { it.label == "Limited 3rd Party Damage of 6,000" })
+        assertTrue(details.thirdPartyGroup.items.any { it.label == "PA Owner Driver" && it.amount == 325 })
+        assertTrue(details.thirdPartyGroup.items.any { it.label == "Legal Liability To Paid Driver" && it.amount == 50 })
+        assertTrue(details.thirdPartyGroup.items.any { it.label == "PA for Unnamed Passenger" && it.amount == 50 })
+        assertTrue(details.thirdPartyGroup.items.none { it.label == "TPPD Discount" })
+        assertEquals(false, details.showNoPaDisclaimer)
 
         // bundle_net_premium == 0 -> hidden
         assertEquals(null, details.bundleGroup)
@@ -185,9 +188,14 @@ class MotorPolicyDetailTest {
         )
         val details = PolicyBreakupDetails.fromQuote(quote = quote, uiState = uiState)
 
-        assertNull(details.baseCoverGroup)
+        assertNotNull(details.baseCoverGroup)
+        assertEquals("Own Damage Premium (A)", details.baseCoverGroup?.title)
+        assertEquals("N/A", details.baseCoverGroup?.formattedTotalAmount)
+        assertEquals(listOf("O.D. Discount" to "₹0"), details.baseCoverGroup?.items?.map { it.label to it.formattedAmount })
+        assertEquals(null, details.baseCoverGroup?.standaloneItem)
+        assertTrue(details.showNoPaDisclaimer)
 
-        assertEquals("Third Party Premium (A)", details.thirdPartyGroup.title)
+        assertEquals("Third Party Premium (B)", details.thirdPartyGroup.title)
         assertEquals("₹2,094", details.thirdPartyGroup.formattedTotalAmount)
         assertEquals(listOf("Basic 3rd Party Premium" to "₹2,094"), details.thirdPartyGroup.items.map { it.label to it.formattedAmount })
     }

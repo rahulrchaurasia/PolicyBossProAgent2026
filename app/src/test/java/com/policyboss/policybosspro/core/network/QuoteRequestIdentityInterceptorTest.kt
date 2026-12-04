@@ -55,10 +55,9 @@ class QuoteRequestIdentityInterceptorTest {
         .build()
 
     @Test
-    fun `every quote POST gets source and device_id in its JSON body`() {
+    fun `every quote POST except premium_initiate gets source and device_id in its JSON body`() {
         listOf(
             "quote/vehicle_info_user",
-            "quote/premium_initiate",
             "quote/premium_summary",
             "quote/premium_list_db",
             "quote/save_user_data"
@@ -71,6 +70,11 @@ class QuoteRequestIdentityInterceptorTest {
             assertEquals(path, "SRN1", body["search_reference_number"]?.jsonPrimitive?.content)
             assertEquals(path, "k", body["secret_key"]?.jsonPrimitive?.content)
         }
+
+        val initiateSent = send(post("quote/premium_initiate", """{"ss_id":150253,"fba_id":0}"""))
+        val initiateBody = initiateSent.jsonBody()
+        assertNull(initiateBody["source"])
+        assertNull(initiateBody["device_id"])
     }
 
     @Test

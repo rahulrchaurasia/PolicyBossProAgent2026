@@ -35,7 +35,9 @@ class QuoteRequestIdentityInterceptor(
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        if (request.url.host != host) return chain.proceed(request)
+        if (request.url.host != host || request.url.encodedPath.contains("premium_initiate", ignoreCase = true)) {
+            return chain.proceed(request)
+        }
         return chain.proceed(withIdentity(request, deviceId()))
     }
 

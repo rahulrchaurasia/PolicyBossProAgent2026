@@ -99,8 +99,10 @@ fun InsurerQuoteCard(
     showIdv: Boolean = true,
     /** Selected add-on keys from the filter; when non-empty, shows price or N/A per insurer. */
     selectedFilterAddOnIds: Set<String> = emptySet(),
-    /** Whether to show the 7-row Additional Cover breakdown (with ₹ price or N/A). */
-    showAdditionalCoverBreakdown: Boolean = false
+    /** Whether to show the Additional Cover breakdown (with ₹ price or N/A). */
+    showAdditionalCoverBreakdown: Boolean = false,
+    /** Selected Additional Cover row keys to display on the card. */
+    selectedAdditionalCoverKeys: Set<String> = emptySet()
 ) {
     Surface(
         modifier = modifier
@@ -123,6 +125,7 @@ fun InsurerQuoteCard(
                 showIdv = showIdv,
                 selectedFilterAddOnIds = selectedFilterAddOnIds,
                 showAdditionalCoverBreakdown = showAdditionalCoverBreakdown,
+                selectedAdditionalCoverKeys = selectedAdditionalCoverKeys,
                 onToggleAddOnsExpanded = onToggleAddOnsExpanded,
                 onToggleAddOn = onToggleAddOn,
                 onToggleCompare = onToggleCompare,
@@ -139,6 +142,7 @@ fun InsurerQuoteCard(
                 showIdv = showIdv,
                 selectedFilterAddOnIds = selectedFilterAddOnIds,
                 showAdditionalCoverBreakdown = showAdditionalCoverBreakdown,
+                selectedAdditionalCoverKeys = selectedAdditionalCoverKeys,
                 onToggleAddOnsExpanded = onToggleAddOnsExpanded,
                 onToggleAddOn = onToggleAddOn,
                 onToggleCompare = onToggleCompare,
@@ -160,6 +164,7 @@ private fun ZextraInsurerQuoteContent(
     showIdv: Boolean,
     selectedFilterAddOnIds: Set<String>,
     showAdditionalCoverBreakdown: Boolean,
+    selectedAdditionalCoverKeys: Set<String>,
     onToggleAddOnsExpanded: () -> Unit,
     onToggleAddOn: (String) -> Unit,
     onToggleCompare: () -> Unit,
@@ -215,6 +220,7 @@ private fun ZextraInsurerQuoteContent(
             if (showAdditionalCoverBreakdown) {
                 AdditionalCoverBreakdownSection(
                     additionalCoverPrices = quote.additionalCoverPrices,
+                    selectedAdditionalCoverKeys = selectedAdditionalCoverKeys,
                     modifier = Modifier.padding(top = 2.dp)
                 )
             }
@@ -244,6 +250,7 @@ private fun LegacyInsurerQuoteContent(
     showIdv: Boolean,
     selectedFilterAddOnIds: Set<String>,
     showAdditionalCoverBreakdown: Boolean,
+    selectedAdditionalCoverKeys: Set<String>,
     onToggleAddOnsExpanded: () -> Unit,
     onToggleAddOn: (String) -> Unit,
     onToggleCompare: () -> Unit,
@@ -307,7 +314,8 @@ private fun LegacyInsurerQuoteContent(
 
             if (showAdditionalCoverBreakdown) {
                 AdditionalCoverBreakdownSection(
-                    additionalCoverPrices = quote.additionalCoverPrices
+                    additionalCoverPrices = quote.additionalCoverPrices,
+                    selectedAdditionalCoverKeys = selectedAdditionalCoverKeys
                 )
             }
         }
@@ -1103,6 +1111,7 @@ private fun InsurerLogo(
 @Composable
 private fun AdditionalCoverBreakdownSection(
     additionalCoverPrices: Map<String, Int>,
+    selectedAdditionalCoverKeys: Set<String> = emptySet(),
     modifier: Modifier = Modifier
 ) {
     val rows = listOf(
@@ -1114,13 +1123,18 @@ private fun AdditionalCoverBreakdownSection(
         "electrical_accessories" to "Electrical Accessories:",
         "non_electrical_accessories" to "Non-Electrical Accessories:"
     )
+    val visibleRows = if (selectedAdditionalCoverKeys.isEmpty()) {
+        rows
+    } else {
+        rows.filter { (key, _) -> key in selectedAdditionalCoverKeys }
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        rows.forEach { (key, label) ->
+        visibleRows.forEach { (key, label) ->
             val price = additionalCoverPrices[key]
             val valueText = if (price != null && price > 0) {
                 "₹${MotorQuote.formatIndianCurrency(price)}"

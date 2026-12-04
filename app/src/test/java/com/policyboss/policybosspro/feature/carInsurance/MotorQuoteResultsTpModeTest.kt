@@ -39,11 +39,15 @@ class MotorQuoteResultsTpModeTest {
     fun `TP policy details have no own damage, discounts, NCB, add-ons or IDV`() {
         val breakup = PolicyBreakupDetails.createSample(quote = quote, uiState = state(PolicyType.TP_ONLY))
 
-        assertNull(breakup.baseCoverGroup)
+        assertNotNull(breakup.baseCoverGroup)
+        assertEquals("Own Damage Premium (A)", breakup.baseCoverGroup?.title)
+        assertEquals("N/A", breakup.baseCoverGroup?.formattedTotalAmount)
+        assertEquals(listOf("O.D. Discount" to "₹0"), breakup.baseCoverGroup?.items?.map { it.label to it.formattedAmount })
+        assertNull(breakup.baseCoverGroup?.standaloneItem)
         assertNull(breakup.addonGroup)
         assertNull(breakup.vehicleInfo.idv)
         assertNull(breakup.vehicleInfo.newNcb)
-        assertEquals("Third Party Premium (A)", breakup.thirdPartyGroup.title)
+        assertEquals("Third Party Premium (B)", breakup.thirdPartyGroup.title)
 
         val labels = listOfNotNull(breakup.thirdPartyGroup, breakup.bundleGroup, breakup.taxesGroup)
             .flatMap { group -> group.items.map { it.label } + listOfNotNull(group.standaloneItem?.label) }
@@ -78,5 +82,37 @@ class MotorQuoteResultsTpModeTest {
             nonElectricalAccessoriesAmount = "20000"
         )
         assertEquals(1, filter.additionalCoverFilterCount)
+    }
+
+    @Test
+    fun `quote card Additional Cover breakdown shows only active selections and excludes accessories in TP`() {
+        val tpState = com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiState(
+            policyType = PolicyType.TP_ONLY,
+            selectedPolicyType = PolicyType.TP_ONLY.displayName,
+            appliedQuoteFilter = QuoteFilterState(
+                selectedLiabilityCoverIds = setOf(
+                    "owner_driver_pa",
+                    "paid_driver_liability",
+                    "paid_driver_pa",
+                    "limited_tp_damage"
+                ),
+                selectedUnNamedPassengerCover = "₹ 50,000",
+                electricalAccessoriesAmount = "15000",
+                nonElectricalAccessoriesAmount = "20000"
+            )
+        )
+
+        assertEquals(
+            setOf(
+                "owner_driver_pa",
+                "paid_driver_liability",
+                "paid_driver_pa",
+                "limited_tp_damage",
+                "unnamed_passenger"
+            ),
+            tpState.selectedAdditionalCoverBreakdownKeys
+        )
+        assertFalse(tpState.selectedAdditionalCoverBreakdownKeys.contains("electrical_accessories"))
+        assertFalse(tpState.selectedAdditionalCoverBreakdownKeys.contains("non_electrical_accessories"))
     }
 }

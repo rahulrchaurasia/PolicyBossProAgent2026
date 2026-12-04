@@ -46,7 +46,7 @@ data class PremiumInitiateRequest(
     @SerialName("fuel_type") val fuelType: String,
     @SerialName("external_bifuel_type") val externalBifuelType: String = "",
     @SerialName("external_bifuel_value") val externalBifuelValue: String = "0",
-    @SerialName("pa_owner_driver_si") val paOwnerDriverSi: Int = 0,
+    @SerialName("pa_owner_driver_si") val paOwnerDriverSi: Int = 1_500_000,
     @SerialName("is_pa_od") val isPaOd: String = NO,
     @SerialName("is_having_valid_dl") val isHavingValidDl: String = NO,
     @SerialName("is_opted_standalone_cpa") val isOptedStandaloneCpa: String = YES,
@@ -64,10 +64,10 @@ data class PremiumInitiateRequest(
      */
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     @SerialName("search_reference_number") val searchReferenceNumber: String? = null,
-    @SerialName("ss_id") val ssId: String,
-    @SerialName("sub_fba_id") val subFbaId: String = "0",
+    @SerialName("ss_id") val ssId: Int,
+    @SerialName("sub_fba_id") val subFbaId: Int = 0,
     @SerialName("client_id") val clientId: Int = 2,
-    @SerialName("fba_id") val fbaId: String = "0",
+    @SerialName("fba_id") val fbaId: Int = 0,
     @SerialName("geo_lat") val geoLat: Int = 0,
     @SerialName("geo_long") val geoLong: Int = 0,
     @SerialName("agent_source") val agentSource: String = "",
@@ -78,6 +78,15 @@ data class PremiumInitiateRequest(
     @SerialName("is_breakin") val isBreakin: String,
     @SerialName("is_inspection_done") val isInspectionDone: String = NO,
     @SerialName("is_policy_exist") val isPolicyExist: String,
+    @SerialName("is_tp_policy_exists") val isTpPolicyExists: String = NO,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("is_ll_emp") val isLlEmp: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("is_recommended_vehicle") val isRecommendedVehicle: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("posp_erp_id") val pospErpId: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("quote_od_discount") val quoteOdDiscount: String? = null,
     @SerialName("client_name") val clientName: String = "PolicyBoss",
     @SerialName("udid") val udid: String = "",
     @SerialName("last_name") val lastName: String,
