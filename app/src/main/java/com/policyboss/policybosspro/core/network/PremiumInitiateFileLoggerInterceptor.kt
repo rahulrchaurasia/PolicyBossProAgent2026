@@ -9,8 +9,8 @@ import java.nio.charset.StandardCharsets
 import java.util.concurrent.TimeUnit
 
 /**
- * Debug-only OkHttp interceptor that delegates armed `premium_initiate` and 4th-hit
- * `premium_list_db` logging to [ApiCallFileLogger].
+ * Debug-only OkHttp interceptor: hands every `premium_initiate` and `premium_list_db` call to
+ * [ApiCallFileLogger], which keeps the latest of each in `apicallLog.txt`.
  */
 class PremiumInitiateFileLoggerInterceptor(
     private val apiCallFileLogger: ApiCallFileLogger,
@@ -20,24 +20,13 @@ class PremiumInitiateFileLoggerInterceptor(
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val endpoint = matchEndpoint(request)
-        if (!isDebug || endpoint == null || !apiCallFileLogger.isArmed()) {
+        if (!isDebug || endpoint == null) {
             return chain.proceed(request)
-        }
-
-        if (endpoint == LoggedEndpoint.PREMIUM_INITIATE) {
-            apiCallFileLogger.resetListHitCounter()
         }
 
         val startedNs = System.nanoTime()
         val response = chain.proceed(request)
         val durationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNs)
-
-        if (endpoint == LoggedEndpoint.PREMIUM_LIST_DB) {
-            val hit = apiCallFileLogger.incrementAndGetListHit()
-            if (hit != TARGET_LIST_HIT) {
-                return response
-            }
-        }
 
         val requestPayload = readRequestBody(request)
         val responsePayload = runCatching {
@@ -45,26 +34,22 @@ class PremiumInitiateFileLoggerInterceptor(
         }.getOrDefault("")
 
         when (endpoint) {
-            LoggedEndpoint.PREMIUM_INITIATE -> {
-                apiCallFileLogger.logPremiumInitiate(
-                    method = request.method,
-                    url = request.url.toString(),
-                    statusCode = response.code,
-                    durationMs = durationMs,
-                    rawRequest = requestPayload,
-                    rawResponse = responsePayload
-                )
-            }
-            LoggedEndpoint.PREMIUM_LIST_DB -> {
-                apiCallFileLogger.logPremiumListDbFourthHit(
-                    method = request.method,
-                    url = request.url.toString(),
-                    statusCode = response.code,
-                    durationMs = durationMs,
-                    rawRequest = requestPayload,
-                    rawResponse = responsePayload
-                )
-            }
+            LoggedEndpoint.PREMIUM_INITIATE -> apiCallFileLogger.logPremiumInitiate(
+                method = request.method,
+                url = request.url.toString(),
+                statusCode = response.code,
+                durationMs = durationMs,
+                rawRequest = requestPayload,
+                rawResponse = responsePayload
+            )
+            LoggedEndpoint.PREMIUM_LIST_DB -> apiCallFileLogger.logPremiumListDb(
+                method = request.method,
+                url = request.url.toString(),
+                statusCode = response.code,
+                durationMs = durationMs,
+                rawRequest = requestPayload,
+                rawResponse = responsePayload
+            )
         }
 
         return response
@@ -91,9 +76,5 @@ class PremiumInitiateFileLoggerInterceptor(
             body.writeTo(buffer)
             buffer.readString(StandardCharsets.UTF_8)
         }.getOrDefault("")
-    }
-
-    companion object {
-        private const val TARGET_LIST_HIT = 1
     }
 }

@@ -236,6 +236,8 @@ fun NewCarScreen(
                 CarDetailsSelectorField(
                     value = uiState.formattedCarDetails,
                     onClick = { onAction(NewCarAction.OpenCarDetailsSheet) },
+                    // Read-only after the results-screen Edit: same customer, same CRN
+                    enabled = !uiState.isEditingFromResults,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -503,6 +505,7 @@ fun NewCarScreen(
  * Unified Car Details Selector Field for NewCarScreen.
  * Displays "Car Details" header, formatted car specs (e.g. "HYUNDAI, CRETA, PETROL, 1.4 SX (O) DCT TURBO"),
  * placeholder "Make, Model, Fuel and Variant", and trailing edit icon or chevron.
+ * When [enabled] is false it is read-only, styled like the locked Customer name field.
  */
 @Composable
 fun CarDetailsSelectorField(
@@ -510,7 +513,8 @@ fun CarDetailsSelectorField(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     isError: Boolean = false,
-    errorMessage: String? = null
+    errorMessage: String? = null,
+    enabled: Boolean = true
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -527,12 +531,17 @@ fun CarDetailsSelectorField(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 52.dp)
-                .clickable { onClick() },
+                .clickable(enabled = enabled) { onClick() },
             shape = RoundedCornerShape(12.dp),
-            color = Color.White,
+            // Disabled colours match the read-only Customer name field
+            color = if (enabled) Color.White else Color(0xFFF1F5F9),
             border = BorderStroke(
                 width = 1.dp,
-                color = if (isError) AppColors.ErrorRed else AppColors.BorderSecondary
+                color = when {
+                    !enabled -> Color(0xFFE2E8F0)
+                    isError -> AppColors.ErrorRed
+                    else -> AppColors.BorderSecondary
+                }
             )
         ) {
             Row(
@@ -547,7 +556,7 @@ fun CarDetailsSelectorField(
                         text = value,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Normal,
-                        color = AppColors.TextPrimary,
+                        color = if (enabled) AppColors.TextPrimary else Color(0xFF64748B),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
@@ -565,7 +574,9 @@ fun CarDetailsSelectorField(
 
                 Spacer(modifier = Modifier.width(8.dp))
 
-                if (value.isNotBlank()) {
+                if (!enabled) {
+                    // Read-only: no edit or chevron icon
+                } else if (value.isNotBlank()) {
                     Icon(
                         imageVector = Icons.Default.Edit,
                         contentDescription = "Edit car details",

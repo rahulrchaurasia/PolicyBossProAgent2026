@@ -17,140 +17,132 @@ import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
 
+/** apicallLog.txt keeps only the latest premium_initiate and the first premium_list_db response. */
 class PremiumInitiateFileLoggerInterceptorTest {
 
     @get:Rule
     val tempFolder = TemporaryFolder()
 
+    private val initiateUrl = "https://api.policyboss.com:5443/quote/premium_initiate"
+    private val listUrl = "https://api.policyboss.com:5443/quote/premium_list_db"
+
+    private fun initiateResponse(srn: String, crn: Long) =
+        """{"Summary":{"Request_Unique_Id":"$srn","crn":$crn}}"""
+
+    private fun listRequest(srn: String) = """{"search_reference_number":"$srn","secret_key":"S"}"""
+
+    private fun logger(dir: File, isDebug: Boolean = true) = ApiCallFileLogger(
+        logDirProvider = { dir },
+        isDebug = isDebug,
+        todayProvider = { LocalDate.of(2026, 12, 4) },
+        timeProvider = { LocalTime.of(15, 42, 10) }
+    )
+
     @Test
-    fun `unarmed calls do not write to apicallLog`() {
-        val docsDir = tempFolder.newFolder("docs_unarmed")
-        val logger = ApiCallFileLogger(
-            logDirProvider = { docsDir },
-            isDebug = true
-        )
+    fun `premium_initiate replaces the whole file and is labelled with its trigger`() {
+        val dir = tempFolder.newFolder("docs")
+        val logFile = File(dir, "apicallLog.txt")
+        logFile.writeText("OLD_CONTENT")
+        val logger = logger(dir)
         val interceptor = PremiumInitiateFileLoggerInterceptor(logger, isDebug = true)
 
-        executeCall(
-            interceptor = interceptor,
-            url = "https://api.policyboss.com:5443/quote/premium_initiate",
-            requestJson = """{"vehicle_id":6917}""",
-            responseJson = """{"Summary":{"crn":12733303}}"""
-        )
+        logger.startNewLogCycle("FILTER_APPLY")
+        executeCall(interceptor, initiateUrl, """{"vehicle_id":6917,"crn":0}""", initiateResponse("SRN-A", 12738599))
 
-        assertFalse(File(docsDir, "apicallLog.txt").exists())
+        val text = logFile.readText()
+        assertFalse(text.contains("OLD_CONTENT"))
+        assertTrue(text.contains("PREMIUM_INITIATE"))
+        assertTrue(text.contains("TRIGGER   : FILTER_APPLY"))
+        assertTrue(text.contains("DATE/TIME : 2026-12-04 15:42:10"))
+        assertTrue(text.contains("SRN       : SRN-A"))
+        // Pretty-printed with a 2-space indent
+        assertTrue(text.contains("  \"vehicle_id\": 6917,"))
+        assertFalse(text.contains("PREMIUM_LIST_DB"))
     }
 
     @Test
-    fun `VIEW_QUOTES and APPLY_FILTER arm cycle, clear on initiate, append 4th list hit, and disarm`() {
-        val docsDir = tempFolder.newFolder("docs")
-        val logFile = File(docsDir, "apicallLog.txt")
-        logFile.writeText("STALE_PREVIOUS_LOG_CONTENT")
-
-        val logger = ApiCallFileLogger(
-            logDirProvider = { docsDir },
-            isDebug = true,
-            todayProvider = { LocalDate.of(2026, 12, 3) },
-            timeProvider = { LocalTime.of(18, 55, 10) }
-        )
+    fun `only the first premium_list_db response is written and later polls are skipped`() {
+        val dir = tempFolder.newFolder("docs")
+        val logFile = File(dir, "apicallLog.txt")
+        val logger = logger(dir)
         val interceptor = PremiumInitiateFileLoggerInterceptor(logger, isDebug = true)
 
-        // 1. Arm via View Quotes
-        logger.startNewLogCycle("VIEW_QUOTES")
-        assertTrue(logger.isArmed())
-
-        executeCall(
-            interceptor = interceptor,
-            url = "https://api.policyboss.com:5443/quote/premium_initiate",
-            requestJson = """{"vehicle_id":6917,"is_pa_od":"yes"}""",
-            responseJson = """{"Summary":{"crn":12733303}}"""
-        )
-
-        val afterInitiate = logFile.readText()
-        assertFalse(afterInitiate.contains("STALE_PREVIOUS_LOG_CONTENT"))
-        assertTrue(afterInitiate.contains("API       : PREMIUM_INITIATE"))
-        assertTrue(afterInitiate.contains("TRIGGER   : VIEW_QUOTES"))
-        assertTrue(afterInitiate.contains("  \"vehicle_id\": 6917,"))
-
-        // 2. Hit 1 of premium_list_db appends cleanly below premium_initiate and disarms
-        executeCall(
-            interceptor = interceptor,
-            url = "https://api.policyboss.com:5443/quote/premium_list_db",
-            requestJson = """{"hit":1}""",
-            responseJson = """{"Summary":{"Status":"complete","Success":14}}"""
-        )
-        assertFalse(logger.isArmed())
-
-        val afterFirstListHit = logFile.readText()
-        assertTrue(afterFirstListHit.contains("API       : PREMIUM_LIST_DB"))
-        assertTrue(afterFirstListHit.contains("TRIGGER   : VIEW_QUOTES"))
-        assertTrue(afterFirstListHit.contains("\"Status\": \"complete\""))
-
-        // 3. Subsequent hits (2, 3, 4) do nothing
-        for (hit in 2..4) {
-            executeCall(
-                interceptor = interceptor,
-                url = "https://api.policyboss.com:5443/quote/premium_list_db",
-                requestJson = """{"hit":$hit}""",
-                responseJson = """{"Summary":{"Status":"pending","hit":$hit}}"""
-            )
-            assertEquals(afterFirstListHit, logFile.readText())
+        logger.startNewLogCycle("GET_QUOTES")
+        executeCall(interceptor, initiateUrl, """{"crn":0}""", initiateResponse("SRN-A", 12738599))
+        for (poll in 1..3) {
+            executeCall(interceptor, listUrl, listRequest("SRN-A"), """{"Summary":{"Status":"poll-$poll"}}""")
         }
 
-        // 4. Stray background call while disarmed does NOT overwrite log
-        executeCall(
-            interceptor = interceptor,
-            url = "https://api.policyboss.com:5443/quote/premium_initiate",
-            requestJson = """{"vehicle_id":9999}""",
-            responseJson = """{"Summary":{"crn":99999999}}"""
-        )
-        assertEquals(afterFirstListHit, logFile.readText())
-
-        // 5. Arm via Apply Filter -> clears previous content and logs APPLY_FILTER
-        logger.startNewLogCycle("APPLY_FILTER")
-        executeCall(
-            interceptor = interceptor,
-            url = "https://api.policyboss.com:5443/quote/premium_initiate",
-            requestJson = """{"vehicle_id":8002}""",
-            responseJson = """{"Summary":{"crn":12733305}}"""
-        )
-        val afterApplyFilter = logFile.readText()
-        assertFalse(afterApplyFilter.contains("12733303"))
-        assertFalse(afterApplyFilter.contains("PREMIUM_LIST_DB"))
-        assertTrue(afterApplyFilter.contains("TRIGGER   : APPLY_FILTER"))
-        assertTrue(afterApplyFilter.contains("12733305"))
+        val text = logFile.readText()
+        assertTrue(text.contains("PREMIUM_INITIATE"))
+        assertTrue(text.contains("TRIGGER   : GET_QUOTES"))
+        assertEquals(1, Regex("PREMIUM_LIST_DB").findAll(text).count())
+        assertTrue(text.contains("PREMIUM_LIST_DB (first response)"))
+        assertTrue(text.contains("\"Status\": \"poll-1\""))
+        assertFalse(text.contains("poll-2"))
+        assertFalse(text.contains("poll-3"))
+        // premium_initiate comes first
+        assertTrue(text.indexOf("PREMIUM_INITIATE") < text.indexOf("PREMIUM_LIST_DB"))
     }
 
     @Test
-    fun `skips logging when release build or non-logged endpoint`() {
-        val docsDir = tempFolder.newFolder("docs_skip")
-        val releaseLogger = ApiCallFileLogger(
-            logDirProvider = { docsDir },
-            isDebug = false
-        )
-        releaseLogger.startNewLogCycle("VIEW_QUOTES")
-        val releaseInterceptor = PremiumInitiateFileLoggerInterceptor(releaseLogger, isDebug = false)
+    fun `a poll from another search or before any premium_initiate is ignored`() {
+        val dir = tempFolder.newFolder("docs")
+        val logFile = File(dir, "apicallLog.txt")
+        val logger = logger(dir)
+        val interceptor = PremiumInitiateFileLoggerInterceptor(logger, isDebug = true)
+
+        executeCall(interceptor, listUrl, listRequest("SRN-X"), """{"Summary":{"Status":"early"}}""")
+        assertFalse(logFile.exists())
+
+        logger.startNewLogCycle("CPA_CHANGE")
+        executeCall(interceptor, initiateUrl, """{"crn":12738599}""", initiateResponse("SRN-B", 12738599))
+        executeCall(interceptor, listUrl, listRequest("SRN-A"), """{"Summary":{"Status":"stale"}}""")
+
+        val text = logFile.readText()
+        assertFalse(text.contains("stale"))
+        assertFalse(text.contains("PREMIUM_LIST_DB"))
+    }
+
+    @Test
+    fun `a new premium_initiate clears the previous list section`() {
+        val dir = tempFolder.newFolder("docs")
+        val logFile = File(dir, "apicallLog.txt")
+        val logger = logger(dir)
+        val interceptor = PremiumInitiateFileLoggerInterceptor(logger, isDebug = true)
+
+        logger.startNewLogCycle("GET_QUOTES")
+        executeCall(interceptor, initiateUrl, """{"crn":0}""", initiateResponse("SRN-A", 12738599))
+        executeCall(interceptor, listUrl, listRequest("SRN-A"), """{"Summary":{"Status":"complete-A"}}""")
+
+        logger.startNewLogCycle("VARIANT_CHANGE")
+        executeCall(interceptor, initiateUrl, """{"crn":0,"vehicle_id":7001}""", initiateResponse("SRN-B", 12740001))
+
+        val text = logFile.readText()
+        assertTrue(text.contains("TRIGGER   : VARIANT_CHANGE"))
+        assertTrue(text.contains("SRN-B"))
+        assertFalse(text.contains("SRN-A"))
+        assertFalse(text.contains("complete-A"))
+        assertFalse(text.contains("PREMIUM_LIST_DB"))
+    }
+
+    @Test
+    fun `release builds and other endpoints write nothing`() {
+        val dir = tempFolder.newFolder("docs")
+        val releaseLogger = logger(dir, isDebug = false)
+        releaseLogger.startNewLogCycle("GET_QUOTES")
         executeCall(
-            interceptor = releaseInterceptor,
-            url = "https://api.policyboss.com:5443/quote/premium_initiate",
-            requestJson = """{"a":1}""",
-            responseJson = """{"b":2}"""
+            PremiumInitiateFileLoggerInterceptor(releaseLogger, isDebug = false),
+            initiateUrl, """{"a":1}""", initiateResponse("SRN-A", 1)
         )
 
-        val debugLogger = ApiCallFileLogger(
-            logDirProvider = { docsDir },
-            isDebug = true
-        )
-        debugLogger.startNewLogCycle("VIEW_QUOTES")
-        val debugInterceptor = PremiumInitiateFileLoggerInterceptor(debugLogger, isDebug = true)
+        val debugLogger = logger(dir)
         executeCall(
-            interceptor = debugInterceptor,
-            url = "https://api.policyboss.com:5443/quote/premium_summary",
-            requestJson = """{"a":1}""",
-            responseJson = """{"b":2}"""
+            PremiumInitiateFileLoggerInterceptor(debugLogger, isDebug = true),
+            "https://api.policyboss.com:5443/quote/premium_summary", """{"a":1}""", """{"b":2}"""
         )
 
-        assertFalse(File(docsDir, "apicallLog.txt").exists())
+        assertFalse(File(dir, "apicallLog.txt").exists())
     }
 
     private fun executeCall(

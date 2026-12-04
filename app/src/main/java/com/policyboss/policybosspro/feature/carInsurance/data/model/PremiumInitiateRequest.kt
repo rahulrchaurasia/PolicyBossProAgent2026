@@ -1,6 +1,8 @@
 package com.policyboss.policybosspro.feature.carInsurance.data.model
 
 import com.policyboss.policybosspro.core.network.NetworkConstants
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -11,6 +13,7 @@ import kotlinx.serialization.Serializable
  * everything else is a fixed default. JSON types (string vs number) match the backend contract.
  * Built by `buildPremiumInitiateRequest` in `PremiumInitiateRequestMapper.kt`.
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class PremiumInitiateRequest(
     @SerialName("product_id") val productId: Int = VehicleInfoRequest.CAR_PRODUCT_ID,
@@ -54,7 +57,13 @@ data class PremiumInitiateRequest(
     @SerialName("middle_name") val middleName: String,
     @SerialName("mobile") val mobile: String = "9999999999",
     @SerialName("email") val email: String = "abc@gmail.com",
-    @SerialName("crn") val crn: Int = 0,
+    @SerialName("crn") val crn: Long = 0,
+    /**
+     * Previous response's `Summary.Request_Unique_Id`. Null is LEFT OUT of the JSON (new search,
+     * variant change); the app Json sends nulls explicitly, hence [EncodeDefault.Mode.NEVER].
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("search_reference_number") val searchReferenceNumber: String? = null,
     @SerialName("ss_id") val ssId: String,
     @SerialName("sub_fba_id") val subFbaId: String = "0",
     @SerialName("client_id") val clientId: Int = 2,

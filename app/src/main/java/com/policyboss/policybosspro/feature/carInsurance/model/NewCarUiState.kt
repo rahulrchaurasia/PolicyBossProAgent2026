@@ -247,7 +247,20 @@ data class NewCarUiState(
 
     // Quote Controls & CPA Options State
     val cpaCoverageOption: CpaCoverageOption = if (ownershipType == OwnershipType.COMPANY) CpaCoverageOption.NO_CPA else CpaCoverageOption.ZEXTRA_SWITCH,
-    val crnNumber: String = "12678184",
+    /** CRN shown on the results screen; blank until premium_initiate answers. */
+    val crnNumber: String = "",
+    /** `crn` sent with the next premium_initiate; 0 = new customer. */
+    val requestCrn: Long = 0,
+    /**
+     * `search_reference_number` sent with the next premium_initiate: the latest response's
+     * Request_Unique_Id (a new one comes back on every call); blank = left out.
+     */
+    val requestSearchReference: String = "",
+    /**
+     * True after the results-screen Edit pencil: the form keeps the CRN and locks Car Details.
+     * Cleared by a new search.
+     */
+    val isEditingFromResults: Boolean = false,
     val showVariantSheet: Boolean = false,
     val quoteControlInfo: QuoteControlInfo? = null,
     val quotesUpdatedNotice: QuotesUpdatedNotice? = null,

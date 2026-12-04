@@ -16,7 +16,9 @@ import com.policyboss.policybosspro.feature.carInsurance.model.PolicyType
 import com.policyboss.policybosspro.feature.carInsurance.model.toPremiumInitiateInput
 import com.policyboss.policybosspro.ui.components.dropDown.DropdownOption
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import org.junit.Assert.assertFalse
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -60,6 +62,25 @@ class PremiumInitiateRequestMapperTest {
 
     private fun build(state: NewCarUiState = formState()): PremiumInitiateRequest =
         buildPremiumInitiateRequest(state.toPremiumInitiateInput(vehicle), ssId = "150253", appVersion = "policyboss-1.5.6.1", today = today)
+
+    @Test
+    fun `crn is 0 for a new customer and the stored CRN otherwise`() {
+        assertEquals(0L, build().crn)
+        assertEquals(12738599L, build(formState { copy(requestCrn = 12738599) }).crn)
+    }
+
+    @Test
+    fun `search_reference_number is left out when blank and sent when set`() {
+        val blank = testJson.encodeToJsonElement(PremiumInitiateRequest.serializer(), build()).jsonObject
+        assertFalse(blank.containsKey("search_reference_number"))
+
+        val srn = "SRN-AOJX0YKN-DWLM-XXB2-KTEL-5A2GOGC075PD_21135900"
+        val set = testJson.encodeToJsonElement(
+            PremiumInitiateRequest.serializer(),
+            build(formState { copy(requestSearchReference = srn) })
+        ).jsonObject
+        assertEquals(JsonPrimitive(srn), set["search_reference_number"])
+    }
 
     @Test
     fun `sample vahan response maps to the documented request values`() {

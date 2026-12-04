@@ -42,7 +42,14 @@ data class PremiumInitiateInput(
     val payAsYouDrive: Boolean = false,
     val odometerRed: Int = 0,
     val insuredNoOfKms: String = "0",
-    val voluntaryDeductible: String = "0"
+    val voluntaryDeductible: String = "0",
+    /**
+     * `crn` for premium_initiate: 0 starts a new customer (new search, variant change);
+     * otherwise the CRN from the previous premium_initiate response is reused.
+     */
+    val crn: Long = 0,
+    /** `search_reference_number`: the latest response's SRN; blank = field left out. */
+    val searchReferenceNumber: String = ""
 )
 
 /**
@@ -128,7 +135,9 @@ fun NewCarUiState.toPremiumInitiateInput(vehicle: VehicleInfoDomain): PremiumIni
                 .takeIf { !it.equals("No", ignoreCase = true) }
                 ?.filter { it.isDigit() }
                 ?.ifBlank { "0" } ?: "0"
-        }
+        },
+        crn = requestCrn,
+        searchReferenceNumber = requestSearchReference
     )
 
 /**

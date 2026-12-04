@@ -13,3 +13,6 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Debug API log pulled by ./gradlew pullApiLog (holds keys and customer data)
+docs/apicallLog.txt

@@ -166,7 +166,7 @@ fun QuoteControlsCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "CRN: ${crnNumber.ifBlank { "12678184" }}",
+                        text = if (crnNumber.isNotBlank()) "CRN: $crnNumber" else "CRN",
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White

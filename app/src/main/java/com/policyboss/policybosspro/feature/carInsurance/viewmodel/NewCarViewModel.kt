@@ -12,7 +12,6 @@ import com.policyboss.policybosspro.feature.carInsurance.data.repository.Premium
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumPollStatus
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.policyboss.policybosspro.BuildConfig
 import com.policyboss.policybosspro.core.AppConfig
 import com.policyboss.policybosspro.core.Resource
 import com.policyboss.policybosspro.core.network.ApiCallFileLogger
@@ -172,7 +171,12 @@ class NewCarViewModel @Inject constructor(
                 hasClaim = false,
                 selectedNcb = DropdownOption("0", "0%"),
                 consentGiven = true,
-                vehicleLookupState = VehicleLookupState.Idle
+                vehicleLookupState = VehicleLookupState.Idle,
+                // New search = new customer
+                crnNumber = "",
+                requestCrn = 0,
+                requestSearchReference = "",
+                isEditingFromResults = false
             )
             when (entryMode) {
                 CarEntryMode.WITH_CAR_NUMBER -> base.copy(
@@ -589,6 +593,8 @@ class NewCarViewModel @Inject constructor(
 
             // Unified Car Details Selection Actions
             is NewCarAction.OpenCarDetailsSheet -> {
+                // Car Details is read-only in the Edit flow (changing the car needs a new CRN)
+                if (_uiState.value.isEditingFromResults) return
                 loadModelList()
                 val state = _uiState.value
                 // Warm step 2/3 data for the current car; the sheet still starts at step 1
@@ -1001,6 +1007,8 @@ class NewCarViewModel @Inject constructor(
             }
 
             is NewCarAction.OnEditVehicleClick -> {
+                // Same customer: keep the CRN and lock Car Details on the form
+                _uiState.update { it.copy(isEditingFromResults = true) }
                 sendFormEvent(NewCarUiEvent.NavigateBackToForm)
             }
 
@@ -1324,17 +1332,13 @@ class NewCarViewModel @Inject constructor(
                     newState.appliedQuoteFilter.voluntaryExcess != excessBeforeApply
 
                 if (addonsChanged) {
-                    if (BuildConfig.DEBUG) apiCallFileLogger.startNewLogCycle("APPLY_FILTER")
                     saveAddonsAndRequote(addonsNow)
                 } else if (idvChanged) {
-                    if (BuildConfig.DEBUG) apiCallFileLogger.startNewLogCycle("APPLY_FILTER")
                     runPremiumQuoteBundle(QuoteBundleTrigger.IDV_CHANGE)
                 } else if (additionalCoverChanged || discountsChanged) {
-                    if (BuildConfig.DEBUG) apiCallFileLogger.startNewLogCycle("APPLY_FILTER")
                     runPremiumQuoteBundle(QuoteBundleTrigger.ADDITIONAL_COVER_CHANGE)
                 } else if (newState.hasQuotesOnScreen()) {
                     // Always re-quote on ApplyFilter even when Add-ons, IDV, and Additional Covers did not change
-                    if (BuildConfig.DEBUG) apiCallFileLogger.startNewLogCycle("APPLY_FILTER")
                     runPremiumQuoteBundle(QuoteBundleTrigger.FILTER_APPLY)
                 }
             }
@@ -1432,7 +1436,10 @@ class NewCarViewModel @Inject constructor(
                 premiumProgress = null,
                 premiumQuoteList = null,
                 errorMessage = null,
-                validationAlert = null
+                validationAlert = null,
+                // Edit flow (and a retry of the same request) keeps the customer's CRN and SRN
+                requestCrn = if (it.isEditingFromResults || isRetry) it.requestCrn else 0,
+                requestSearchReference = if (it.isEditingFromResults || isRetry) it.requestSearchReference else ""
             )
         }
 
@@ -1443,7 +1450,6 @@ class NewCarViewModel @Inject constructor(
         // Registration-number journey: price through premium_initiate using the vahan data
         val vehicle = vehicleInfo
         if (vehicle != null) {
-            if (BuildConfig.DEBUG) apiCallFileLogger.startNewLogCycle("VIEW_QUOTES")
             runPremiumQuoteBundle(QuoteBundleTrigger.GET_QUOTES)
             return
         }
@@ -1602,6 +1608,9 @@ class NewCarViewModel @Inject constructor(
                 )
             }
         }
+
+        // Debug apicallLog.txt: label this premium_initiate with what started it
+        apiCallFileLogger.startNewLogCycle(trigger.name)
 
         val state = _uiState.value
         val input = state.toPremiumInitiateInput(vehicle.withFormSelections(state))
@@ -1780,7 +1789,11 @@ class NewCarViewModel @Inject constructor(
                 seatingCapacity = item.seatingCapacity,
                 exShowroomPrice = item.exShowroomPrice,
                 selectedVariant = DropdownOption(item.variantId, item.displayLabel),
-                carDetailsSummary = buildCarDetailsSummary(it.make, it.model, item.variantName, it.fuel, item.cubicCapacity)
+                carDetailsSummary = buildCarDetailsSummary(it.make, it.model, item.variantName, it.fuel, item.cubicCapacity),
+                // A different variant is priced as a new customer: crn 0 and no SRN, then the new ones
+                crnNumber = "",
+                requestCrn = 0,
+                requestSearchReference = ""
             )
         }
         runPremiumQuoteBundle(QuoteBundleTrigger.VARIANT_CHANGE)
@@ -1981,6 +1994,8 @@ class NewCarViewModel @Inject constructor(
             it.copy(
                 premiumInitiate = result,
                 crnNumber = result.crn,
+                requestCrn = result.crn.toPositiveLongOrNull() ?: it.requestCrn,
+                requestSearchReference = result.requestUniqueId.ifBlank { it.requestSearchReference },
                 premiumProgress = null,
                 // In-place re-quote keeps the results-screen loaders up until the first answer
                 premiumPollStatus = if (openResults) null else PremiumPollStatus.POLLING
@@ -2035,6 +2050,10 @@ class NewCarViewModel @Inject constructor(
                     current.quoteState
                 },
                 crnNumber = initiate.crn.ifBlank { list.crn },
+                requestCrn = initiate.crn.ifBlank { list.crn }.toPositiveLongOrNull() ?: current.requestCrn,
+                requestSearchReference = initiate.requestUniqueId
+                    .ifBlank { list.searchReferenceNumber }
+                    .ifBlank { current.requestSearchReference },
                 premiumProgress = list.progress.takeIf { isPolling },
                 premiumPollStatus = status,
                 premiumQuoteList = list,
@@ -2165,3 +2184,6 @@ class NewCarViewModel @Inject constructor(
 
 /** Shortest time the results-screen loader stays up during an in-place re-quote. */
 internal const val MIN_REFRESH_LOADER_MS = 700L
+
+/** A CRN from the API as a number; null when blank, not a number, or not positive. */
+internal fun String.toPositiveLongOrNull(): Long? = trim().toLongOrNull()?.takeIf { it > 0 }

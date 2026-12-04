@@ -14,6 +14,9 @@ import com.policyboss.policybosspro.feature.carInsurance.data.mapper.buildPremiu
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumInitiateRequest
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toPremiumInitiateResult
+import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumInitiateResponseDto
 import java.time.LocalDate
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarAction
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiEvent
@@ -279,24 +282,199 @@ class QuoteVariantRequoteTest {
         assertEquals(listOf("SRN-11380001", "SRN-11380001"), repo.premiumSummarySearches)
     }
 
+    // =====================================================================
+    // crn in premium_initiate
+    // =====================================================================
+
+    /** Each premium_initiate answers with the next CRN from [crns]. */
+    private fun crnRepository(vararg crns: String): FakeCarInsuranceRepository {
+        var call = 0
+        return repository(premium = { Resource.Success(samplePremiumInitiateResult(crns[minOf(call++, crns.lastIndex)])) })
+    }
+
+    /** The `crn` JSON value of every premium_initiate request sent so far. */
+    private fun FakeCarInsuranceRepository.sentCrns(): List<JsonPrimitive> = premiumInitiateInputs.map { input ->
+        val request = buildPremiumInitiateRequest(input, ssId = "150253", appVersion = "test", today = LocalDate.of(2026, 11, 27))
+        testJson.encodeToJsonElement(PremiumInitiateRequest.serializer(), request).jsonObject["crn"] as JsonPrimitive
+    }
+
+    private fun NewCarViewModel.requoteWithNoCpa() {
+        onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.NO_CPA))
+        onAction(NewCarAction.OnConfirmQuotePopup)
+    }
+
     @Test
-    fun `premium_initiate request sends crn 0 on the first quote and on a re-quote`() = runTest {
-        val repo = repository()
+    fun `first quote sends crn 0 and a results-screen re-quote reuses the returned CRN`() = runTest {
+        val repo = crnRepository("12738599", "12738600")
         val vm = NewCarViewModel(repo)
         openResults(vm)
-        // The first response returned a CRN; it must not leak into the next request
-        assertEquals("11380001", vm.uiState.value.crnNumber)
+        assertEquals("12738599", vm.uiState.value.crnNumber)
+
+        vm.requoteWithNoCpa()
+        advanceUntilIdle()
+
+        assertEquals(listOf(JsonPrimitive(0), JsonPrimitive(12738599)), repo.sentCrns())
+    }
+
+    @Test
+    fun `variant change sends crn 0 and the next re-quote uses the new CRN`() = runTest {
+        val repo = crnRepository("12738599", "12740001")
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
 
         vm.onAction(NewCarAction.OnVariantSelected(DropdownOption("6917", "HTK PLUS 1.5 MT (1493CC)")))
         vm.onAction(NewCarAction.OnConfirmQuotePopup)
         advanceUntilIdle()
+        assertEquals("12740001", vm.uiState.value.crnNumber)
 
-        assertEquals(2, repo.premiumInitiateInputs.size)
-        repo.premiumInitiateInputs.forEach { input ->
+        vm.requoteWithNoCpa()
+        advanceUntilIdle()
+
+        assertEquals(listOf(JsonPrimitive(0), JsonPrimitive(0), JsonPrimitive(12740001)), repo.sentCrns())
+    }
+
+    @Test
+    fun `Edit keeps the CRN for Get Quotes and locks Car Details`() = runTest {
+        val repo = crnRepository("12738599")
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+
+        vm.onAction(NewCarAction.OnEditVehicleClick)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.isEditingFromResults)
+
+        // Car Details sheet stays closed while locked
+        vm.onAction(NewCarAction.OpenCarDetailsSheet)
+        assertFalse(vm.uiState.value.isCarDetailsSheetOpen)
+
+        vm.onAction(NewCarAction.OnGetQuotesClick)
+        advanceUntilIdle()
+
+        assertEquals(listOf(JsonPrimitive(0), JsonPrimitive(12738599)), repo.sentCrns())
+    }
+
+    @Test
+    fun `a new car-number search after Edit sends crn 0 and unlocks Car Details`() = runTest {
+        val repo = crnRepository("12738599", "12750000")
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        vm.onAction(NewCarAction.OnEditVehicleClick)
+        advanceUntilIdle()
+
+        // A different car number is a new search (the same one is a no-op re-init)
+        vm.initForMode(entryMode = CarEntryMode.WITH_CAR_NUMBER, carNumber = "MH01-0197")
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.isEditingFromResults)
+        vm.onAction(NewCarAction.OnGetQuotesClick)
+        advanceUntilIdle()
+
+        assertEquals(listOf(JsonPrimitive(0), JsonPrimitive(0)), repo.sentCrns())
+        assertEquals("12750000", vm.uiState.value.crnNumber)
+    }
+
+    // =====================================================================
+    // search_reference_number in premium_initiate
+    // =====================================================================
+
+    /** Same CRN on every call, but a new SRN each time (as the backend does): SRN-A, SRN-B, ... */
+    private fun srnRepository(): FakeCarInsuranceRepository {
+        var call = 0
+        return repository(premium = {
+            Resource.Success(PremiumInitiateResult(crn = "12738599", requestUniqueId = "SRN-${'A' + call++}"))
+        })
+    }
+
+    /** The `search_reference_number` of every premium_initiate request; null = key left out. */
+    private fun FakeCarInsuranceRepository.sentSrns(): List<String?> = premiumInitiateInputs.map { input ->
+        val request = buildPremiumInitiateRequest(input, ssId = "150253", appVersion = "test", today = LocalDate.of(2026, 11, 27))
+        val json = testJson.encodeToJsonElement(PremiumInitiateRequest.serializer(), request).jsonObject
+        (json["search_reference_number"] as JsonPrimitive?)?.content
+    }
+
+    @Test
+    fun `first quote leaves out search_reference_number and each re-quote sends the latest SRN`() = runTest {
+        val repo = srnRepository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+
+        vm.requoteWithNoCpa()
+        advanceUntilIdle()
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.ZEXTRA_SWITCH))
+        vm.onAction(NewCarAction.OnConfirmQuotePopup)
+        advanceUntilIdle()
+
+        // Latest, not first: the third call sends what the second call returned
+        assertEquals(listOf(null, "SRN-A", "SRN-B"), repo.sentSrns())
+        // premium_summary still polls with the SRN of its own response
+        assertEquals(listOf("SRN-A", "SRN-B", "SRN-C"), repo.premiumSummarySearches.distinct())
+    }
+
+    @Test
+    fun `variant change leaves out search_reference_number and the next re-quote sends the new SRN`() = runTest {
+        val repo = srnRepository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+
+        vm.onAction(NewCarAction.OnVariantSelected(DropdownOption("6917", "HTK PLUS 1.5 MT (1493CC)")))
+        vm.onAction(NewCarAction.OnConfirmQuotePopup)
+        advanceUntilIdle()
+        vm.requoteWithNoCpa()
+        advanceUntilIdle()
+
+        assertEquals(listOf(null, null, "SRN-B"), repo.sentSrns())
+    }
+
+    @Test
+    fun `Edit keeps the latest SRN and a new car number leaves it out`() = runTest {
+        val repo = srnRepository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+
+        vm.onAction(NewCarAction.OnEditVehicleClick)
+        vm.onAction(NewCarAction.OnGetQuotesClick)
+        advanceUntilIdle()
+
+        vm.initForMode(entryMode = CarEntryMode.WITH_CAR_NUMBER, carNumber = "MH01-0197")
+        advanceUntilIdle()
+        vm.onAction(NewCarAction.OnGetQuotesClick)
+        advanceUntilIdle()
+
+        assertEquals(listOf(null, "SRN-A", null), repo.sentSrns())
+    }
+
+    @Test
+    fun `real premium_initiate Summary feeds crn and search_reference_number into the next request`() = runTest {
+        // Summary exactly as the live API returns it
+        val raw = """
+            {"Summary":{
+              "Request_Unique_Id":"SRN-AOJX0YKN-DWLM-XXB2-KTEL-5A2GOGC075PD_21135900",
+              "customer_reference_number":"CRN-TZOLAHZ6-0FHM-SYMW-IQEK-OUK7RPWUQCI1_12738599",
+              "Crn_Unique_Id":"CRN-TZOLAHZ6-0FHM-SYMW-IQEK-OUK7RPWUQCI1",
+              "crn":12738599,
+              "quote_url":"/car-insurance-UI22/quotes?SID=CRN-TZOLAHZ6-0FHM-SYMW-IQEK-OUK7RPWUQCI1_12738599&ClientID=2"
+            }}
+        """.trimIndent()
+        val parsed = testJson.decodeFromString(PremiumInitiateResponseDto.serializer(), raw).toPremiumInitiateResult()!!
+        val repo = repository(premium = { Resource.Success(parsed) })
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        vm.requoteWithNoCpa()
+        advanceUntilIdle()
+
+        val bodies = repo.premiumInitiateInputs.map { input ->
             val request = buildPremiumInitiateRequest(input, ssId = "150253", appVersion = "test", today = LocalDate.of(2026, 11, 27))
-            val json = testJson.encodeToJsonElement(PremiumInitiateRequest.serializer(), request).jsonObject
-            assertEquals(JsonPrimitive(0), json["crn"])
+            testJson.encodeToJsonElement(PremiumInitiateRequest.serializer(), request).jsonObject
         }
+        // First hit: crn 0, no search_reference_number key at all
+        assertEquals(JsonPrimitive(0), bodies[0]["crn"])
+        assertFalse(bodies[0].containsKey("search_reference_number"))
+        // Next hit: both copied from Summary; crn stays a JSON number
+        assertEquals(JsonPrimitive(12738599), bodies[1]["crn"])
+        assertFalse(bodies[1].getValue("crn").jsonPrimitive.isString)
+        assertEquals(
+            JsonPrimitive("SRN-AOJX0YKN-DWLM-XXB2-KTEL-5A2GOGC075PD_21135900"),
+            bodies[1]["search_reference_number"]
+        )
     }
 
     /** Repository whose premium_list_db answer carries an IDV range of 3 to 5 lakh. */

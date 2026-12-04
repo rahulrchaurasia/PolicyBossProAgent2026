@@ -149,10 +149,12 @@ tasks.register("pullApiLog") {
     notCompatibleWithConfigurationCache("Runs adb pull against a connected device")
     val appId = android.defaultConfig.applicationId ?: "com.policyboss.policybosspro"
     val localFile = rootProject.file("docs/apicallLog.txt")
+    // adb from the Android SDK, so it works even when adb is not on PATH
+    val adbFile = androidComponents.sdkComponents.adb
     doLast {
         val remotePath = "/sdcard/Android/data/$appId/files/docs/apicallLog.txt"
         localFile.parentFile.mkdirs()
-        val process = ProcessBuilder("adb", "pull", remotePath, localFile.absolutePath)
+        val process = ProcessBuilder(adbFile.get().asFile.absolutePath, "pull", remotePath, localFile.absolutePath)
             .redirectErrorStream(true)
             .start()
         val output = process.inputStream.bufferedReader().readText()

@@ -40,9 +40,11 @@ fun buildPremiumInitiateRequest(
     val isBreakin = isPolicyExpired(expiryDate, today).yesNo()
 
     return PremiumInitiateRequest(
-        // Always 0: every premium_initiate (first quote and every re-quote) starts a new CRN;
-        // never copy the CRN of an earlier response into the request.
-        crn = 0,
+        // 0 for a new search or a variant change; otherwise the CRN of the previous response
+        // (results-screen re-quotes and the Edit flow keep the same customer)
+        crn = input.crn,
+        // Same rules as crn: left out for a new search / variant change, else the latest SRN
+        searchReferenceNumber = input.searchReferenceNumber.ifBlank { null },
         vehicleId = vehicle.variantId.toIntOrZero(),
         rtoId = vehicle.rtoCode.toIntOrZero(),
         vehicleRegistrationDate = premium.registrationDateApi

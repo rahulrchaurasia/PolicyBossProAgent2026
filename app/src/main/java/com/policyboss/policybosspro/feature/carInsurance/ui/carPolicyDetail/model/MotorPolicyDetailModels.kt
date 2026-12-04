@@ -214,7 +214,7 @@ data class PolicyBreakupDetails(
                 listOf(make, model, fuel, variant).joinToString(", ")
             }
 
-            val crn = uiState?.crnNumber?.ifBlank { null } ?: "12682505"
+            val crn = uiState?.crnNumber.orEmpty()
             val regDate = uiState?.registrationDate?.ifBlank { null } ?: "18 Oct, 2011"
             val planName = if (q.isRecommended) "GOLD" else "Basic"
             // Third-party-only: no own damage, so no IDV, NCB, OD discounts or add-ons
