@@ -142,3 +142,26 @@ dependencies {
 
 
 }
+
+tasks.register("pullApiLog") {
+    group = "verification"
+    description = "Pulls debug premium_initiate & premium_list_db apicallLog.txt from connected device into docs/apicallLog.txt"
+    notCompatibleWithConfigurationCache("Runs adb pull against a connected device")
+    val appId = android.defaultConfig.applicationId ?: "com.policyboss.policybosspro"
+    val localFile = rootProject.file("docs/apicallLog.txt")
+    doLast {
+        val remotePath = "/sdcard/Android/data/$appId/files/docs/apicallLog.txt"
+        localFile.parentFile.mkdirs()
+        val process = ProcessBuilder("adb", "pull", remotePath, localFile.absolutePath)
+            .redirectErrorStream(true)
+            .start()
+        val output = process.inputStream.bufferedReader().readText()
+        val exitCode = process.waitFor()
+        println(output.trim())
+        if (exitCode != 0) {
+            throw GradleException(
+                "adb pull failed (exit $exitCode). Ensure a debug device/emulator is connected and premium_initiate has been called."
+            )
+        }
+    }
+}

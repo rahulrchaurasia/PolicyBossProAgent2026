@@ -86,7 +86,7 @@ fun PolicyDetailHeader(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "CRN: ${crnNumber.ifBlank { "12682505" }}",
+                        text = if (crnNumber.isNotBlank()) "CRN: $crnNumber" else "CRN",
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White

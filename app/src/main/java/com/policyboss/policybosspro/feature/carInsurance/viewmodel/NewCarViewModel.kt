@@ -12,8 +12,10 @@ import com.policyboss.policybosspro.feature.carInsurance.data.repository.Premium
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumPollStatus
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.policyboss.policybosspro.BuildConfig
 import com.policyboss.policybosspro.core.AppConfig
 import com.policyboss.policybosspro.core.Resource
+import com.policyboss.policybosspro.core.network.ApiCallFileLogger
 import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteRequest
 import com.policyboss.policybosspro.feature.carInsurance.data.repository.CarInsuranceRepository
 import com.policyboss.policybosspro.feature.carInsurance.model.CarBrandModelItem
@@ -60,8 +62,11 @@ import javax.inject.Inject
 
 @HiltViewModel
 class NewCarViewModel @Inject constructor(
-    private val repository: CarInsuranceRepository
+    private val repository: CarInsuranceRepository,
+    private val apiCallFileLogger: ApiCallFileLogger
 ) : ViewModel() {
+
+    constructor(repository: CarInsuranceRepository) : this(repository, ApiCallFileLogger.noOp())
 
     private val _uiState = MutableStateFlow(NewCarUiState())
     val uiState = _uiState.asStateFlow()
@@ -1319,13 +1324,17 @@ class NewCarViewModel @Inject constructor(
                     newState.appliedQuoteFilter.voluntaryExcess != excessBeforeApply
 
                 if (addonsChanged) {
+                    if (BuildConfig.DEBUG) apiCallFileLogger.startNewLogCycle("APPLY_FILTER")
                     saveAddonsAndRequote(addonsNow)
                 } else if (idvChanged) {
+                    if (BuildConfig.DEBUG) apiCallFileLogger.startNewLogCycle("APPLY_FILTER")
                     runPremiumQuoteBundle(QuoteBundleTrigger.IDV_CHANGE)
                 } else if (additionalCoverChanged || discountsChanged) {
+                    if (BuildConfig.DEBUG) apiCallFileLogger.startNewLogCycle("APPLY_FILTER")
                     runPremiumQuoteBundle(QuoteBundleTrigger.ADDITIONAL_COVER_CHANGE)
                 } else if (newState.hasQuotesOnScreen()) {
                     // Always re-quote on ApplyFilter even when Add-ons, IDV, and Additional Covers did not change
+                    if (BuildConfig.DEBUG) apiCallFileLogger.startNewLogCycle("APPLY_FILTER")
                     runPremiumQuoteBundle(QuoteBundleTrigger.FILTER_APPLY)
                 }
             }
@@ -1434,6 +1443,7 @@ class NewCarViewModel @Inject constructor(
         // Registration-number journey: price through premium_initiate using the vahan data
         val vehicle = vehicleInfo
         if (vehicle != null) {
+            if (BuildConfig.DEBUG) apiCallFileLogger.startNewLogCycle("VIEW_QUOTES")
             runPremiumQuoteBundle(QuoteBundleTrigger.GET_QUOTES)
             return
         }

@@ -21,7 +21,7 @@ fun MotorPolicyDetailRoute(
         ?: uiState.recommendedQuote
         ?: uiState.quotes.firstOrNull()
 
-    val breakupDetails = PolicyBreakupDetails.createSample(
+    val breakupDetails = PolicyBreakupDetails.fromQuote(
         quote = selectedQuote,
         uiState = uiState
     )

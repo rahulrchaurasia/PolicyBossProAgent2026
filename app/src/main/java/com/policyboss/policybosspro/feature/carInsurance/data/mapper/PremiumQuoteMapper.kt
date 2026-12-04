@@ -8,8 +8,10 @@ import com.policyboss.policybosspro.feature.carInsurance.model.DeclinedInsurer
 import com.policyboss.policybosspro.feature.carInsurance.model.EarningsBreakdown
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorAddOn
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuote
+import com.policyboss.policybosspro.feature.carInsurance.model.PolicyBreakupSnapshot
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumProgress
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumQuoteList
+import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.MotorQuoteFilterData
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -76,11 +78,11 @@ fun PremiumListResponseDto.toPremiumQuoteList(searchReferenceNumber: String): Pr
 }
 
 private fun InsurerPremiumDto.toMotorQuote(minIdv: Int, maxIdv: Int): MotorQuote {
-    val breakup = premiumBreakup
     val plan = planList.firstOrNull()
+    val breakup = premiumBreakup ?: plan?.fullPremiumBreakup
     val insurerId = insurerId ?: insurer?.insurerId ?: 0
-    val finalPremium = (breakup?.finalPremium ?: 0.0).roundToInt()
-    val bundleFinal = (breakup?.rsaCpaBundle?.finalPremium ?: 0.0).roundToInt()
+    val netPremium = (breakup?.netPremium ?: plan?.fullPremiumBreakup?.netPremium ?: 0.0).roundToInt()
+    val bundleNet = (breakup?.rsaCpaBundle?.netPremium ?: plan?.fullPremiumBreakup?.rsaCpaBundle?.netPremium ?: 0.0).roundToInt()
     val addonPrices = parseAddonPrices(addonList, plan?.addonBreakup)
     val cardMinIdv = customRequest?.get("vehicle_min_idv").toIntOrZero().takeIf { it > 0 } ?: minIdv
     val cardMaxIdv = customRequest?.get("vehicle_max_idv").toIntOrZero().takeIf { it > 0 } ?: maxIdv
@@ -95,22 +97,28 @@ private fun InsurerPremiumDto.toMotorQuote(minIdv: Int, maxIdv: Int): MotorQuote
         planName = plan?.planName ?: "TP",
         insurerId = insurerId,
         isRecommended = false,
-        finalPremium = finalPremium,
+        finalPremium = netPremium,
         originalPremium = null,
         zextraDiscountAmount = null,
-        zextraBundlePremium = bundleFinal,
+        zextraBundlePremium = bundleNet,
         totalEarnings = 0,
         earningsBreakdown = NO_EARNINGS,
         addOns = plan?.addonBreakup.orEmpty().toAddOns(),
         addonPrices = addonPrices,
-        additionalCoverPrices = parseAdditionalCoverPrices(breakup),
+        additionalCoverPrices = parseAdditionalCoverPrices(breakup, plan?.fullPremiumBreakup),
         benefits = emptyList(),
         idvValue = customRequest?.get("vehicle_expected_idv").toIntOrZero(),
         minIdv = cardMinIdv,
         maxIdv = cardMaxIdv,
-        zextraSwitchCoverPrice = bundleFinal,
+        zextraSwitchCoverPrice = bundleNet,
         policyDetailsUrl = null,
-        buyNowUrl = plan?.proposalUrl
+        buyNowUrl = plan?.proposalUrl,
+        breakupSnapshot = buildBreakupSnapshot(
+            primary = plan?.fullPremiumBreakup,
+            fallback = premiumBreakup,
+            addonPrices = addonPrices,
+            planAddonPremium = plan?.addonPremium
+        )
     )
 }
 
@@ -145,6 +153,62 @@ internal fun addonDisplayName(code: String): String =
         .split('_').filter { it.isNotBlank() }
         .joinToString(" ") { word -> word.replaceFirstChar { it.titlecase(Locale.ENGLISH) } }
 
+internal fun addonTitleForBreakup(code: String): String =
+    MotorQuoteFilterData.addOnItems.firstOrNull { it.id == code }?.title ?: addonDisplayName(code)
+
+private fun buildBreakupSnapshot(
+    primary: com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumBreakupDto?,
+    fallback: com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumBreakupDto?,
+    addonPrices: Map<String, Int>,
+    planAddonPremium: Double?
+): PolicyBreakupSnapshot {
+    fun amountFrom(map: Map<String, JsonElement>?, key: String): Int =
+        map?.get(key).toIntOrZero()
+
+    fun amount(
+        primaryMap: Map<String, JsonElement>?,
+        fallbackMap: Map<String, JsonElement>?,
+        key: String
+    ): Int = primaryMap?.get(key)?.toIntOrZero() ?: amountFrom(fallbackMap, key)
+
+    val pOd = primary?.ownDamage
+    val fOd = fallback?.ownDamage
+    val pLiab = primary?.liability
+    val fLiab = fallback?.liability
+
+    val addonItems = addonPrices.entries
+        .filter { it.value > 0 }
+        .map { (code, price) ->
+            MotorAddOn(id = code, name = addonTitleForBreakup(code), price = price, isSelected = true)
+        }
+    val addonTotal = addonItems.sumOf { it.price }
+        .takeIf { it > 0 }
+        ?: (planAddonPremium ?: 0.0).roundToInt().coerceAtLeast(0)
+
+    return PolicyBreakupSnapshot(
+        odFinalPremium = amount(pOd, fOd, "od_final_premium"),
+        odBasic = amount(pOd, fOd, "od_basic"),
+        odDiscount = amount(pOd, fOd, "od_disc"),
+        odGarageDiscount = amount(pOd, fOd, "od_disc_garage"),
+        odNcbDiscount = amount(pOd, fOd, "od_disc_ncb"),
+        odElectricalAccessories = amount(pOd, fOd, "od_elect_access"),
+        odNonElectricalAccessories = amount(pOd, fOd, "od_non_elect_access"),
+        tpFinalPremium = amount(pLiab, fLiab, "tp_final_premium"),
+        tpBasic = amount(pLiab, fLiab, "tp_basic"),
+        tpOwnerDriverPa = amount(pLiab, fLiab, "tp_cover_owner_driver_pa"),
+        tpPaidDriverLl = amount(pLiab, fLiab, "tp_cover_paid_driver_ll"),
+        tpPaidDriverPa = amount(pLiab, fLiab, "tp_cover_paid_driver_pa"),
+        tpUnnamedPassengerPa = amount(pLiab, fLiab, "tp_cover_unnamed_passenger_pa"),
+        tpTppd = amount(pLiab, fLiab, "tp_cover_tppd"),
+        bundleNetPremium = ((primary?.rsaCpaBundle?.netPremium ?: fallback?.rsaCpaBundle?.netPremium) ?: 0.0)
+            .roundToInt().coerceAtLeast(0),
+        addonItems = addonItems,
+        addonTotalPremium = addonTotal,
+        serviceTax = ((primary?.serviceTax ?: fallback?.serviceTax) ?: 0.0).roundToInt().coerceAtLeast(0),
+        finalPremium = ((primary?.finalPremium ?: fallback?.finalPremium) ?: 0.0).roundToInt().coerceAtLeast(0)
+    )
+}
+
 internal fun parseAppliedAddonIds(addonRequest: JsonElement?): Set<String> {
     val root = addonRequest as? JsonObject ?: return emptySet()
     val standalone = root["addon_standalone"] as? JsonObject ?: return emptySet()
@@ -175,28 +239,33 @@ private fun parseAddonPrices(
 }
 
 private fun parseAdditionalCoverPrices(
-    breakup: com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumBreakupDto?
+    breakup: com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumBreakupDto?,
+    planBreakup: com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumBreakupDto? = null
 ): Map<String, Int> {
-    if (breakup == null) return emptyMap()
-    val liability = breakup.liability
-    val ownDamage = breakup.ownDamage
-    fun Map<String, JsonElement>.firstPositive(vararg keys: String): Int? =
-        keys.firstNotNullOfOrNull { k -> get(k)?.toIntOrZero()?.takeIf { it > 0 } }
+    if (breakup == null && planBreakup == null) return emptyMap()
+    fun positiveFrom(map: Map<String, JsonElement>?, key: String): Int? {
+        val raw = map?.get(key) ?: return null
+        val primitive = raw as? JsonPrimitive ?: return null
+        val amount = primitive.doubleOrNull ?: primitive.content.trim().toDoubleOrNull() ?: return null
+        return if (amount > 0.0) amount.roundToInt().takeIf { it > 0 } else null
+    }
+    fun positiveFromMaps(primary: Map<String, JsonElement>?, fallback: Map<String, JsonElement>?, key: String): Int? =
+        positiveFrom(primary, key) ?: positiveFrom(fallback, key)
 
     val result = mutableMapOf<String, Int>()
-    liability.firstPositive("tp_cover_owner_driver_pa", "tp_GR36A-PA", "tp_owner_driver_pa")
+    positiveFromMaps(breakup?.liability, planBreakup?.liability, "tp_cover_owner_driver_pa")
         ?.let { result["owner_driver_pa"] = it }
-    liability.firstPositive("tp_cover_paid_driver_ll", "tp_paid_driver_ll", "tp_llpd")
+    positiveFromMaps(breakup?.liability, planBreakup?.liability, "tp_cover_paid_driver_ll")
         ?.let { result["paid_driver_liability"] = it }
-    liability.firstPositive("tp_cover_paid_driver_pa", "tp_paid_driver_pa")
+    positiveFromMaps(breakup?.liability, planBreakup?.liability, "tp_cover_paid_driver_pa")
         ?.let { result["paid_driver_pa"] = it }
-    liability.firstPositive("tp_tppd_discount", "tp_limited_tppd", "tp_cover_tppd")
+    positiveFromMaps(breakup?.liability, planBreakup?.liability, "tp_cover_tppd")
         ?.let { result["limited_tp_damage"] = it }
-    liability.firstPositive("tp_cover_unnamed_passenger_pa", "tp_unnamed_passenger_pa")
+    positiveFromMaps(breakup?.liability, planBreakup?.liability, "tp_cover_unnamed_passenger_pa")
         ?.let { result["unnamed_passenger"] = it }
-    ownDamage.firstPositive("od_elect_access", "od_electrical_accessories")
+    positiveFromMaps(breakup?.ownDamage, planBreakup?.ownDamage, "od_elect_access")
         ?.let { result["electrical_accessories"] = it }
-    ownDamage.firstPositive("od_non_elect_access", "od_non_electrical_accessories")
+    positiveFromMaps(breakup?.ownDamage, planBreakup?.ownDamage, "od_non_elect_access")
         ?.let { result["non_electrical_accessories"] = it }
     return result
 }
