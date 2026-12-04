@@ -417,4 +417,35 @@ val Typography.badgeMicro: TextStyle
         fontFamily = GeistFontFamily
     )
 
+val Typography.bodyCompactMedium: TextStyle
+    get() = TextStyle(
+        fontSize = 13.sp,
+        lineHeight = 19.sp,
+        fontWeight = FontWeight.Medium,
+        fontFamily = GeistFontFamily
+    )
+
+val Typography.bodyCompactSemiBold: TextStyle
+    get() = TextStyle(
+        fontSize = 13.sp,
+        lineHeight = 19.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontFamily = GeistFontFamily
+    )
+
+val Typography.quoteMetricValue: TextStyle
+    get() = TextStyle(
+        fontSize = 15.sp,
+        lineHeight = 20.sp,
+        fontWeight = FontWeight.Bold,
+        fontFamily = GeistFontFamily
+    )
+
+val Typography.quotePremiumValue: TextStyle
+    get() = TextStyle(
+        fontSize = 20.sp,
+        fontWeight = FontWeight.Bold,
+        fontFamily = GeistFontFamily
+    )
+
 

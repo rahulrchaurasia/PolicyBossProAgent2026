@@ -403,4 +403,7 @@ object AppColors {
     val MotorVahanDefaultEnd = Color(0xFF66B3FF)
     val MotorCrnDefaultStart = Color(0xFF1D4ED8)
     val MotorCrnDefaultEnd = Color(0xFF3B82F6)
+    val QuoteSubCardBackground = Color(0xFFF5F8FF)
+    val QuoteZextraDiscountPillBg = Color(0xFFDFEAFF)
+    val QuoteZextraDiscountPillText = Color(0xFF3538CD)
 }

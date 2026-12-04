@@ -188,14 +188,14 @@ fun QuoteControlsCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             // ==========================================
             // Parameter Rows (Car Value, Addons, Additional Cover)
             // ==========================================
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 // Visible rows only; dividers go between rows, never before the first or after the last
                 val rows = buildList<@Composable () -> Unit> {
@@ -257,18 +257,18 @@ private fun QuoteParameterRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        // Left Group: Parameter Label + Clickable Blue Info Icon (32.dp touch target)
+        // Left Group: Parameter Label + Clickable Blue Info Icon (26.dp touch target)
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.weight(1f)
         ) {
             Text(
                 text = label,
-                fontSize = 14.sp,
+                fontSize = 13.5.sp,
                 fontWeight = FontWeight.Medium,
                 color = AppColors.TextPrimary
             )
@@ -277,7 +277,7 @@ private fun QuoteParameterRow(
                 Spacer(modifier = Modifier.width(4.dp))
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(26.dp)
                         .clip(CircleShape)
                         .clickable(
                             role = Role.Button,
@@ -289,7 +289,7 @@ private fun QuoteParameterRow(
                         imageVector = Icons.Outlined.Info,
                         contentDescription = "$label Info",
                         tint = AppColors.PrimaryBlue,
-                        modifier = Modifier.size(19.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
@@ -306,24 +306,24 @@ private fun QuoteParameterRow(
         ) {
             Row(
                 modifier = Modifier
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = 9.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
                 Text(
                     text = value,
-                    fontSize = 13.sp,
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = AppColors.PrimaryBlue,
                     maxLines = 1,
                     softWrap = false
                 )
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(5.dp))
                 Icon(
                     imageVector = Icons.Outlined.Edit,
                     contentDescription = "Edit $label",
                     tint = AppColors.PrimaryBlue,
-                    modifier = Modifier.size(14.dp)
+                    modifier = Modifier.size(13.dp)
                 )
             }
         }

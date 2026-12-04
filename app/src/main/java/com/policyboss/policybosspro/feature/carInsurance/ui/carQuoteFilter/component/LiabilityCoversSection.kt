@@ -57,6 +57,8 @@ fun LiabilityCoversSection(
     showAccessories: Boolean = true,
     /** Liability & Un-Named Passenger covers are hidden for OD-only policies. */
     showLiabilityAndPassengerCovers: Boolean = true,
+    /** True when shown full-width without the left category rail (TP-only), adding extra breathing room. */
+    isSingleCategory: Boolean = false,
     // Retained for backward-compatibility if invoked from older callers
     liabilityCoverRanges: Map<String, ClosedFloatingPointRange<Float>> = emptyMap(),
     onUpdateLiabilityRange: ((String, ClosedFloatingPointRange<Float>) -> Unit)? = null
@@ -79,29 +81,36 @@ fun LiabilityCoversSection(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .padding(
+                horizontal = if (isSingleCategory) 16.dp else 14.dp,
+                vertical = 12.dp
+            )
     ) {
-        // Section Header
+        // Section Header (sits cleanly below the close button row in TP-only, or in the right pane)
         Text(
             text = "Additional Cover",
-            fontSize = 16.sp,
+            fontSize = if (isSingleCategory) 18.sp else 16.sp,
             fontWeight = FontWeight.Bold,
             color = AppColors.Slate900
         )
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(if (isSingleCategory) 16.dp else 14.dp))
 
         if (showLiabilityAndPassengerCovers) {
             // ==========================================
             // Group 1: Multi-Select Liability Cover Checkboxes
             // ==========================================
+            val checkboxVerticalPadding = if (isSingleCategory) 10.dp else 9.dp
+            val dividerVerticalPadding = if (isSingleCategory) 16.dp else 12.dp
+            val dividerColor = if (isSingleCategory) AppColors.BorderSecondary else AppColors.Slate100
+
             items.forEach { item ->
                 AppCheckboxOption(
                     checked = selectedLiabilityCoverIds.contains(item.id),
                     onCheckedChange = { onToggleLiabilityCover(item.id) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 9.dp, horizontal = 2.dp),
+                        .padding(vertical = checkboxVerticalPadding, horizontal = 2.dp),
                     spacing = 12.dp
                 ) {
                     Text(
@@ -114,9 +123,9 @@ fun LiabilityCoversSection(
             }
 
             HorizontalDivider(
-                color = Color(0xFFF1F5F9),
+                color = dividerColor,
                 thickness = 1.dp,
-                modifier = Modifier.padding(vertical = 12.dp)
+                modifier = Modifier.padding(vertical = dividerVerticalPadding)
             )
 
             // ==========================================
@@ -125,11 +134,11 @@ fun LiabilityCoversSection(
             Text(
                 text = "Un-Named Passenger Cover :",
                 fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = if (isSingleCategory) FontWeight.SemiBold else FontWeight.Medium,
                 color = AppColors.TextPrimary
             )
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(if (isSingleCategory) 12.dp else 10.dp))
 
             UnNamedPassengerOptions(
                 options = unNamedOptions,
@@ -139,9 +148,9 @@ fun LiabilityCoversSection(
 
             if (showAccessories) {
                 HorizontalDivider(
-                    color = Color(0xFFF1F5F9),
+                    color = dividerColor,
                     thickness = 1.dp,
-                    modifier = Modifier.padding(vertical = 12.dp)
+                    modifier = Modifier.padding(vertical = dividerVerticalPadding)
                 )
             }
         }
@@ -381,7 +390,8 @@ private fun LiabilityCoversSectionTpPreview() {
         onSelectUnNamedPassengerCover = {},
         onUpdateElectricalAccessories = {},
         onUpdateNonElectricalAccessories = {},
-        showAccessories = false
+        showAccessories = false,
+        isSingleCategory = true
     )
 }
 

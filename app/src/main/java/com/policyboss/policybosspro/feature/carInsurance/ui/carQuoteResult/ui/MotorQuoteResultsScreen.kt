@@ -144,6 +144,7 @@ fun MotorQuoteResultsScreen(
         bottomBar = {
             QuoteResultsBottomBar(
                 vehicleSummary = uiState.vehicleSummaryText,
+                activeFilterCount = uiState.appliedFilterCount,
                 onEditVehicleClick = { onAction(NewCarAction.OnEditVehicleClick) },
                 onFiltersClick = { onNavigateToFilters(FilterCategory.SET_IDV) },
                 onSortClick = { onAction(NewCarAction.OnShowSortSheet(true)) },

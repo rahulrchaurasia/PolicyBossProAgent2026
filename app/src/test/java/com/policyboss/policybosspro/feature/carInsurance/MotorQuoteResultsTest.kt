@@ -340,5 +340,31 @@ class MotorQuoteResultsTest {
         val updatedInput = vm.uiState.value.toPremiumInitiateInput(vehicle)
         assertEquals(125000, updatedInput.vehicleExpectedIdv)
     }
+
+    @Test
+    fun `appliedFilterCount reflects applied filters only and matches draftFilterCount after Apply`() {
+        val vm = NewCarViewModel(fakeRepository())
+        vm.initForMode(com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode.WITHOUT_CAR_NUMBER)
+
+        assertEquals(0, vm.uiState.value.appliedFilterCount)
+
+        // Draft filter changes should NOT affect bottom bar badge before Apply
+        vm.onAction(NewCarAction.OnToggleDraftLiabilityCover("paid_driver_liability"))
+        vm.onAction(NewCarAction.OnSelectDraftUnNamedPassengerCover("₹ 50,000"))
+        assertEquals(2, vm.uiState.value.draftFilterCount)
+        assertEquals(0, vm.uiState.value.appliedFilterCount)
+
+        // Apply -> appliedFilterCount matches draftFilterCount
+        vm.onAction(NewCarAction.ApplyFilter)
+        assertEquals(2, vm.uiState.value.appliedFilterCount)
+
+        // Reset draft without Apply keeps appliedFilterCount until Apply
+        vm.onAction(NewCarAction.OnResetDraftFilters)
+        assertEquals(0, vm.uiState.value.draftFilterCount)
+        assertEquals(2, vm.uiState.value.appliedFilterCount)
+
+        vm.onAction(NewCarAction.ApplyFilter)
+        assertEquals(0, vm.uiState.value.appliedFilterCount)
+    }
 }
 

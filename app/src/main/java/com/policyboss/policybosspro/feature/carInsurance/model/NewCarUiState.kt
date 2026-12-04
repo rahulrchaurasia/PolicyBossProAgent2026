@@ -639,6 +639,14 @@ data class NewCarUiState(
             isCompany = isCompany
         )
 
+    /** Applied-filter badge count for the results bottom bar, matching [draftFilterCount] rules. */
+    val appliedFilterCount: Int
+        get() = appliedQuoteFilter.activeFilterCount(
+            additionalCoverOnly = isTpOnlyFilter,
+            odOnly = isOdOnlyFilter,
+            isCompany = isCompany
+        )
+
     /** [category] if it is available for this policy type, else the first available one. */
     fun coerceFilterCategory(category: FilterCategory): FilterCategory =
         category.takeIf { it in availableFilterCategories } ?: availableFilterCategories.first()

@@ -46,12 +46,7 @@ fun MotorQuoteFilterScreen(
             .imePadding()
     ) {
         // 1. Minimal Top Bar with right-aligned Close (✕) button
-        FilterTopBar(
-            onCloseClick = onCloseClick,
-            title = if (!uiState.showFilterCategoryRail && uiState.availableFilterCategories.isNotEmpty())
-                uiState.availableFilterCategories.first().displayName
-            else null
-        )
+        FilterTopBar(onCloseClick = onCloseClick)
 
         // 2. Split Layout: Fixed Left Rail + Scrollable Right Content Pane (weight = 1f)
         Row(
@@ -107,6 +102,7 @@ fun MotorQuoteFilterScreen(
                                 nonElectricalAccessoriesAmount = uiState.draftQuoteFilter.nonElectricalAccessoriesAmount,
                                 showAccessories = uiState.showAccessoriesFilter,
                                 showLiabilityAndPassengerCovers = uiState.showLiabilityAndPassengerCovers,
+                                isSingleCategory = !uiState.showFilterCategoryRail,
                                 items = uiState.visibleAdditionalCoverItems,
                                 onToggleLiabilityCover = { onAction(NewCarAction.OnToggleDraftLiabilityCover(it)) },
                                 onSelectUnNamedPassengerCover = {
