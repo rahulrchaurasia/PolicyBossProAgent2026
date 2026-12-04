@@ -251,8 +251,6 @@ private fun LegacyInsurerQuoteContent(
     onShareClick: () -> Unit,
     onPolicyDetailsClick: () -> Unit
 ) {
-    val displayPremium = quote.effectivePremium(isZextraEnabled = false)
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -267,23 +265,10 @@ private fun LegacyInsurerQuoteContent(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Premium",
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                color = AppColors.TextPrimary
-            )
-
-            Text(
-                text = "₹${MotorQuote.formatIndianCurrency(displayPremium)}",
-                style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
-                color = AppColors.TextPrimary
-            )
-        }
+        QuotePremiumCard(
+            quote = quote,
+            isZextraBundleEnabled = false
+        )
 
         Spacer(modifier = Modifier.height(10.dp))
 
