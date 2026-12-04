@@ -39,13 +39,16 @@ class MotorQuoteResultsTpModeTest {
     fun `TP policy details have no own damage, discounts, NCB, add-ons or IDV`() {
         val breakup = PolicyBreakupDetails.createSample(quote = quote, uiState = state(PolicyType.TP_ONLY))
 
-        assertNull(breakup.baseCoverGroup)
+        assertNotNull(breakup.baseCoverGroup)
+        assertEquals("Own Damage Premium (A)", breakup.baseCoverGroup?.title)
+        assertEquals("N/A", breakup.baseCoverGroup?.formattedTotalAmount)
+        assertEquals(listOf("O.D. Discount" to "₹0"), breakup.baseCoverGroup?.items?.map { it.label to it.formattedAmount })
         assertNull(breakup.addonGroup)
         assertNull(breakup.vehicleInfo.idv)
         assertNull(breakup.vehicleInfo.newNcb)
-        assertEquals("Third Party Premium (A)", breakup.thirdPartyGroup.title)
+        assertEquals("Third Party Premium (B)", breakup.thirdPartyGroup.title)
 
-        val labels = listOf(breakup.thirdPartyGroup, breakup.bundleGroup, breakup.taxesGroup)
+        val labels = listOfNotNull(breakup.thirdPartyGroup, breakup.bundleGroup, breakup.taxesGroup)
             .flatMap { group -> group.items.map { it.label } + listOfNotNull(group.standaloneItem?.label) }
         assertFalse(labels.any { it.contains("Discount") || it.contains("No Claim Bonus") || it.contains("OD") })
     }
@@ -65,7 +68,7 @@ class MotorQuoteResultsTpModeTest {
     fun `TP fallback total adds up from the remaining groups only`() {
         // finalPremium 0 forces the computed total
         val breakup = PolicyBreakupDetails.createSample(quote = quote.copy(finalPremium = 0), uiState = state(PolicyType.TP_ONLY))
-        val net = breakup.thirdPartyGroup.totalAmount + breakup.bundleGroup.totalAmount
+        val net = breakup.thirdPartyGroup.totalAmount + (breakup.bundleGroup?.totalAmount ?: 0)
         assertEquals(net + breakup.taxesGroup.totalAmount, breakup.finalPremium)
     }
 

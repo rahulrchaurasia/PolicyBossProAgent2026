@@ -154,18 +154,18 @@ class PremiumQuoteListTest {
         assertEquals(listOf(7, 1), list.quotes.map { it.insurerId })
 
         val iffco = list.quotes.first()
-        assertEquals(2471, iffco.finalPremium)
-        assertEquals(354, iffco.zextraBundlePremium)
-        assertEquals(354, iffco.zextraSwitchCoverPrice)
-        assertEquals(2471 + 354, iffco.effectivePremium(isZextraEnabled = true))
-        assertEquals(2471, iffco.effectivePremium(isZextraEnabled = false))
+        assertEquals(2094, iffco.finalPremium)
+        assertEquals(300, iffco.zextraBundlePremium)
+        assertEquals(300, iffco.zextraSwitchCoverPrice)
+        assertEquals(2094 + 300, iffco.effectivePremium(isZextraEnabled = true))
+        assertEquals(2094, iffco.effectivePremium(isZextraEnabled = false))
         assertEquals("Comprehensive", iffco.planName)
         assertEquals(412000, iffco.idvValue)
         assertEquals(listOf("Zero Dep" to 680), iffco.addOns.map { it.name to it.price })
 
         val bajaj = list.quotes.last()
         assertEquals("ARN-DYS1BARO-EIVU-NQ6I-G6UL-GJSUX2N88NSB_502796061_21024837", bajaj.id)
-        assertEquals(4031, bajaj.finalPremium)
+        assertEquals(3416, bajaj.finalPremium)
         assertEquals("TP", bajaj.planName)
         assertEquals(0, bajaj.idvValue)
         assertEquals(0, bajaj.totalEarnings)
@@ -483,5 +483,97 @@ class PremiumQuoteListTest {
             "Hi there, hope you’re doing well! It’s a bit early to search for your vehicle's insurance renewal quote. For a better premium, try again about a month within your insurance expiry date.",
             validation?.message
         )
+    }
+
+    @Test
+    fun `United India Premium_Breakup maps net_premium and all Additional Cover rows accurately`() {
+        val raw = """
+            {
+              "Summary": { "Request_Unique_Id": "$srn", "PB_CRN": 12705008, "Status": "complete", "Total": 1, "Pending": 0, "Complete": 1, "Success": 1, "Fail": 0 },
+              "Response": [
+                {
+                  "Service_Log_Unique_Id": "ARN-UIIC-1",
+                  "Insurer_Id": 14,
+                  "Insurer": { "Insurer_Code": "United India", "Insurer_ID": 14 },
+                  "LM_Custom_Request": { "vehicle_expected_idv": 136551, "vehicle_min_idv": 136451, "vehicle_max_idv": 150815 },
+                  "Plan_List": [ { "Plan_Id": 1, "Plan_Name": "Basic" } ],
+                  "Premium_Breakup": {
+                    "net_premium": 4163,
+                    "final_premium": 4529,
+                    "own_damage": { "od_elect_access": 400, "od_non_elect_access": 403.44 },
+                    "liability": {
+                      "tp_cover_owner_driver_pa": 325,
+                      "tp_cover_paid_driver_ll": 50,
+                      "tp_cover_paid_driver_pa": 50,
+                      "tp_cover_tppd": 0,
+                      "tp_cover_unnamed_passenger_pa": 125
+                    }
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val quote = testJson.decodeFromString(PremiumListResponseDto.serializer(), raw)
+            .toPremiumQuoteList(srn).quotes.single()
+
+        assertEquals(4163, quote.finalPremium)
+        assertEquals(136551, quote.idvValue)
+        assertEquals(136451, quote.minIdv)
+        assertEquals(150815, quote.maxIdv)
+        assertEquals(325, quote.additionalCoverPrices["owner_driver_pa"])
+        assertEquals(50, quote.additionalCoverPrices["paid_driver_liability"])
+        assertEquals(50, quote.additionalCoverPrices["paid_driver_pa"])
+        assertNull(quote.additionalCoverPrices["limited_tp_damage"])
+        assertEquals(125, quote.additionalCoverPrices["unnamed_passenger"])
+        assertEquals(400, quote.additionalCoverPrices["electrical_accessories"])
+        assertEquals(403, quote.additionalCoverPrices["non_electrical_accessories"])
+    }
+
+    @Test
+    fun `tp_cover_owner_driver_pa falls back to Full_Premium_Breakup when primary is 0 or null`() {
+        val raw = """
+            {
+              "Summary": { "Request_Unique_Id": "$srn", "PB_CRN": 12730799, "Status": "complete", "Total": 1, "Pending": 0, "Complete": 1, "Success": 1, "Fail": 0 },
+              "Response": [
+                {
+                  "Service_Log_Unique_Id": "ARN-UIIC-2",
+                  "Insurer_Id": 14,
+                  "Insurer": { "Insurer_Code": "United India", "Insurer_ID": 14 },
+                  "Plan_List": [
+                    {
+                      "Plan_Id": 1,
+                      "Plan_Name": "Basic",
+                      "Full_Premium_Breakup": {
+                        "net_premium": 4163,
+                        "liability": {
+                          "tp_basic": 2094,
+                          "tp_cover_owner_driver_pa": 325
+                        }
+                      }
+                    }
+                  ],
+                  "Premium_Breakup": {
+                    "net_premium": 4163,
+                    "liability": {
+                      "tp_basic": 2094,
+                      "tp_cover_owner_driver_pa": 0,
+                      "tp_cover_unnamed_passenger_pa": 125,
+                      "tp_cover_paid_driver_pa": 50,
+                      "tp_cover_paid_driver_ll": 50
+                    }
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val quote = testJson.decodeFromString(PremiumListResponseDto.serializer(), raw)
+            .toPremiumQuoteList(srn).quotes.single()
+
+        assertEquals(325, quote.additionalCoverPrices["owner_driver_pa"])
+        assertEquals(50, quote.additionalCoverPrices["paid_driver_liability"])
+        assertEquals(50, quote.additionalCoverPrices["paid_driver_pa"])
+        assertEquals(125, quote.additionalCoverPrices["unnamed_passenger"])
     }
 }

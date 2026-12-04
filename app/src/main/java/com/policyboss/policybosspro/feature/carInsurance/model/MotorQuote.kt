@@ -37,7 +37,8 @@ data class MotorQuote(
     val maxIdv: Int = 234780,
     val zextraSwitchCoverPrice: Int = 675,
     val policyDetailsUrl: String? = null,
-    val buyNowUrl: String? = null
+    val buyNowUrl: String? = null,
+    val breakupSnapshot: PolicyBreakupSnapshot? = null
 ) {
     val idvFormatted: String
         get() = formatIndianCurrency(idvValue)
@@ -74,6 +75,30 @@ data class MotorQuote(
         }
     }
 }
+
+@Immutable
+@Serializable
+data class PolicyBreakupSnapshot(
+    val odFinalPremium: Int = 0,
+    val odBasic: Int = 0,
+    val odDiscount: Int = 0,
+    val odGarageDiscount: Int = 0,
+    val odNcbDiscount: Int = 0,
+    val odElectricalAccessories: Int = 0,
+    val odNonElectricalAccessories: Int = 0,
+    val tpFinalPremium: Int = 0,
+    val tpBasic: Int = 0,
+    val tpOwnerDriverPa: Int = 0,
+    val tpPaidDriverLl: Int = 0,
+    val tpPaidDriverPa: Int = 0,
+    val tpUnnamedPassengerPa: Int = 0,
+    val tpTppd: Int = 0,
+    val bundleNetPremium: Int = 0,
+    val addonItems: List<MotorAddOn> = emptyList(),
+    val addonTotalPremium: Int = 0,
+    val serviceTax: Int = 0,
+    val finalPremium: Int = 0
+)
 
 @Immutable
 @Serializable

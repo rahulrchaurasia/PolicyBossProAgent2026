@@ -131,15 +131,17 @@ fun PremiumBreakupSection(
         // ==========================================
         // 4. Bundle Details Group
         // ==========================================
-        BreakupAccordionGroup(
-            group = breakupDetails.bundleGroup,
-            isExpanded = expandedStates["bundle"] == true,
-            onToggleExpand = {
-                expandedStates["bundle"] = !(expandedStates["bundle"] ?: false)
-            }
-        )
+        breakupDetails.bundleGroup?.let { bundle ->
+            BreakupAccordionGroup(
+                group = bundle,
+                isExpanded = expandedStates["bundle"] == true,
+                onToggleExpand = {
+                    expandedStates["bundle"] = !(expandedStates["bundle"] ?: false)
+                }
+            )
 
-        HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp, modifier = Modifier.padding(vertical = 10.dp))
+            HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp, modifier = Modifier.padding(vertical = 10.dp))
+        }
 
         // ==========================================
         // 5. Addons Group
@@ -336,5 +338,29 @@ private fun BreakupAccordionGroup(
 private fun PremiumBreakupSectionPreview() {
     PremiumBreakupSection(
         breakupDetails = PolicyBreakupDetails.createSample()
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun PremiumBreakupSectionWithoutBundleOrAddonsPreview() {
+    PremiumBreakupSection(
+        breakupDetails = PolicyBreakupDetails.createSample().copy(
+            bundleGroup = null,
+            addonGroup = null
+        )
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun PremiumBreakupSectionTpPreview() {
+    PremiumBreakupSection(
+        breakupDetails = PolicyBreakupDetails.createSample(
+            uiState = com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiState(
+                policyType = com.policyboss.policybosspro.feature.carInsurance.model.PolicyType.TP_ONLY,
+                selectedPolicyType = com.policyboss.policybosspro.feature.carInsurance.model.PolicyType.TP_ONLY.displayName
+            )
+        )
     )
 }
