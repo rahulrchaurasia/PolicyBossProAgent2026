@@ -26,14 +26,23 @@ fun NewCarRoute(
     onNavigateToQuoteLoading: () -> Unit,
     modifier: Modifier = Modifier,
     carNumber: String? = null,
+    isEditMode: Boolean = false,
     onCloseToHome: () -> Unit = onNavigateBack,
     viewModel: NewCarViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(entryMode, carNumber) {
-        viewModel.initForMode(entryMode = entryMode, carNumber = carNumber)
+    LaunchedEffect(entryMode, carNumber, isEditMode) {
+        if (!isEditMode) {
+            viewModel.initForMode(entryMode = entryMode, carNumber = carNumber)
+        }
+    }
+
+    if (isEditMode) {
+        BackHandler {
+            onNavigateBack()
+        }
     }
 
     ObserveAsEvents(flow = viewModel.uiEvent) { event ->

@@ -148,6 +148,9 @@ sealed class Dest {
     ) : Dest()
 
     @Serializable
+    data object EditCarDetails : Dest()
+
+    @Serializable
     data object CarQuoteLoading : Dest()
 
     @Serializable

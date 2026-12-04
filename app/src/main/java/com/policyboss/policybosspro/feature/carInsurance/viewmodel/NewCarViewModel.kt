@@ -91,6 +91,8 @@ class NewCarViewModel @Inject constructor(
     /** Raw catalogues kept so the sheet order can be rebuilt for the current Make. */
     private var catalogueModels: List<VehicleModel> = emptyList()
     private var preferredModels: List<VehicleModel> = emptyList()
+    /** Saved when entering Edit from Results so canceling restores form values (and quotes if retry failed). */
+    private var preEditUiStateSnapshot: NewCarUiState? = null
 
     fun initForMode(
         entryMode: CarEntryMode,
@@ -125,6 +127,7 @@ class NewCarViewModel @Inject constructor(
     private fun applyEntryMode(entryMode: CarEntryMode, carNumber: String?) {
         cancelVehicleLookupJob()
         vehicleInfo = null
+        preEditUiStateSnapshot = null
         _uiState.update { current ->
             val keepCustomerName = current.entryMode != CarEntryMode.WITH_CAR_NUMBER
             val base = current.copy(
@@ -869,6 +872,7 @@ class NewCarViewModel @Inject constructor(
             is NewCarAction.OnDismissQuotePopup -> dismissQuotePopup()
 
             is NewCarAction.OnLeaveQuoteResults -> {
+                preEditUiStateSnapshot = null
                 dismissQuotePopup()
                 // An in-place re-quote may still be waiting on premium_initiate
                 if (isRefreshingQuotesInPlace) {
@@ -884,6 +888,7 @@ class NewCarViewModel @Inject constructor(
             }
 
             is NewCarAction.OnQuoteNavigationHandled -> {
+                preEditUiStateSnapshot = null
                 _uiState.update {
                     if (it.quoteState is QuoteFetchState.Success) {
                         it.copy(quoteState = QuoteFetchState.Idle)
@@ -949,7 +954,14 @@ class NewCarViewModel @Inject constructor(
             }
 
             is NewCarAction.OnSortOptionSelected -> {
-                _uiState.update { it.copy(selectedSortOption = action.option, showSortSheet = false) }
+                _uiState.update {
+                    it.copy(
+                        selectedSortOption = action.option,
+                        showSortSheet = false,
+                        scrollToTopTrigger = it.scrollToTopTrigger + 1,
+                        scrollToTopImmediate = false
+                    )
+                }
             }
 
             is NewCarAction.OnShowSortSheet -> {
@@ -1007,9 +1019,36 @@ class NewCarViewModel @Inject constructor(
             }
 
             is NewCarAction.OnEditVehicleClick -> {
-                // Same customer: keep the CRN and lock Car Details on the form
+                // Same customer: snapshot state so Back/Cancel returns cleanly to results,
+                // keep the CRN, and lock Car Details on the form.
+                preEditUiStateSnapshot = _uiState.value
                 _uiState.update { it.copy(isEditingFromResults = true) }
-                sendFormEvent(NewCarUiEvent.NavigateBackToForm)
+                sendFormEvent(NewCarUiEvent.NavigateToEditForm)
+            }
+
+            is NewCarAction.OnCancelEditFromResults -> {
+                val snapshot = preEditUiStateSnapshot
+                preEditUiStateSnapshot = null
+                if (snapshot != null) {
+                    _uiState.update { current ->
+                        val quotesStillLive = current.quotes.isNotEmpty() || current.premiumInitiate != null
+                        if (quotesStillLive) {
+                            snapshot.copy(
+                                quotes = current.quotes,
+                                quoteValidUpto = current.quoteValidUpto,
+                                premiumInitiate = current.premiumInitiate,
+                                premiumProgress = current.premiumProgress,
+                                premiumQuoteList = current.premiumQuoteList,
+                                premiumPollStatus = current.premiumPollStatus,
+                                crnNumber = current.crnNumber,
+                                requestCrn = current.requestCrn,
+                                requestSearchReference = current.requestSearchReference
+                            )
+                        } else {
+                            snapshot
+                        }
+                    }
+                }
             }
 
             is NewCarAction.OpenFilterScreen -> {
@@ -1307,7 +1346,9 @@ class NewCarViewModel @Inject constructor(
                         appliedQuoteFilter = finalDraft,
                         cpaCoverageOption = resolvedCpa,
                         isZextraBundleEnabled = resolvedZextra,
-                        cpaNoticeText = resolvedNotice
+                        cpaNoticeText = resolvedNotice,
+                        scrollToTopTrigger = current.scrollToTopTrigger + 1,
+                        scrollToTopImmediate = true
                     )
                 }
                 val newState = _uiState.value
@@ -1332,14 +1373,14 @@ class NewCarViewModel @Inject constructor(
                     newState.appliedQuoteFilter.voluntaryExcess != excessBeforeApply
 
                 if (addonsChanged) {
-                    saveAddonsAndRequote(addonsNow)
+                    saveAddonsAndRequote(addonsNow, immediateScrollToTop = true)
                 } else if (idvChanged) {
-                    runPremiumQuoteBundle(QuoteBundleTrigger.IDV_CHANGE)
+                    runPremiumQuoteBundle(QuoteBundleTrigger.IDV_CHANGE, immediateScrollToTop = true)
                 } else if (additionalCoverChanged || discountsChanged) {
-                    runPremiumQuoteBundle(QuoteBundleTrigger.ADDITIONAL_COVER_CHANGE)
+                    runPremiumQuoteBundle(QuoteBundleTrigger.ADDITIONAL_COVER_CHANGE, immediateScrollToTop = true)
                 } else if (newState.hasQuotesOnScreen()) {
                     // Always re-quote on ApplyFilter even when Add-ons, IDV, and Additional Covers did not change
-                    runPremiumQuoteBundle(QuoteBundleTrigger.FILTER_APPLY)
+                    runPremiumQuoteBundle(QuoteBundleTrigger.FILTER_APPLY, immediateScrollToTop = true)
                 }
             }
 
@@ -1579,7 +1620,10 @@ class NewCarViewModel @Inject constructor(
      * The bundle collects in [premiumPollJob] so polling outlives the loader; [quoteJob] only waits
      * for the first answer, and cancelling it before then (loader closed) cancels the bundle too.
      */
-    private fun runPremiumQuoteBundle(trigger: QuoteBundleTrigger) {
+    private fun runPremiumQuoteBundle(
+        trigger: QuoteBundleTrigger,
+        immediateScrollToTop: Boolean = false
+    ) {
         // Demo / manual flow has no vahan vehicle to price through premium_initiate
         val vehicle = vehicleInfo ?: return
         val openResults = trigger == QuoteBundleTrigger.GET_QUOTES
@@ -1604,7 +1648,9 @@ class NewCarViewModel @Inject constructor(
                     expandedAddOnQuoteIds = emptySet(),
                     premiumPollStatus = PremiumPollStatus.POLLING,
                     errorMessage = null,
-                    validationAlert = null
+                    validationAlert = null,
+                    scrollToTopTrigger = it.scrollToTopTrigger + 1,
+                    scrollToTopImmediate = immediateScrollToTop
                 )
             }
         }
@@ -1709,13 +1755,16 @@ class NewCarViewModel @Inject constructor(
      * Step 2: re-quote in place through [runPremiumQuoteBundle] (premium_initiate -> summary -> list_db).
      * Without a search reference there is nothing to save against, so it re-quotes straight away.
      */
-    private fun saveAddonsAndRequote(selectedAddOnIds: Set<String>) {
+    private fun saveAddonsAndRequote(
+        selectedAddOnIds: Set<String>,
+        immediateScrollToTop: Boolean = false
+    ) {
         if (vehicleInfo == null) return
         val state = _uiState.value
         val searchReference = state.premiumInitiate?.requestUniqueId.orEmpty()
             .ifBlank { state.premiumQuoteList?.searchReferenceNumber.orEmpty() }
         if (searchReference.isBlank()) {
-            runPremiumQuoteBundle(QuoteBundleTrigger.ADDON_CHANGE)
+            runPremiumQuoteBundle(QuoteBundleTrigger.ADDON_CHANGE, immediateScrollToTop = immediateScrollToTop)
             return
         }
 
@@ -1729,7 +1778,9 @@ class NewCarViewModel @Inject constructor(
                 quotes = emptyList(),
                 expandedAddOnQuoteIds = emptySet(),
                 premiumPollStatus = PremiumPollStatus.POLLING,
-                errorMessage = null
+                errorMessage = null,
+                scrollToTopTrigger = it.scrollToTopTrigger + 1,
+                scrollToTopImmediate = immediateScrollToTop
             )
         }
 
@@ -1853,7 +1904,13 @@ class NewCarViewModel @Inject constructor(
                 isZextraBundleEnabled = zextraEnabled,
                 cpaNoticeText = notice,
                 draftQuoteFilter = updatedDraft,
-                appliedQuoteFilter = updatedApplied
+                appliedQuoteFilter = updatedApplied,
+                scrollToTopTrigger = if (current.hasQuotesOnScreen()) {
+                    current.scrollToTopTrigger + 1
+                } else {
+                    current.scrollToTopTrigger
+                },
+                scrollToTopImmediate = false
             )
         }
         // Every switch between Zextra Switch, No CPA, and Insurer CPA re-quotes in place via PremiumQuoteBundle.
@@ -1890,10 +1947,16 @@ class NewCarViewModel @Inject constructor(
 
     private var quotesUpdatedNoticeSeq = 0L
 
-    /** Shows the results-screen "quotes updated" pill (it hides itself after a moment). */
+    /** Shows the results-screen "quotes updated" pill (it hides itself after a moment) and scrolls to top. */
     private fun showQuotesUpdatedNotice(message: String) {
         val notice = QuotesUpdatedNotice(message, ++quotesUpdatedNoticeSeq)
-        _uiState.update { it.copy(quotesUpdatedNotice = notice) }
+        _uiState.update {
+            it.copy(
+                quotesUpdatedNotice = notice,
+                scrollToTopTrigger = it.scrollToTopTrigger + 1,
+                scrollToTopImmediate = false
+            )
+        }
     }
 
     private fun onConfirmQuotePopup() {

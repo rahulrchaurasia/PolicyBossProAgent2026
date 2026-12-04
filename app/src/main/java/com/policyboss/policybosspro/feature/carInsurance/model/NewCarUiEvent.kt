@@ -3,6 +3,7 @@ package com.policyboss.policybosspro.feature.carInsurance.model
 sealed interface NewCarUiEvent {
     data object NavigateBack : NewCarUiEvent
     data object NavigateBackToForm : NewCarUiEvent
+    data object NavigateToEditForm : NewCarUiEvent
     data object NavigateToQuoteLoading : NewCarUiEvent
     data object NavigateToPolicyDetail : NewCarUiEvent
     data class ShowSnackbar(val message: String) : NewCarUiEvent

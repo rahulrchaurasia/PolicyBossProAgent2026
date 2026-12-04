@@ -56,6 +56,7 @@ class MotorQuoteResultsTest {
 
     @After
     fun tearDown() {
+        testDispatcher.scheduler.advanceUntilIdle()
         Dispatchers.resetMain()
     }
 
@@ -199,7 +200,7 @@ class MotorQuoteResultsTest {
         // Edit Vehicle Details
         vm.onAction(NewCarAction.OnEditVehicleClick)
         advanceUntilIdle()
-        assertTrue(events.contains(NewCarUiEvent.NavigateBackToForm))
+        assertTrue(events.contains(NewCarUiEvent.NavigateToEditForm))
 
         job.cancel()
     }
@@ -365,6 +366,74 @@ class MotorQuoteResultsTest {
 
         vm.onAction(NewCarAction.ApplyFilter)
         assertEquals(0, vm.uiState.value.appliedFilterCount)
+    }
+
+    @Test
+    fun `scrollToTopTrigger increments on ApplyFilter, sort change, and CPA toggle when quotes are present`() = runTest(testDispatcher) {
+        val vm = NewCarViewModel(fakeRepository())
+        vm.initForMode(com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode.WITHOUT_CAR_NUMBER)
+        advanceUntilIdle()
+        vm.ensureQuotesLoaded()
+
+        val initial = vm.uiState.value.scrollToTopTrigger
+
+        vm.onAction(NewCarAction.ApplyFilter)
+        val afterFilter = vm.uiState.value.scrollToTopTrigger
+        assertTrue(afterFilter > initial)
+        assertTrue(vm.uiState.value.scrollToTopImmediate)
+
+        vm.onAction(
+            NewCarAction.OnSortOptionSelected(
+                com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteSortOption.LOWEST_PREMIUM
+            )
+        )
+        val afterSort = vm.uiState.value.scrollToTopTrigger
+        assertTrue(afterSort > afterFilter)
+        assertFalse(vm.uiState.value.scrollToTopImmediate)
+
+        vm.onAction(
+            NewCarAction.OnSelectCpaCoverageOption(
+                com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption.INSURER_CPA
+            )
+        )
+        assertTrue(vm.uiState.value.scrollToTopTrigger > afterSort)
+        assertFalse(vm.uiState.value.scrollToTopImmediate)
+    }
+
+    @Test
+    fun `OnEditVehicleClick emits NavigateToEditForm and OnCancelEditFromResults restores pre-edit state`() = runTest(testDispatcher) {
+        val vm = NewCarViewModel(fakeRepository())
+        vm.initForMode(com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode.WITHOUT_CAR_NUMBER)
+        advanceUntilIdle()
+        vm.ensureQuotesLoaded()
+
+        val initialPolicyType = vm.uiState.value.selectedPolicyType
+        val initialHasClaim = vm.uiState.value.hasClaim
+        val initialQuotes = vm.uiState.value.quotes
+        assertTrue(initialQuotes.isNotEmpty())
+
+        val events = mutableListOf<NewCarUiEvent>()
+        val job = launch { vm.uiEvent.collect { events.add(it) } }
+
+        vm.onAction(NewCarAction.OnEditVehicleClick)
+        advanceUntilIdle()
+        assertTrue(events.contains(NewCarUiEvent.NavigateToEditForm))
+        assertTrue(vm.uiState.value.isEditingFromResults)
+
+        // Mutate form fields while editing
+        vm.onAction(NewCarAction.OnPolicyTypeSelected("TP"))
+        vm.onAction(NewCarAction.OnClaimToggle(true))
+        assertEquals("TP", vm.uiState.value.selectedPolicyType)
+        assertTrue(vm.uiState.value.hasClaim)
+
+        // Cancel Edit restores original form values while keeping quotes intact
+        vm.onAction(NewCarAction.OnCancelEditFromResults)
+        assertEquals(initialPolicyType, vm.uiState.value.selectedPolicyType)
+        assertEquals(initialHasClaim, vm.uiState.value.hasClaim)
+        assertFalse(vm.uiState.value.isEditingFromResults)
+        assertEquals(initialQuotes, vm.uiState.value.quotes)
+
+        job.cancel()
     }
 }
 

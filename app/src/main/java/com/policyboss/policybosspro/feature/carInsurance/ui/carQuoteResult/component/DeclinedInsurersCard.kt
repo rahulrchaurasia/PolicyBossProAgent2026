@@ -13,9 +13,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -23,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.policyboss.policybosspro.feature.carInsurance.model.DeclinedInsurer
+import com.policyboss.policybosspro.ui.components.image.buildTrimmedLogoRequest
 import com.policyboss.policybosspro.ui.theme.AppColors
 
 /** Insurers that answered premium_list_db without a plan, each with its reason. */
@@ -46,14 +49,19 @@ fun DeclinedInsurersCard(
                 fontWeight = FontWeight.Bold,
                 color = AppColors.Slate800
             )
+            val context = LocalContext.current
             insurers.forEach { insurer ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (!insurer.logoUrl.isNullOrBlank()) {
+                    val trimmedUrl = insurer.logoUrl?.trim()?.replace(" ", "%20")?.takeIf { it.isNotEmpty() }
+                    if (trimmedUrl != null) {
+                        val imageRequest = remember(trimmedUrl, context) {
+                            buildTrimmedLogoRequest(context, trimmedUrl)
+                        }
                         AsyncImage(
-                            model = insurer.logoUrl,
+                            model = imageRequest,
                             contentDescription = insurer.insurerName,
                             contentScale = ContentScale.Fit,
-                            modifier = Modifier.size(width = 38.dp, height = 22.dp)
+                            modifier = Modifier.size(width = 44.dp, height = 24.dp)
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                     }

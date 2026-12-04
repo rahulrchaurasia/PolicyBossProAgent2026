@@ -152,12 +152,24 @@ fun NavGraphBuilder.homeGraph(
                     appNavigator.popBackToHome()
                 },
                 onBackToForm = {
-                    appNavigator.popBackToNewCar()
+                    if (appNavigator.findBackStackEntryOrNull<Dest.EditCarDetails>() != null) {
+                        appNavigator.popBackToRoute(Dest.EditCarDetails, inclusive = false)
+                    } else {
+                        appNavigator.popBackToNewCar()
+                    }
                 },
                 onNavigateToQuotes = { _, _ ->
-                    appNavigator.navigateTo(Dest.MotorQuoteResults) {
-                        popUpTo<Dest.CarQuoteLoading> { inclusive = true }
-                        launchSingleTop = true
+                    if (appNavigator.findBackStackEntryOrNull<Dest.MotorQuoteResults>() != null) {
+                        // Replace old results + EditCarDetails + CarQuoteLoading with fresh MotorQuoteResults
+                        appNavigator.navigateTo(Dest.MotorQuoteResults) {
+                            popUpTo<Dest.MotorQuoteResults> { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    } else {
+                        appNavigator.navigateTo(Dest.MotorQuoteResults) {
+                            popUpTo<Dest.CarQuoteLoading> { inclusive = true }
+                            launchSingleTop = true
+                        }
                     }
                 }
             )
@@ -177,11 +189,16 @@ fun NavGraphBuilder.homeGraph(
                 viewModel = viewModel,
                 onNavigateBack = {
                     viewModel.onAction(NewCarAction.OnLeaveQuoteResults)
-                    appNavigator.navigateBack()
+                    appNavigator.popBackToHome()
                 },
                 onNavigateToForm = {
                     viewModel.onAction(NewCarAction.OnLeaveQuoteResults)
-                    appNavigator.navigateBack()
+                    appNavigator.popBackToNewCar()
+                },
+                onNavigateToEditForm = {
+                    appNavigator.navigateTo(Dest.EditCarDetails) {
+                        launchSingleTop = true
+                    }
                 },
                 onNavigateToUrl = { url, title ->
                     appNavigator.navigateTo(
@@ -201,6 +218,36 @@ fun NavGraphBuilder.homeGraph(
                 },
                 onNavigateToPolicyDetail = {
                     appNavigator.navigateTo(Dest.MotorPolicyDetail) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable<Dest.EditCarDetails>(
+            enterTransition = { NavigationAnimations.slideInRight },
+            exitTransition = { NavigationAnimations.slideOutLeft },
+            popEnterTransition = { NavigationAnimations.slideInLeft },
+            popExitTransition = { NavigationAnimations.slideOutRight }
+        ) { backStackEntry ->
+            val ownerEntry = remember(backStackEntry) {
+                appNavigator.findBackStackEntryOrNull<Dest.NewCarInsurance>() ?: backStackEntry
+            }
+            val viewModel: NewCarViewModel = hiltViewModel(ownerEntry)
+            NewCarRoute(
+                entryMode = viewModel.uiState.value.entryMode,
+                isEditMode = true,
+                viewModel = viewModel,
+                onNavigateBack = {
+                    viewModel.onAction(NewCarAction.OnCancelEditFromResults)
+                    appNavigator.navigateBack()
+                },
+                onCloseToHome = {
+                    viewModel.onAction(NewCarAction.OnCancelEditFromResults)
+                    appNavigator.navigateBack()
+                },
+                onNavigateToQuoteLoading = {
+                    appNavigator.navigateTo(Dest.CarQuoteLoading) {
                         launchSingleTop = true
                     }
                 }

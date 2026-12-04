@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -52,9 +53,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,11 +76,13 @@ import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteDefault
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.MotorQuoteFilterData
 import com.policyboss.policybosspro.ui.components.button.PrimaryCTAButton
 import com.policyboss.policybosspro.ui.components.image.ZextraSwitchLogo
+import com.policyboss.policybosspro.ui.components.image.buildTrimmedLogoRequest
 import com.policyboss.policybosspro.ui.theme.AppColors
 import com.policyboss.policybosspro.ui.theme.PolicyBossTheme
 import com.policyboss.policybosspro.ui.theme.bodyCompactMedium
 import com.policyboss.policybosspro.ui.theme.bodyCompactSemiBold
 import com.policyboss.policybosspro.ui.theme.bodyMediumBold
+import com.policyboss.policybosspro.ui.theme.bodyMediumSemiBold
 import com.policyboss.policybosspro.ui.theme.labelMediumBold
 import com.policyboss.policybosspro.ui.theme.labelMediumSemiBold
 import com.policyboss.policybosspro.ui.theme.quoteMetricValue
@@ -176,9 +185,7 @@ private fun ZextraInsurerQuoteContent(
         ) {
             InsurerHeaderSection(
                 logoUrl = quote.insurerLogoUrl,
-                insurerName = quote.insurerName,
-                planName = quote.planName,
-                isWideLogo = true
+                insurerName = quote.insurerName
             )
 
             QuotePremiumCard(
@@ -258,9 +265,7 @@ private fun LegacyInsurerQuoteContent(
     ) {
         InsurerHeaderSection(
             logoUrl = quote.insurerLogoUrl,
-            insurerName = quote.insurerName,
-            planName = quote.planName,
-            isWideLogo = false
+            insurerName = quote.insurerName
         )
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -389,8 +394,6 @@ private fun LegacyIdvCard(
 private fun InsurerHeaderSection(
     logoUrl: String?,
     insurerName: String,
-    planName: String?,
-    isWideLogo: Boolean,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -399,29 +402,22 @@ private fun InsurerHeaderSection(
     ) {
         InsurerLogo(
             logoUrl = logoUrl,
-            insurerName = insurerName,
-            isWideLogo = isWideLogo
+            insurerName = insurerName
         )
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = insurerName,
-                style = MaterialTheme.typography.titleMediumBold,
-                color = AppColors.Slate900,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (!planName.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "Plan: $planName",
-                    style = MaterialTheme.typography.bodyCompactMedium.copy(fontSize = 12.sp),
-                    color = AppColors.Slate500
-                )
-            }
-        }
+        Text(
+            text = insurerName,
+            style = MaterialTheme.typography.bodyMediumSemiBold.copy(
+                fontSize = 15.sp,
+                lineHeight = 20.sp
+            ),
+            color = AppColors.Slate800,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 
@@ -821,82 +817,138 @@ private fun QuoteIdvAndZextraCard(
     val minIdvStr = MotorQuote.formatIndianCurrency(quote.minIdv)
     val maxIdvStr = MotorQuote.formatIndianCurrency(quote.maxIdv)
 
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .height(IntrinsicSize.Min)
             .clip(RoundedCornerShape(12.dp))
             .background(AppColors.Slate50)
             .border(1.dp, AppColors.Slate100, RoundedCornerShape(12.dp))
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
     ) {
         if (showIdv) {
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min)
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "Car Value (IDV)",
+                        style = MaterialTheme.typography.bodyCompactMedium,
+                        color = AppColors.Slate600,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "₹${MotorQuote.formatIndianCurrency(quote.idvValue)}",
+                        style = MaterialTheme.typography.quoteMetricValue,
+                        color = AppColors.TextPrimary,
+                        textAlign = TextAlign.Center
+                    )
+                }
+
+                AnimatedVisibility(
+                    visible = showZextraCover,
+                    enter = fadeIn() + expandHorizontally(),
+                    exit = fadeOut() + shrinkHorizontally()
+                ) {
+                    VerticalDivider(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .padding(horizontal = 10.dp),
+                        thickness = 1.dp,
+                        color = AppColors.Slate200
+                    )
+                }
+
+                AnimatedVisibility(
+                    visible = showZextraCover,
+                    enter = fadeIn() + expandHorizontally(),
+                    exit = fadeOut() + shrinkHorizontally(),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "Zextra Switch Cover",
+                            style = MaterialTheme.typography.bodyCompactMedium,
+                            color = AppColors.Slate600,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "₹${MotorQuote.formatIndianCurrency(quote.zextraSwitchCoverPrice)}",
+                            style = MaterialTheme.typography.quoteMetricValue,
+                            color = AppColors.TextPrimary,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = AppColors.Slate200.copy(alpha = 0.7f)
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(AppColors.Slate100.copy(alpha = 0.45f))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "Car Value (IDV)",
-                    style = MaterialTheme.typography.bodyCompactMedium,
-                    color = AppColors.Slate600,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "₹${MotorQuote.formatIndianCurrency(quote.idvValue)}",
-                    style = MaterialTheme.typography.quoteMetricValue,
-                    color = AppColors.TextPrimary,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "IDV: ₹$minIdvStr to ₹$maxIdvStr",
-                    style = MaterialTheme.typography.bodyCompactMedium.copy(fontSize = 11.5.sp),
-                    color = AppColors.Slate500,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center
+                    text = buildAnnotatedString {
+                        withStyle(
+                            SpanStyle(
+                                color = AppColors.Slate500,
+                                fontWeight = FontWeight.Normal
+                            )
+                        ) {
+                            append("IDV Range: ")
+                        }
+                        withStyle(
+                            SpanStyle(
+                                color = AppColors.Slate700,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        ) {
+                            append("₹$minIdvStr to ₹$maxIdvStr")
+                        }
+                    },
+                    style = MaterialTheme.typography.bodyCompactMedium.copy(fontSize = 12.sp),
+                    textAlign = TextAlign.Center,
+                    maxLines = 2
                 )
             }
-        }
-
-        AnimatedVisibility(
-            visible = showIdv && showZextraCover,
-            enter = fadeIn() + expandHorizontally(),
-            exit = fadeOut() + shrinkHorizontally()
-        ) {
-            VerticalDivider(
+        } else if (showZextraCover) {
+            Row(
                 modifier = Modifier
-                    .fillMaxHeight()
-                    .padding(horizontal = 10.dp),
-                thickness = 1.dp,
-                color = AppColors.Slate200
-            )
-        }
-
-        AnimatedVisibility(
-            visible = showZextraCover,
-            enter = fadeIn() + expandHorizontally(),
-            exit = fadeOut() + shrinkHorizontally(),
-            modifier = Modifier.weight(1f)
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "Zextra Switch Cover",
                     style = MaterialTheme.typography.bodyCompactMedium,
                     color = AppColors.Slate600,
-                    textAlign = TextAlign.Center
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "₹${MotorQuote.formatIndianCurrency(quote.zextraSwitchCoverPrice)}",
                     style = MaterialTheme.typography.quoteMetricValue,
                     color = AppColors.TextPrimary,
-                    textAlign = TextAlign.Center
+                    maxLines = 1
                 )
             }
         }
@@ -1049,52 +1101,66 @@ private fun insurerInitials(name: String): String =
         .ifBlank { "?" }
 
 /**
- * Insurer logo badge backed by `Insurer_Logo_Name_Whatsapp` with initials fallback.
- * Uses the wide tile when [isWideLogo] is true (Zextra mode) and the 56dp square tile in legacy mode.
+ * Adaptive borderless insurer logo backed by `Insurer_Logo_Name_Whatsapp`.
+ * Uses trimmed aspect-ratio sizing (from square icons up to wide wordmarks) on the card surface,
+ * and falls back to an initials pill while loading, in previews, or on load failure.
  */
 @Composable
 private fun InsurerLogo(
     logoUrl: String?,
     insurerName: String,
-    isWideLogo: Boolean,
     modifier: Modifier = Modifier
 ) {
     val url = logoUrl?.trim()?.replace(" ", "%20")?.takeIf { it.isNotEmpty() }
+    val isPreview = LocalInspectionMode.current
+    val context = LocalContext.current
     var urlFailed by remember(url) { mutableStateOf(false) }
-
-    val sizeModifier = if (isWideLogo) {
-        Modifier
-            .width(68.dp)
-            .height(40.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(AppColors.Slate50)
-            .border(1.dp, AppColors.Slate100, RoundedCornerShape(10.dp))
-            .padding(horizontal = 8.dp, vertical = 5.dp)
-    } else {
-        Modifier
-            .size(56.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(AppColors.White)
-            .border(1.dp, AppColors.Slate200, RoundedCornerShape(12.dp))
-            .padding(6.dp)
-    }
+    var isLoading by remember(url) { mutableStateOf(url != null && !isPreview) }
+    val showFallback = url == null || urlFailed || isLoading || isPreview
 
     Box(
-        modifier = modifier.then(sizeModifier),
-        contentAlignment = Alignment.Center
+        modifier = modifier
+            .height(48.dp)
+            .then(
+                if (showFallback) {
+                    Modifier
+                        .width(76.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(AppColors.Slate50)
+                        .border(1.dp, AppColors.Slate200, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                } else {
+                    Modifier
+                }
+            ),
+        contentAlignment = if (showFallback) Alignment.Center else Alignment.CenterStart
     ) {
-        when {
-            url != null && !urlFailed -> AsyncImage(
-                model = url,
-                contentDescription = insurerName,
-                contentScale = ContentScale.Fit,
-                onError = { urlFailed = true },
-                modifier = Modifier.fillMaxSize()
-            )
-            else -> Text(
+        if (showFallback) {
+            Text(
                 text = insurerInitials(insurerName),
                 style = MaterialTheme.typography.quoteMetricValue,
                 color = AppColors.PrimaryBlue
+            )
+        }
+
+        if (url != null && !urlFailed && !isPreview) {
+            val imageRequest = remember(url, context) {
+                buildTrimmedLogoRequest(context, url)
+            }
+            AsyncImage(
+                model = imageRequest,
+                contentDescription = insurerName,
+                contentScale = ContentScale.Fit,
+                alignment = Alignment.CenterStart,
+                filterQuality = FilterQuality.High,
+                onSuccess = { isLoading = false },
+                onError = {
+                    isLoading = false
+                    urlFailed = true
+                },
+                modifier = Modifier
+                    .height(48.dp)
+                    .widthIn(min = 56.dp, max = 128.dp)
             )
         }
     }

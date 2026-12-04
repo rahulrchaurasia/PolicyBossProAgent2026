@@ -94,6 +94,8 @@ sealed interface NewCarAction {
     data object OnShareAllQuotesClick : NewCarAction
     data class OnPolicyDetailsClick(val quote: MotorQuote) : NewCarAction
     data object OnEditVehicleClick : NewCarAction
+    /** Cancels results-screen editing and restores the pre-edit form snapshot. */
+    data object OnCancelEditFromResults : NewCarAction
 
     // Filter Screen Actions
     data class OpenFilterScreen(

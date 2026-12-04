@@ -1,6 +1,5 @@
 package com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.ui
 
-import androidx.compose.runtime.getValue
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -46,6 +45,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -86,7 +91,6 @@ import com.policyboss.policybosspro.ui.components.bottomSheet.AppSearchableBotto
 import com.policyboss.policybosspro.ui.components.dialog.AppConfirmPopup
 import com.policyboss.policybosspro.ui.components.dialog.AppInfoPopup
 import com.policyboss.policybosspro.ui.components.dialog.AppWarningPopup
-import androidx.compose.runtime.key
 import com.policyboss.policybosspro.ui.theme.AppColors
 import com.policyboss.policybosspro.utils.extension.findActivity
 
@@ -99,6 +103,25 @@ fun MotorQuoteResultsScreen(
     modifier: Modifier = Modifier
 ) {
     val listState = rememberLazyListState()
+    var lastHandledScrollTrigger by rememberSaveable { mutableIntStateOf(uiState.scrollToTopTrigger) }
+
+    // Reset to top on filter, sort, or re-quote: snap immediately on filter return; jump near top + quick glide in place
+    LaunchedEffect(uiState.scrollToTopTrigger) {
+        if (uiState.scrollToTopTrigger != lastHandledScrollTrigger) {
+            lastHandledScrollTrigger = uiState.scrollToTopTrigger
+            if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
+                if (uiState.scrollToTopImmediate) {
+                    listState.scrollToItem(index = 0, scrollOffset = 0)
+                } else {
+                    if (listState.firstVisibleItemIndex > 2) {
+                        listState.scrollToItem(index = 1, scrollOffset = 0)
+                    }
+                    listState.animateScrollToItem(index = 0, scrollOffset = 0)
+                }
+            }
+        }
+    }
+
     val isZextraSelected = uiState.cpaCoverageOption == CpaCoverageOption.ZEXTRA_SWITCH
     val view = LocalView.current
 

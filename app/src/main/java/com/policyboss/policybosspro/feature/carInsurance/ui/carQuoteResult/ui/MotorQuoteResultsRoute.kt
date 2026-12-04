@@ -20,6 +20,7 @@ fun MotorQuoteResultsRoute(
     onNavigateBack: () -> Unit,
     onNavigateToForm: () -> Unit,
     onNavigateToUrl: (url: String, title: String) -> Unit,
+    onNavigateToEditForm: () -> Unit = onNavigateToForm,
     onNavigateToFilters: (FilterCategory) -> Unit = {},
     onNavigateToPolicyDetail: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -43,6 +44,10 @@ fun MotorQuoteResultsRoute(
 
             is NewCarUiEvent.NavigateBackToForm -> {
                 onNavigateToForm()
+            }
+
+            is NewCarUiEvent.NavigateToEditForm -> {
+                onNavigateToEditForm()
             }
 
             is NewCarUiEvent.NavigateToPolicyDetail -> {

@@ -1,6 +1,7 @@
 package com.policyboss.policybosspro.feature.carInsurance.ui.carPolicyDetail.component
 
 import coil3.compose.AsyncImage
+import com.policyboss.policybosspro.ui.components.image.buildTrimmedLogoRequest
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +36,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -95,6 +97,7 @@ fun PolicyDetailHeader(
 
                 // Center: Insurer Logo from the API (Cleanly centered with zero CRN overlap)
                 val logoUrl = insurerLogoUrl?.trim()?.replace(" ", "%20")?.takeIf { it.isNotEmpty() }
+                val context = LocalContext.current
                 var logoFailed by remember(logoUrl) { mutableStateOf(false) }
 
                 Box(
@@ -104,8 +107,11 @@ fun PolicyDetailHeader(
                     contentAlignment = Alignment.Center
                 ) {
                     if (logoUrl != null && !logoFailed) {
+                        val imageRequest = remember(logoUrl, context) {
+                            buildTrimmedLogoRequest(context, logoUrl)
+                        }
                         AsyncImage(
-                            model = logoUrl,
+                            model = imageRequest,
                             contentDescription = "$insurerName Logo",
                             contentScale = ContentScale.Fit,
                             onError = { logoFailed = true },

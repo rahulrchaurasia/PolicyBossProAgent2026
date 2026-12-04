@@ -264,6 +264,10 @@ data class NewCarUiState(
     val showVariantSheet: Boolean = false,
     val quoteControlInfo: QuoteControlInfo? = null,
     val quotesUpdatedNotice: QuotesUpdatedNotice? = null,
+    /** Increments when filters, sort, or an in-place API re-quote updates results so the list resets to top. */
+    val scrollToTopTrigger: Int = 0,
+    /** True when returning from the filter screen so the list snaps immediately to top instead of crawling slowly. */
+    val scrollToTopImmediate: Boolean = false,
     val selectedPolicyDetailQuote: MotorQuote? = null,
 
     // premium_initiate -> premium_summary -> premium_list_db (registration-number journey)
