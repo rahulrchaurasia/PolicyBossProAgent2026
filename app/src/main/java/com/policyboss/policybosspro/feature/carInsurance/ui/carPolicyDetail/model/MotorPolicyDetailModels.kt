@@ -98,8 +98,8 @@ data class PolicyBreakupDetails(
             } else {
                 val baseItems = buildList {
                     add(PremiumBreakupItem("Basic OD", snapshot.odBasic))
-                    add(PremiumBreakupItem("O.D. Discount", snapshot.odDiscount))
-                    add(PremiumBreakupItem("Garage Benefit Discount", snapshot.odGarageDiscount))
+                    add(PremiumBreakupItem("O.D. Discount", snapshot.odDiscount, isDeduction = true))
+                    add(PremiumBreakupItem("Garage Benefit Discount", snapshot.odGarageDiscount, isDeduction = true))
                     if (snapshot.odElectricalAccessories > 0) {
                         add(PremiumBreakupItem("Electrical Accessories", snapshot.odElectricalAccessories))
                     }

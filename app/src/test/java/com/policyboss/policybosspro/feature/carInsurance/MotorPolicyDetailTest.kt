@@ -133,6 +133,8 @@ class MotorPolicyDetailTest {
         assertEquals("12733303", details.vehicleInfo.crn)
         assertEquals(1400, details.baseCoverGroup!!.totalAmount)
         assertEquals("- ₹75", details.baseCoverGroup!!.standaloneItem?.formattedAmount)
+        assertTrue(details.baseCoverGroup!!.items.any { it.label == "O.D. Discount" && it.formattedAmount == "- ₹100" })
+        assertTrue(details.baseCoverGroup!!.items.any { it.label == "Garage Benefit Discount" && it.formattedAmount == "- ₹50" })
         assertTrue(details.baseCoverGroup!!.items.any { it.label == "Electrical Accessories" && it.amount == 400 })
         assertTrue(details.baseCoverGroup!!.items.any { it.label == "Non-Electrical Accessories" && it.amount == 225 })
 
