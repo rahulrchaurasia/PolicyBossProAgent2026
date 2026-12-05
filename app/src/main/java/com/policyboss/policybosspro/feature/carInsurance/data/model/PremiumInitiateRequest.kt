@@ -59,6 +59,12 @@ data class PremiumInitiateRequest(
     @SerialName("email") val email: String = "abc@gmail.com",
     @SerialName("crn") val crn: Long = 0,
     /**
+     * Same value as [crn] once a CRN exists; 0 for a variant change. Null is LEFT OUT of the
+     * JSON (first quote, new search).
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("prev_crn") val prevCrn: Long? = null,
+    /**
      * Previous response's `Summary.Request_Unique_Id`. Null is LEFT OUT of the JSON (new search,
      * variant change); the app Json sends nulls explicitly, hence [EncodeDefault.Mode.NEVER].
      */

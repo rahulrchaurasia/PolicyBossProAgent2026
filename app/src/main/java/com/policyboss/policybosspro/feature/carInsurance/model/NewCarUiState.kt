@@ -252,6 +252,11 @@ data class NewCarUiState(
     /** `crn` sent with the next premium_initiate; 0 = new customer. */
     val requestCrn: Long = 0,
     /**
+     * True after a results-screen variant change until a new CRN arrives: that premium_initiate
+     * sends `prev_crn` 0 (a first quote or new search leaves `prev_crn` out).
+     */
+    val isVariantRestart: Boolean = false,
+    /**
      * `search_reference_number` sent with the next premium_initiate: the latest response's
      * Request_Unique_Id (a new one comes back on every call); blank = left out.
      */

@@ -48,6 +48,11 @@ data class PremiumInitiateInput(
      * otherwise the CRN from the previous premium_initiate response is reused.
      */
     val crn: Long = 0,
+    /**
+     * `prev_crn`: same as [crn] once a CRN exists; 0 for a variant change; null = left out
+     * (first quote, new search).
+     */
+    val prevCrn: Long? = null,
     /** `search_reference_number`: the latest response's SRN; blank = field left out. */
     val searchReferenceNumber: String = ""
 )
@@ -137,6 +142,11 @@ fun NewCarUiState.toPremiumInitiateInput(vehicle: VehicleInfoDomain): PremiumIni
                 ?.ifBlank { "0" } ?: "0"
         },
         crn = requestCrn,
+        prevCrn = when {
+            requestCrn > 0L -> requestCrn
+            isVariantRestart -> 0L
+            else -> null
+        },
         searchReferenceNumber = requestSearchReference
     )
 

@@ -178,6 +178,7 @@ class NewCarViewModel @Inject constructor(
                 // New search = new customer
                 crnNumber = "",
                 requestCrn = 0,
+                isVariantRestart = false,
                 requestSearchReference = "",
                 isEditingFromResults = false
             )
@@ -1042,6 +1043,7 @@ class NewCarViewModel @Inject constructor(
                                 premiumPollStatus = current.premiumPollStatus,
                                 crnNumber = current.crnNumber,
                                 requestCrn = current.requestCrn,
+                                isVariantRestart = current.isVariantRestart,
                                 requestSearchReference = current.requestSearchReference
                             )
                         } else {
@@ -1480,6 +1482,7 @@ class NewCarViewModel @Inject constructor(
                 validationAlert = null,
                 // Edit flow (and a retry of the same request) keeps the customer's CRN and SRN
                 requestCrn = if (it.isEditingFromResults || isRetry) it.requestCrn else 0,
+                isVariantRestart = if (it.isEditingFromResults || isRetry) it.isVariantRestart else false,
                 requestSearchReference = if (it.isEditingFromResults || isRetry) it.requestSearchReference else ""
             )
         }
@@ -1841,9 +1844,11 @@ class NewCarViewModel @Inject constructor(
                 exShowroomPrice = item.exShowroomPrice,
                 selectedVariant = DropdownOption(item.variantId, item.displayLabel),
                 carDetailsSummary = buildCarDetailsSummary(it.make, it.model, item.variantName, it.fuel, item.cubicCapacity),
-                // A different variant is priced as a new customer: crn 0 and no SRN, then the new ones
+                // A different variant is priced as a new customer: crn 0, prev_crn 0 and no SRN,
+                // then the new ones
                 crnNumber = "",
                 requestCrn = 0,
+                isVariantRestart = true,
                 requestSearchReference = ""
             )
         }

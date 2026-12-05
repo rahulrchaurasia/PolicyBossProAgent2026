@@ -46,6 +46,9 @@ fun buildPremiumInitiateRequest(
         // 0 for a new search or a variant change; otherwise the CRN of the previous response
         // (results-screen re-quotes and the Edit flow keep the same customer)
         crn = input.crn,
+        // = crn once a CRN exists (re-quotes, filters, Edit); 0 for a variant change;
+        // left out for a first quote / new search
+        prevCrn = input.prevCrn,
         // Same rules as crn: left out for a new search / variant change, else the latest SRN
         searchReferenceNumber = input.searchReferenceNumber.ifBlank { null },
         vehicleId = vehicle.variantId.toIntOrZero(),

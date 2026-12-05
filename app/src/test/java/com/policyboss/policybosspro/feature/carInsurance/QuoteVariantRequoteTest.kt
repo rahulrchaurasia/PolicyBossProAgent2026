@@ -442,6 +442,52 @@ class QuoteVariantRequoteTest {
         assertEquals(listOf(null, "SRN-A", null), repo.sentSrns())
     }
 
+    /** The `prev_crn` of every premium_initiate request; null = key left out. */
+    private fun FakeCarInsuranceRepository.sentPrevCrns(): List<JsonPrimitive?> = premiumInitiateInputs.map { input ->
+        val request = buildPremiumInitiateRequest(input, ssId = "150253", appVersion = "test", today = LocalDate.of(2026, 11, 27))
+        val json = testJson.encodeToJsonElement(PremiumInitiateRequest.serializer(), request).jsonObject
+        json["prev_crn"] as JsonPrimitive?
+    }
+
+    @Test
+    fun `prev_crn is left out until a CRN exists, then sent on re-quotes and Edit`() = runTest {
+        val repo = crnRepository("12738599", "12738599", "12738599", "12750000")
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        vm.requoteWithNoCpa()
+        advanceUntilIdle()
+        vm.onAction(NewCarAction.OnEditVehicleClick)
+        vm.onAction(NewCarAction.OnGetQuotesClick)
+        advanceUntilIdle()
+        // New car number = new customer: crn 0, so no prev_crn
+        vm.initForMode(entryMode = CarEntryMode.WITH_CAR_NUMBER, carNumber = "MH01-0197")
+        advanceUntilIdle()
+        vm.onAction(NewCarAction.OnGetQuotesClick)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(null, JsonPrimitive(12738599), JsonPrimitive(12738599), null),
+            repo.sentPrevCrns()
+        )
+    }
+
+    @Test
+    fun `variant change sends prev_crn 0 and the next re-quote sends the new CRN`() = runTest {
+        val repo = crnRepository("12738599", "12740001")
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+
+        vm.onAction(NewCarAction.OnVariantSelected(DropdownOption("6917", "HTK PLUS 1.5 MT (1493CC)")))
+        vm.onAction(NewCarAction.OnConfirmQuotePopup)
+        advanceUntilIdle()
+        vm.requoteWithNoCpa()
+        advanceUntilIdle()
+
+        assertEquals(listOf(JsonPrimitive(0), JsonPrimitive(0), JsonPrimitive(12740001)), repo.sentCrns())
+        // First quote: left out; variant change: 0 (sent); then the new CRN
+        assertEquals(listOf(null, JsonPrimitive(0), JsonPrimitive(12740001)), repo.sentPrevCrns())
+    }
+
     @Test
     fun `real premium_initiate Summary feeds crn and search_reference_number into the next request`() = runTest {
         // Summary exactly as the live API returns it
@@ -468,9 +514,11 @@ class QuoteVariantRequoteTest {
         // First hit: crn 0, no search_reference_number key at all
         assertEquals(JsonPrimitive(0), bodies[0]["crn"])
         assertFalse(bodies[0].containsKey("search_reference_number"))
+        assertFalse(bodies[0].containsKey("prev_crn"))
         // Next hit: both copied from Summary; crn stays a JSON number
         assertEquals(JsonPrimitive(12738599), bodies[1]["crn"])
         assertFalse(bodies[1].getValue("crn").jsonPrimitive.isString)
+        assertEquals(JsonPrimitive(12738599), bodies[1]["prev_crn"])
         assertEquals(
             JsonPrimitive("SRN-AOJX0YKN-DWLM-XXB2-KTEL-5A2GOGC075PD_21135900"),
             bodies[1]["search_reference_number"]
