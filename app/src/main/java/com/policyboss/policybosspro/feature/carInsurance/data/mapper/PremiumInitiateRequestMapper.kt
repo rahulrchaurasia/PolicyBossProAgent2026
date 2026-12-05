@@ -5,6 +5,7 @@ import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumIniti
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumInitiateRequest.Companion.NO
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumInitiateRequest.Companion.YES
 import com.policyboss.policybosspro.feature.carInsurance.model.OwnershipType
+import com.policyboss.policybosspro.feature.carInsurance.model.PolicyType
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumInitiateInput
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumInitiateResult
 import kotlinx.serialization.json.JsonArray
@@ -39,6 +40,8 @@ fun buildPremiumInitiateRequest(
     // Break-in: previous policy expiry is before today
     val isBreakin = isPolicyExpired(expiryDate, today).yesNo()
 
+    val isTpRequote = input.policyType == PolicyType.TP_ONLY && input.crn > 0L
+
     return PremiumInitiateRequest(
         // 0 for a new search or a variant change; otherwise the CRN of the previous response
         // (results-screen re-quotes and the Edit flow keep the same customer)
@@ -60,7 +63,13 @@ fun buildPremiumInitiateRequest(
         vehicleNcbCurrent = input.ncbPercent.filter { it.isDigit() }.ifBlank { "0" },
         isClaimExists = input.hasClaim.yesNo(),
         isPaOd = if (input.ownershipType == OwnershipType.COMPANY) NO else input.isPaOd.yesNo(),
-        paOwnerDriverSi = if (input.ownershipType == OwnershipType.COMPANY || !input.isPaOd) 0 else input.paOwnerDriverSi,
+        paOwnerDriverSi = if (input.crn == 0L) {
+            1_500_000
+        } else if (input.ownershipType == OwnershipType.COMPANY || !input.isPaOd) {
+            0
+        } else {
+            input.paOwnerDriverSi
+        },
         isLlpd = input.isLlpd.yesNo(),
         isAntitheftFit = input.isAntitheftFit.yesNo(),
         isGarageBenefit = input.isGarageBenefit.yesNo(),
@@ -83,12 +92,18 @@ fun buildPremiumInitiateRequest(
         firstName = name.first,
         middleName = name.middle,
         lastName = name.last,
-        ssId = ssId.ifBlank { "0" },
+        ssId = ssId.toIntOrZero(),
+        subFbaId = 0,
         appVersion = appVersion,
         vehicleInsuranceSubtype = input.policyType.apiSubtype,
         isBreakin = isBreakin,
         // Expiry date is only filled when "Do you have existing policy?" is Yes
         isPolicyExist = expiryDate.isNotBlank().yesNo(),
+        isTpPolicyExists = NO,
+        isLlEmp = if (isTpRequote) NO else null,
+        isRecommendedVehicle = if (isTpRequote) NO else null,
+        pospErpId = if (isTpRequote) "" else null,
+        quoteOdDiscount = if (isTpRequote) "0" else null,
         chassisNumber = premium.chassisNumber,
         enginNumber = premium.engineNumber,
         isFastlaneManufacture = premium.isFastlaneManufacture.yesNo(),

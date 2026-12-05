@@ -103,7 +103,10 @@ class PremiumInitiateRequestMapperTest {
         assertEquals("", request.middleName)
         assertEquals("PAWAR", request.lastName)
         assertEquals("VIJAYKUMAR PAWAR", request.customerName)
-        assertEquals("150253", request.ssId)
+        assertEquals(150253, request.ssId)
+        assertEquals(0, request.subFbaId)
+        assertEquals("no", request.isTpPolicyExists)
+        assertEquals(1_500_000, request.paOwnerDriverSi)
         assertEquals("policyboss-1.5.6.1", request.appVersion)
         assertEquals("1CH_0TP", request.vehicleInsuranceSubtype)
         assertEquals("MA3EWDE1S00330077", request.chassisNumber)
@@ -128,7 +131,15 @@ class PremiumInitiateRequestMapperTest {
 
         assertEquals(6917, json.getValue("vehicle_id").jsonPrimitive.int)
         assertEquals(true, json.getValue("vehicle_ncb_current").jsonPrimitive.isString)
-        assertEquals(0, json.getValue("pa_owner_driver_si").jsonPrimitive.int)
+        assertEquals(0, json.getValue("crn").jsonPrimitive.int)
+        assertEquals(1_500_000, json.getValue("pa_owner_driver_si").jsonPrimitive.int)
+        assertEquals(150253, json.getValue("ss_id").jsonPrimitive.int)
+        assertEquals(false, json.getValue("ss_id").jsonPrimitive.isString)
+        assertEquals(0, json.getValue("sub_fba_id").jsonPrimitive.int)
+        assertEquals(false, json.getValue("sub_fba_id").jsonPrimitive.isString)
+        assertEquals(0, json.getValue("fba_id").jsonPrimitive.int)
+        assertEquals(false, json.getValue("fba_id").jsonPrimitive.isString)
+        assertEquals("no", json.getValue("is_tp_policy_exists").jsonPrimitive.content)
         assertEquals("yes", json.getValue("is_bundle_cpa_rsa").jsonPrimitive.content)
         assertEquals("no", json.getValue("is_zextra_payment_done").jsonPrimitive.content)
         assertEquals("yes", json.getValue("is_opted_standalone_cpa").jsonPrimitive.content)
@@ -298,7 +309,7 @@ class PremiumInitiateRequestMapperTest {
         val zextra = od(com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption.ZEXTRA_SWITCH)
         assertEquals("yes", zextra.isBundleCpaRsa)
         assertEquals("no", zextra.isPaOd)
-        assertEquals(0, zextra.paOwnerDriverSi)
+        assertEquals(1_500_000, zextra.paOwnerDriverSi)
         assertEquals("yes", zextra.isOptedStandaloneCpa)
 
         val insurer = od(com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption.INSURER_CPA)
@@ -310,7 +321,7 @@ class PremiumInitiateRequestMapperTest {
         val noCpa = od(com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption.NO_CPA)
         assertEquals("no", noCpa.isBundleCpaRsa)
         assertEquals("no", noCpa.isPaOd)
-        assertEquals(0, noCpa.paOwnerDriverSi)
+        assertEquals(1_500_000, noCpa.paOwnerDriverSi)
         assertEquals("no", noCpa.isOptedStandaloneCpa)
     }
 
@@ -378,10 +389,10 @@ class PremiumInitiateRequestMapperTest {
         assertEquals("no", defaultZextra.isZextraPaymentDone)
         assertEquals("no", defaultZextra.addonApplied)
         assertEquals("no", defaultZextra.isPaOd)
-        assertEquals(0, defaultZextra.paOwnerDriverSi)
+        assertEquals(1_500_000, defaultZextra.paOwnerDriverSi)
         assertEquals("0", defaultZextra.paPaidDriverSi)
 
-        // Zextra Switch with Paid Driver PA + Add-ons
+        // Zextra Switch with Paid Driver PA + Add-ons (first hit crn == 0)
         val zextraWithPaidDriverAndAddon = build(
             formState {
                 copy(
@@ -394,7 +405,7 @@ class PremiumInitiateRequestMapperTest {
         )
         assertEquals("yes", zextraWithPaidDriverAndAddon.isBundleCpaRsa)
         assertEquals("no", zextraWithPaidDriverAndAddon.isPaOd)
-        assertEquals(0, zextraWithPaidDriverAndAddon.paOwnerDriverSi)
+        assertEquals(1_500_000, zextraWithPaidDriverAndAddon.paOwnerDriverSi)
         assertEquals("yes", zextraWithPaidDriverAndAddon.isOptedStandaloneCpa)
         assertEquals("no", zextraWithPaidDriverAndAddon.isZextraPaymentDone)
         assertEquals("100000", zextraWithPaidDriverAndAddon.paPaidDriverSi)
@@ -417,5 +428,39 @@ class PremiumInitiateRequestMapperTest {
         assertEquals("yes", insurerCpa.isOptedStandaloneCpa)
         assertEquals("no", insurerCpa.isZextraPaymentDone)
         assertEquals("100000", insurerCpa.paPaidDriverSi)
+    }
+
+    @Test
+    fun `TP requote with crn greater than 0 includes is_ll_emp, is_recommended_vehicle, posp_erp_id and quote_od_discount`() {
+        val tpState = formState {
+            copy(
+                policyType = PolicyType.TP_ONLY,
+                premiumInitiate = com.policyboss.policybosspro.feature.carInsurance.model.PremiumInitiateResult(
+                    crn = "12741652",
+                    requestUniqueId = "SRN-12741652"
+                )
+            )
+        }
+        val tpRequote = buildPremiumInitiateRequest(
+            input = tpState.toPremiumInitiateInput(vehicle).copy(crn = 12741652L),
+            ssId = "150253",
+            appVersion = "policyboss-1.5.6.1",
+            today = today
+        )
+        val json = testJson.encodeToJsonElement(PremiumInitiateRequest.serializer(), tpRequote).jsonObject
+        assertEquals("0CH_1TP", json.getValue("vehicle_insurance_subtype").jsonPrimitive.content)
+        assertEquals(12741652L, json.getValue("crn").jsonPrimitive.content.toLong())
+        assertEquals("no", json.getValue("is_ll_emp").jsonPrimitive.content)
+        assertEquals("no", json.getValue("is_recommended_vehicle").jsonPrimitive.content)
+        assertEquals("", json.getValue("posp_erp_id").jsonPrimitive.content)
+        assertEquals("0", json.getValue("quote_od_discount").jsonPrimitive.content)
+
+        // First hit (crn == 0) omits those 4 keys
+        val tpFirstHit = build(formState { copy(policyType = PolicyType.TP_ONLY) })
+        val firstJson = testJson.encodeToJsonElement(PremiumInitiateRequest.serializer(), tpFirstHit).jsonObject
+        assertEquals(false, firstJson.containsKey("is_ll_emp"))
+        assertEquals(false, firstJson.containsKey("is_recommended_vehicle"))
+        assertEquals(false, firstJson.containsKey("posp_erp_id"))
+        assertEquals(false, firstJson.containsKey("quote_od_discount"))
     }
 }

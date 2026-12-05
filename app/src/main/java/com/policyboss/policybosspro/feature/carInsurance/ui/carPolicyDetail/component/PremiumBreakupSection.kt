@@ -49,10 +49,10 @@ fun PremiumBreakupSection(
     breakupDetails: PolicyBreakupDetails,
     modifier: Modifier = Modifier
 ) {
-    // Track expanded state for accordions (default open for primary covers)
-    val expandedStates = remember {
+    // Track expanded state for accordions (collapsed for Base Cover when OD is N/A)
+    val expandedStates = remember(breakupDetails.baseCoverGroup?.totalAmountDisplayOverride) {
         mutableStateMapOf(
-            "base_cover" to true,
+            "base_cover" to (breakupDetails.baseCoverGroup?.totalAmountDisplayOverride == null),
             "third_party" to true,
             "bundle" to true,
             "addons" to false
@@ -213,6 +213,17 @@ fun PremiumBreakupSection(
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 color = AppColors.TextPrimary
+            )
+        }
+
+        if (breakupDetails.showNoPaDisclaimer) {
+            Text(
+                text = "*By not choosing PA, you agree to either already having a PA cover of 15 Lakhs, or not a valid driving license.",
+                fontSize = 12.sp,
+                color = Color(0xFFFF2B2B),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp)
             )
         }
     }
