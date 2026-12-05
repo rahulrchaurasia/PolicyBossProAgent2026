@@ -36,7 +36,8 @@ data class PremiumInitiateInput(
     val nonElectricalAccessory: Int = 0,
     val vehicleExpectedIdv: Int = 0,
     val addonApplied: Boolean = false,
-    val zdNoOfClaim: String = "",
+    /** Zero Dep claim limit: "1", "2", "Unlimited", or "0" when Zero Dep is not selected. */
+    val zdNoOfClaim: String = "0",
     val isAntitheftFit: Boolean = false,
     val isGarageBenefit: Boolean = false,
     val payAsYouDrive: Boolean = false,
@@ -112,7 +113,7 @@ fun NewCarUiState.toPremiumInitiateInput(vehicle: VehicleInfoDomain): PremiumIni
         ) {
             appliedQuoteFilter.selectedZeroDepClaimLimit.shortLabel
         } else {
-            ""
+            "0"
         },
         isAntitheftFit = if (isTpOnlyFilter) false else appliedQuoteFilter.antiTheftDevice,
         isGarageBenefit = if (isTpOnlyFilter) false else appliedQuoteFilter.garageBenefit,

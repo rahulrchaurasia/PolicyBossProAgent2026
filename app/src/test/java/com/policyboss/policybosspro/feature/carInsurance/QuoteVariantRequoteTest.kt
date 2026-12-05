@@ -1087,4 +1087,205 @@ class QuoteVariantRequoteTest {
         assertEquals(1_500_000, input.paOwnerDriverSi)
         assertEquals(callsBefore + listOf("initiate", "summary", "list"), repo.quoteApiCalls)
     }
+
+    // ==========================================
+    // RoadSide Assistance <-> Zextra Switch (mutually exclusive)
+    // ==========================================
+
+    private val rsa = "addon_road_assist_cover"
+    private val otherAddOns = listOf("addon_zero_dep_cover", "addon_engine_protector_cover", "addon_key_lock_cover")
+
+    /** [idvRepository] that records save_user_data add-on saves and can fail the next save. */
+    private inner class RsaRepository : FakeCarInsuranceRepository(
+        fuelVariants = { _, _ -> Resource.Success(seltosCatalog) },
+        premiumQuotes = { srn -> Resource.Success(samplePremiumQuoteList(srn).copy(minIdv = 300_000, maxIdv = 500_000)) }
+    ) {
+        val addOnSaves = mutableListOf<Set<String>>()
+        var failNextSave = false
+
+        override suspend fun getCarQuotes(request: CarQuoteRequest): Resource<CarQuoteResponse> =
+            error("car-number journey must not call getCarQuotes")
+
+        override suspend fun saveAddonFilter(searchReferenceNumber: String, selectedAddOnIds: Set<String>): Resource<Long> {
+            if (failNextSave) {
+                failNextSave = false
+                return Resource.Error("save failed")
+            }
+            addOnSaves += selectedAddOnIds
+            return Resource.Success(1L)
+        }
+    }
+
+    private suspend fun kotlinx.coroutines.test.TestScope.openOdOnlyResults(vm: NewCarViewModel) {
+        vm.initForMode(entryMode = CarEntryMode.WITH_CAR_NUMBER, carNumber = "RJ14-1234")
+        advanceUntilIdle()
+        vm.onAction(NewCarAction.SelectPolicyType(PolicyType.OD_ONLY))
+        vm.onAction(NewCarAction.OnExistingPolicyToggle(false))
+        vm.onAction(NewCarAction.OnTpInsurerSelected(DropdownOption("ACKO", "Acko General Insurance")))
+        advanceUntilIdle()
+        vm.onAction(NewCarAction.OnGetQuotesClick)
+        advanceUntilIdle()
+        vm.onAction(NewCarAction.OnQuoteNavigationHandled)
+    }
+
+    private fun applyRsaPlusThree(vm: NewCarViewModel) {
+        (otherAddOns + rsa).forEach { vm.onAction(NewCarAction.OnToggleDraftAddOn(it)) }
+        vm.onAction(NewCarAction.ApplyFilter)
+    }
+
+    private fun kotlinx.coroutines.test.TestScope.assertRsaTurnsZextraOff(vm: NewCarViewModel, repo: RsaRepository) {
+        assertEquals(CpaCoverageOption.ZEXTRA_SWITCH, vm.uiState.value.cpaCoverageOption)
+        assertTrue(repo.premiumInitiateInputs.last().isBundleCpaRsa)
+
+        applyRsaPlusThree(vm)
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertEquals(CpaCoverageOption.NO_CPA, state.cpaCoverageOption)
+        assertFalse(state.isZextraBundleEnabled)
+        assertNull(state.activeQuotePopup)
+        assertEquals((otherAddOns + rsa).toSet(), state.appliedQuoteFilter.selectedAddOnIds)
+        assertEquals((otherAddOns + rsa).toSet(), repo.addOnSaves.last())
+        assertFalse(repo.premiumInitiateInputs.last().isBundleCpaRsa)
+    }
+
+    @Test
+    fun `Comprehensive - applying RSA with 3 add-ons turns Zextra off to No CPA and keeps all 4`() = runTest {
+        val repo = RsaRepository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        assertRsaTurnsZextraOff(vm, repo)
+    }
+
+    @Test
+    fun `OD Only - applying RSA with 3 add-ons turns Zextra off to No CPA and keeps all 4`() = runTest {
+        val repo = RsaRepository()
+        val vm = NewCarViewModel(repo)
+        openOdOnlyResults(vm)
+        assertTrue(vm.uiState.value.isOdOnlyFilter)
+        assertRsaTurnsZextraOff(vm, repo)
+    }
+
+    @Test
+    fun `applying add-ons without RSA keeps Zextra on`() = runTest {
+        val repo = RsaRepository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        otherAddOns.forEach { vm.onAction(NewCarAction.OnToggleDraftAddOn(it)) }
+        vm.onAction(NewCarAction.ApplyFilter)
+        advanceUntilIdle()
+        assertEquals(CpaCoverageOption.ZEXTRA_SWITCH, vm.uiState.value.cpaCoverageOption)
+        assertTrue(repo.premiumInitiateInputs.last().isBundleCpaRsa)
+    }
+
+    @Test
+    fun `RSA with Owner Driver PA in one Apply resolves to Insurer CPA`() = runTest {
+        val repo = RsaRepository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        vm.onAction(NewCarAction.OnToggleDraftAddOn(rsa))
+        vm.onAction(NewCarAction.OnToggleDraftLiabilityCover("owner_driver_pa"))
+        vm.onAction(NewCarAction.ApplyFilter)
+        advanceUntilIdle()
+        assertEquals(CpaCoverageOption.INSURER_CPA, vm.uiState.value.cpaCoverageOption)
+        assertFalse(repo.premiumInitiateInputs.last().isBundleCpaRsa)
+    }
+
+    @Test
+    fun `Insurer CPA - applying RSA keeps Insurer CPA`() = runTest {
+        val repo = RsaRepository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.INSURER_CPA))
+        advanceUntilIdle()
+        applyRsaPlusThree(vm)
+        advanceUntilIdle()
+        assertEquals(CpaCoverageOption.INSURER_CPA, vm.uiState.value.cpaCoverageOption)
+        assertTrue(vm.uiState.value.appliedQuoteFilter.selectedAddOnIds.contains(rsa))
+    }
+
+    @Test
+    fun `turning Zextra on unticks only RSA, saves add-ons, then re-quotes with bundle yes`() = runTest {
+        val repo = RsaRepository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.INSURER_CPA))
+        advanceUntilIdle()
+        applyRsaPlusThree(vm)
+        advanceUntilIdle()
+        val savesBefore = repo.addOnSaves.size
+
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.ZEXTRA_SWITCH))
+        assertEquals(QuotePopup.ZextraBundleConsent, vm.uiState.value.activeQuotePopup)
+        vm.onAction(NewCarAction.OnConfirmQuotePopup)
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertEquals(CpaCoverageOption.ZEXTRA_SWITCH, state.cpaCoverageOption)
+        assertTrue(state.isZextraBundleEnabled)
+        assertEquals(otherAddOns.toSet(), state.appliedQuoteFilter.selectedAddOnIds)
+        assertEquals(otherAddOns.toSet(), state.draftQuoteFilter.selectedAddOnIds)
+        assertEquals(savesBefore + 1, repo.addOnSaves.size)
+        assertEquals(otherAddOns.toSet(), repo.addOnSaves.last())
+        val input = repo.premiumInitiateInputs.last()
+        assertTrue(input.isBundleCpaRsa)
+        assertFalse(input.isPaOd)
+    }
+
+    @Test
+    fun `No CPA with RSA - turning Zextra on unticks RSA and sends bundle yes`() = runTest {
+        val repo = RsaRepository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        applyRsaPlusThree(vm) // Zextra -> No CPA
+        advanceUntilIdle()
+        assertEquals(CpaCoverageOption.NO_CPA, vm.uiState.value.cpaCoverageOption)
+
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.ZEXTRA_SWITCH))
+        vm.onAction(NewCarAction.OnConfirmQuotePopup)
+        advanceUntilIdle()
+
+        assertEquals(CpaCoverageOption.ZEXTRA_SWITCH, vm.uiState.value.cpaCoverageOption)
+        assertEquals(otherAddOns.toSet(), vm.uiState.value.appliedQuoteFilter.selectedAddOnIds)
+        assertTrue(repo.premiumInitiateInputs.last().isBundleCpaRsa)
+    }
+
+    @Test
+    fun `dismissing the Zextra consent keeps RSA and makes no API calls`() = runTest {
+        val repo = RsaRepository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        applyRsaPlusThree(vm)
+        advanceUntilIdle()
+        val callsBefore = repo.quoteApiCalls.size
+        val savesBefore = repo.addOnSaves.size
+
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.ZEXTRA_SWITCH))
+        vm.onAction(NewCarAction.OnDismissQuotePopup)
+        advanceUntilIdle()
+
+        assertEquals(CpaCoverageOption.NO_CPA, vm.uiState.value.cpaCoverageOption)
+        assertTrue(vm.uiState.value.appliedQuoteFilter.selectedAddOnIds.contains(rsa))
+        assertEquals(callsBefore, repo.quoteApiCalls.size)
+        assertEquals(savesBefore, repo.addOnSaves.size)
+    }
+
+    @Test
+    fun `failed add-on save when turning Zextra on restores the toggle and re-ticks RSA`() = runTest {
+        val repo = RsaRepository()
+        val vm = NewCarViewModel(repo)
+        openResults(vm)
+        applyRsaPlusThree(vm)
+        advanceUntilIdle()
+
+        repo.failNextSave = true
+        vm.onAction(NewCarAction.OnSelectCpaCoverageOption(CpaCoverageOption.ZEXTRA_SWITCH))
+        vm.onAction(NewCarAction.OnConfirmQuotePopup)
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertEquals(CpaCoverageOption.NO_CPA, state.cpaCoverageOption)
+        assertFalse(state.isZextraBundleEnabled)
+        assertEquals((otherAddOns + rsa).toSet(), state.appliedQuoteFilter.selectedAddOnIds)
+    }
 }
