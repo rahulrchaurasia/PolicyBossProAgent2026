@@ -59,6 +59,12 @@ data class PremiumInitiateRequest(
     @SerialName("email") val email: String = "abc@gmail.com",
     @SerialName("crn") val crn: Long = 0,
     /**
+     * Same value as [crn] once a CRN exists; 0 for a variant change. Null is LEFT OUT of the
+     * JSON (first quote, new search).
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("prev_crn") val prevCrn: Long? = null,
+    /**
      * Previous response's `Summary.Request_Unique_Id`. Null is LEFT OUT of the JSON (new search,
      * variant change); the app Json sends nulls explicitly, hence [EncodeDefault.Mode.NEVER].
      */
@@ -106,7 +112,7 @@ data class PremiumInitiateRequest(
     @SerialName("is_fastlane_registration") val isFastlaneRegistration: String,
     @SerialName("visitor_id") val visitorId: String = "",
     @SerialName("addon_applied") val addonApplied: String = NO,
-    @SerialName("zd_no_of_claim") val zdNoOfClaim: String = "",
+    @SerialName("zd_no_of_claim") val zdNoOfClaim: String = "0",
     @SerialName("vehicle_expected_idv") val vehicleExpectedIdv: Int = 0,
     @SerialName("pa_unnamed_passenger_si") val paUnnamedPassengerSi: String = "0",
     @SerialName("voluntary_deductible") val voluntaryDeductible: String = "0",

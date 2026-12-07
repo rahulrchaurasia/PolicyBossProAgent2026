@@ -189,6 +189,9 @@ data class QuoteFilterState(
 object MotorQuoteFilterData {
     const val ZERO_DEP_ADDON_ID = "addon_zero_dep_cover"
 
+    /** RoadSide Assistance: already part of the Zextra bundle (CPA + RSA), so the two never stay on together. */
+    const val ROAD_ASSIST_ADDON_ID = "addon_road_assist_cover"
+
     val addOnItems = listOf(
         AddOnFilterItem(
             id = "addon_zero_dep_cover",

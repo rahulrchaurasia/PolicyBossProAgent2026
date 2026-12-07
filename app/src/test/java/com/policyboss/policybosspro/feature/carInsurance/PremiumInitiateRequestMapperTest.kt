@@ -14,6 +14,7 @@ import com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiState
 import com.policyboss.policybosspro.feature.carInsurance.model.OwnershipType
 import com.policyboss.policybosspro.feature.carInsurance.model.PolicyType
 import com.policyboss.policybosspro.feature.carInsurance.model.toPremiumInitiateInput
+import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.ZeroDepClaimLimit
 import com.policyboss.policybosspro.ui.components.dropDown.DropdownOption
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.JsonPrimitive
@@ -463,5 +464,32 @@ class PremiumInitiateRequestMapperTest {
         assertEquals(false, firstJson.containsKey("is_recommended_vehicle"))
         assertEquals(false, firstJson.containsKey("posp_erp_id"))
         assertEquals(false, firstJson.containsKey("quote_od_discount"))
+    }
+
+    @Test
+    fun `zd_no_of_claim follows the Zero Dep claim limit and is 0 when Zero Dep is not selected`() {
+        fun zdFor(addOns: Set<String>, limit: ZeroDepClaimLimit = ZeroDepClaimLimit.ONE_CLAIM): String {
+            val request = build(
+                formState {
+                    copy(
+                        appliedQuoteFilter = appliedQuoteFilter.copy(
+                            selectedAddOnIds = addOns,
+                            selectedZeroDepClaimLimit = limit
+                        )
+                    )
+                }
+            )
+            return request.zdNoOfClaim
+        }
+        val zeroDep = setOf("addon_zero_dep_cover")
+
+        assertEquals("1", zdFor(zeroDep, ZeroDepClaimLimit.ONE_CLAIM))
+        assertEquals("2", zdFor(zeroDep, ZeroDepClaimLimit.TWO_CLAIMS))
+        assertEquals("Unlimited", zdFor(zeroDep, ZeroDepClaimLimit.UNLIMITED_CLAIMS))
+        // Zero Dep not ticked: "0", even if another add-on or a claim limit is set
+        assertEquals("0", zdFor(emptySet()))
+        assertEquals("0", zdFor(setOf("addon_road_assist_cover"), ZeroDepClaimLimit.UNLIMITED_CLAIMS))
+        // Default form state (no filter touched)
+        assertEquals("0", build().zdNoOfClaim)
     }
 }

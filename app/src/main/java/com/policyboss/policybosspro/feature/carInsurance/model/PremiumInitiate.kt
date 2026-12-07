@@ -36,7 +36,8 @@ data class PremiumInitiateInput(
     val nonElectricalAccessory: Int = 0,
     val vehicleExpectedIdv: Int = 0,
     val addonApplied: Boolean = false,
-    val zdNoOfClaim: String = "",
+    /** Zero Dep claim limit: "1", "2", "Unlimited", or "0" when Zero Dep is not selected. */
+    val zdNoOfClaim: String = "0",
     val isAntitheftFit: Boolean = false,
     val isGarageBenefit: Boolean = false,
     val payAsYouDrive: Boolean = false,
@@ -48,6 +49,11 @@ data class PremiumInitiateInput(
      * otherwise the CRN from the previous premium_initiate response is reused.
      */
     val crn: Long = 0,
+    /**
+     * `prev_crn`: same as [crn] once a CRN exists; 0 for a variant change; null = left out
+     * (first quote, new search).
+     */
+    val prevCrn: Long? = null,
     /** `search_reference_number`: the latest response's SRN; blank = field left out. */
     val searchReferenceNumber: String = ""
 )
@@ -107,7 +113,7 @@ fun NewCarUiState.toPremiumInitiateInput(vehicle: VehicleInfoDomain): PremiumIni
         ) {
             appliedQuoteFilter.selectedZeroDepClaimLimit.shortLabel
         } else {
-            ""
+            "0"
         },
         isAntitheftFit = if (isTpOnlyFilter) false else appliedQuoteFilter.antiTheftDevice,
         isGarageBenefit = if (isTpOnlyFilter) false else appliedQuoteFilter.garageBenefit,
@@ -137,6 +143,11 @@ fun NewCarUiState.toPremiumInitiateInput(vehicle: VehicleInfoDomain): PremiumIni
                 ?.ifBlank { "0" } ?: "0"
         },
         crn = requestCrn,
+        prevCrn = when {
+            requestCrn > 0L -> requestCrn
+            isVariantRestart -> 0L
+            else -> null
+        },
         searchReferenceNumber = requestSearchReference
     )
 

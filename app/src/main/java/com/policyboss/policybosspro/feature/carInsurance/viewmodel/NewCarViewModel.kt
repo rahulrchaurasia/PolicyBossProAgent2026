@@ -178,6 +178,7 @@ class NewCarViewModel @Inject constructor(
                 // New search = new customer
                 crnNumber = "",
                 requestCrn = 0,
+                isVariantRestart = false,
                 requestSearchReference = "",
                 isEditingFromResults = false
             )
@@ -1036,6 +1037,7 @@ class NewCarViewModel @Inject constructor(
                                 premiumPollStatus = current.premiumPollStatus,
                                 crnNumber = current.crnNumber,
                                 requestCrn = current.requestCrn,
+                                isVariantRestart = current.isVariantRestart,
                                 requestSearchReference = current.requestSearchReference
                             )
                         } else {
@@ -1320,7 +1322,7 @@ class NewCarViewModel @Inject constructor(
                     val wasOwnerDriverPaChecked =
                         current.appliedQuoteFilter.selectedLiabilityCoverIds.contains("owner_driver_pa")
                     val isOwnerDriverPaChecked = liabilityCovers.contains("owner_driver_pa")
-                    val resolvedCpa = if (!current.isCompany && !current.isOdOnlyFilter) {
+                    val ownerDriverCpa = if (!current.isCompany && !current.isOdOnlyFilter) {
                         when {
                             isOwnerDriverPaChecked -> CpaCoverageOption.INSURER_CPA
                             wasOwnerDriverPaChecked && !isOwnerDriverPaChecked -> CpaCoverageOption.NO_CPA
@@ -1328,6 +1330,18 @@ class NewCarViewModel @Inject constructor(
                         }
                     } else {
                         current.cpaCoverageOption
+                    }
+                    // RoadSide Assistance is part of the Zextra bundle: applying it (OD Only or
+                    // Comprehensive) turns Zextra off and moves the toggle to No CPA, without a popup.
+                    // The add-ons stay as the agent picked them, RSA included.
+                    val resolvedCpa = if (
+                        ownerDriverCpa == CpaCoverageOption.ZEXTRA_SWITCH &&
+                        !current.isCompany && !current.isTpOnlyFilter &&
+                        finalDraft.selectedAddOnIds.contains(MotorQuoteFilterData.ROAD_ASSIST_ADDON_ID)
+                    ) {
+                        CpaCoverageOption.NO_CPA
+                    } else {
+                        ownerDriverCpa
                     }
                     val resolvedZextra = resolvedCpa == CpaCoverageOption.ZEXTRA_SWITCH
                     val resolvedNotice = when (resolvedCpa) {
@@ -1474,6 +1488,7 @@ class NewCarViewModel @Inject constructor(
                 validationAlert = null,
                 // Edit flow (and a retry of the same request) keeps the customer's CRN and SRN
                 requestCrn = if (it.isEditingFromResults || isRetry) it.requestCrn else 0,
+                isVariantRestart = if (it.isEditingFromResults || isRetry) it.isVariantRestart else false,
                 requestSearchReference = if (it.isEditingFromResults || isRetry) it.requestSearchReference else ""
             )
         }
@@ -1751,14 +1766,15 @@ class NewCarViewModel @Inject constructor(
      */
     private fun saveAddonsAndRequote(
         selectedAddOnIds: Set<String>,
-        immediateScrollToTop: Boolean = false
+        immediateScrollToTop: Boolean = false,
+        trigger: QuoteBundleTrigger = QuoteBundleTrigger.ADDON_CHANGE
     ) {
         if (vehicleInfo == null) return
         val state = _uiState.value
         val searchReference = state.premiumInitiate?.requestUniqueId.orEmpty()
             .ifBlank { state.premiumQuoteList?.searchReferenceNumber.orEmpty() }
         if (searchReference.isBlank()) {
-            runPremiumQuoteBundle(QuoteBundleTrigger.ADDON_CHANGE, immediateScrollToTop = immediateScrollToTop)
+            runPremiumQuoteBundle(trigger, immediateScrollToTop = immediateScrollToTop)
             return
         }
 
@@ -1788,7 +1804,11 @@ class NewCarViewModel @Inject constructor(
             }
             when (saveResult) {
                 // Starts a new bundle (and replaces quoteJob); this save job ends right after
-                is Resource.Success -> runPremiumQuoteBundle(QuoteBundleTrigger.ADDON_CHANGE)
+                is Resource.Success -> {
+                    // Add-ons are saved on the server now: a later rollback must not re-tick them
+                    pendingCpaRollback = pendingCpaRollback?.copy(draftAddOnIds = null, appliedAddOnIds = null)
+                    runPremiumQuoteBundle(trigger)
+                }
                 is Resource.Error -> {
                     isRefreshingQuotesInPlace = false
                     failQuoteFetch(saveResult.message, openResults = false)
@@ -1835,9 +1855,11 @@ class NewCarViewModel @Inject constructor(
                 exShowroomPrice = item.exShowroomPrice,
                 selectedVariant = DropdownOption(item.variantId, item.displayLabel),
                 carDetailsSummary = buildCarDetailsSummary(it.make, it.model, item.variantName, it.fuel, item.cubicCapacity),
-                // A different variant is priced as a new customer: crn 0 and no SRN, then the new ones
+                // A different variant is priced as a new customer: crn 0, prev_crn 0 and no SRN,
+                // then the new ones
                 crnNumber = "",
                 requestCrn = 0,
+                isVariantRestart = true,
                 requestSearchReference = ""
             )
         }
@@ -1869,7 +1891,9 @@ class NewCarViewModel @Inject constructor(
             isZextraBundleEnabled = before.isZextraBundleEnabled,
             cpaNoticeText = before.cpaNoticeText,
             draftLiabilityIds = before.draftQuoteFilter.selectedLiabilityCoverIds,
-            appliedLiabilityIds = before.appliedQuoteFilter.selectedLiabilityCoverIds
+            appliedLiabilityIds = before.appliedQuoteFilter.selectedLiabilityCoverIds,
+            draftAddOnIds = before.draftQuoteFilter.selectedAddOnIds,
+            appliedAddOnIds = before.appliedQuoteFilter.selectedAddOnIds
         )
         _uiState.update { current ->
             val zextraEnabled = option == CpaCoverageOption.ZEXTRA_SWITCH
@@ -1887,11 +1911,23 @@ class NewCarViewModel @Inject constructor(
                     current.draftQuoteFilter.selectedLiabilityCoverIds - "owner_driver_pa"
                 else -> current.draftQuoteFilter.selectedLiabilityCoverIds
             }
+            // Zextra already includes RoadSide Assistance: turning it on unticks only RSA
+            val dropRsa = option == CpaCoverageOption.ZEXTRA_SWITCH
             val updatedDraft = current.draftQuoteFilter.copy(
-                selectedLiabilityCoverIds = updatedLiabilityIds
+                selectedLiabilityCoverIds = updatedLiabilityIds,
+                selectedAddOnIds = if (dropRsa) {
+                    current.draftQuoteFilter.selectedAddOnIds - MotorQuoteFilterData.ROAD_ASSIST_ADDON_ID
+                } else {
+                    current.draftQuoteFilter.selectedAddOnIds
+                }
             )
             val updatedApplied = current.appliedQuoteFilter.copy(
-                selectedLiabilityCoverIds = updatedLiabilityIds
+                selectedLiabilityCoverIds = updatedLiabilityIds,
+                selectedAddOnIds = if (dropRsa) {
+                    current.appliedQuoteFilter.selectedAddOnIds - MotorQuoteFilterData.ROAD_ASSIST_ADDON_ID
+                } else {
+                    current.appliedQuoteFilter.selectedAddOnIds
+                }
             )
             current.copy(
                 cpaCoverageOption = option,
@@ -1910,7 +1946,13 @@ class NewCarViewModel @Inject constructor(
         // Every switch between Zextra Switch, No CPA, and Insurer CPA re-quotes in place via PremiumQuoteBundle.
         val state = _uiState.value
         if (!state.hasQuotesOnScreen()) return
-        runPremiumQuoteBundle(QuoteBundleTrigger.CPA_CHANGE)
+        val addOnsNow = state.appliedQuoteFilter.selectedAddOnIds
+        if (addOnsNow != before.appliedQuoteFilter.selectedAddOnIds) {
+            // RSA was removed for Zextra: save the add-ons first, then premium_initiate
+            saveAddonsAndRequote(addOnsNow, trigger = QuoteBundleTrigger.CPA_CHANGE)
+        } else {
+            runPremiumQuoteBundle(QuoteBundleTrigger.CPA_CHANGE)
+        }
     }
 
     private fun NewCarUiState.hasQuotesOnScreen() = premiumInitiate != null || quotes.isNotEmpty()
@@ -1980,7 +2022,10 @@ class NewCarViewModel @Inject constructor(
         val isZextraBundleEnabled: Boolean,
         val cpaNoticeText: String,
         val draftLiabilityIds: Set<String>,
-        val appliedLiabilityIds: Set<String>
+        val appliedLiabilityIds: Set<String>,
+        /** Null once the add-ons have been saved on the server (nothing to restore then). */
+        val draftAddOnIds: Set<String>? = null,
+        val appliedAddOnIds: Set<String>? = null
     )
 
     private var pendingCpaRollback: CpaRollbackSnapshot? = null
@@ -1994,10 +2039,12 @@ class NewCarViewModel @Inject constructor(
                 isZextraBundleEnabled = snapshot.isZextraBundleEnabled,
                 cpaNoticeText = snapshot.cpaNoticeText,
                 draftQuoteFilter = current.draftQuoteFilter.copy(
-                    selectedLiabilityCoverIds = snapshot.draftLiabilityIds
+                    selectedLiabilityCoverIds = snapshot.draftLiabilityIds,
+                    selectedAddOnIds = snapshot.draftAddOnIds ?: current.draftQuoteFilter.selectedAddOnIds
                 ),
                 appliedQuoteFilter = current.appliedQuoteFilter.copy(
-                    selectedLiabilityCoverIds = snapshot.appliedLiabilityIds
+                    selectedLiabilityCoverIds = snapshot.appliedLiabilityIds,
+                    selectedAddOnIds = snapshot.appliedAddOnIds ?: current.appliedQuoteFilter.selectedAddOnIds
                 )
             )
         }
