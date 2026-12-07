@@ -80,7 +80,7 @@ fun ClaimAndNcbSection(
             }
         }
 
-        // Question: Select NCB
+        // Question: Select NCB (always enabled regardless of hasClaim)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = ncbLabel,
@@ -89,48 +89,23 @@ fun ClaimAndNcbSection(
                 color = AppColors.TextPrimary
             )
 
-            if (hasClaim) {
-                // Read-only container with 0% on neutral fill Color(0xFFF3F4F6) per specification
-                OutlinedTextField(
-                    value = "0%",
-                    onValueChange = {},
-                    readOnly = true,
-                    enabled = false,
-                    textStyle = TextStyle(
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Normal,
-                        color = AppColors.TextPlaceholder
-                    ),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        disabledContainerColor = Color(0xFFF3F4F6),
-                        disabledBorderColor = Color.Transparent,
-                        disabledTextColor = AppColors.TextPlaceholder
-                    ),
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp)
+            if (onNcbClick != null) {
+                ClickableSelectorField(
+                    label = "",
+                    value = selectedNcb?.label ?: ncbOptions.firstOrNull()?.label ?: "0%",
+                    placeholder = "Select NCB",
+                    onClick = onNcbClick,
+                    modifier = Modifier.fillMaxWidth()
                 )
             } else {
-                if (onNcbClick != null) {
-                    ClickableSelectorField(
-                        label = "",
-                        value = selectedNcb?.label ?: ncbOptions.firstOrNull()?.label ?: "0%",
-                        placeholder = "Select NCB",
-                        onClick = onNcbClick,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                } else {
-                    GenericM3Dropdown(
-                        label = "",
-                        items = ncbOptions,
-                        selectedItem = selectedNcb ?: ncbOptions.firstOrNull(),
-                        onItemSelected = onNcbSelected,
-                        placeholder = "Select NCB",
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+                GenericM3Dropdown(
+                    label = "",
+                    items = ncbOptions,
+                    selectedItem = selectedNcb ?: ncbOptions.firstOrNull(),
+                    onItemSelected = onNcbSelected,
+                    placeholder = "Select NCB",
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }

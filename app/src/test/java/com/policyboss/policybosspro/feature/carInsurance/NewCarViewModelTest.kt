@@ -223,15 +223,17 @@ class NewCarViewModelTest {
         vm.onAction(NewCarAction.OnNcbSelected(DropdownOption("25", "25%")))
         assertEquals("25%", vm.uiState.value.selectedNcb?.label)
 
-        // Toggle claim to Yes
+        // Toggle claim to Yes preserves selected NCB and allows selecting any NCB
         vm.onAction(NewCarAction.OnClaimToggle(hasClaim = true))
         assertTrue(vm.uiState.value.hasClaim)
-        assertEquals("0%", vm.uiState.value.selectedNcb?.label)
+        assertEquals("25%", vm.uiState.value.selectedNcb?.label)
 
-        // Toggle claim to No allows custom NCB selection
+        vm.onAction(NewCarAction.OnNcbSelected(DropdownOption("50", "50%")))
+        assertEquals("50%", vm.uiState.value.selectedNcb?.label)
+
+        // Toggle claim to No preserves 50% NCB
         vm.onAction(NewCarAction.OnClaimToggle(hasClaim = false))
         assertFalse(vm.uiState.value.hasClaim)
-        vm.onAction(NewCarAction.OnNcbSelected(DropdownOption("50", "50%")))
         assertEquals("50%", vm.uiState.value.selectedNcb?.label)
     }
 

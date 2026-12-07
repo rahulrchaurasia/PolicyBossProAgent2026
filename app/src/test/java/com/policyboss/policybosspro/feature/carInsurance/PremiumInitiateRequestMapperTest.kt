@@ -170,8 +170,9 @@ class PremiumInitiateRequestMapperTest {
 
     @Test
     fun `claim and existing-policy radios drive their flags`() {
-        val claim = build(formState { copy(hasClaim = true) })
+        val claim = build(formState { copy(hasClaim = true, selectedNcb = DropdownOption("50", "50%")) })
         assertEquals("yes", claim.isClaimExists)
+        assertEquals("50", claim.vehicleNcbCurrent)
 
         val noClaim = build(formState { copy(hasClaim = false) })
         assertEquals("no", noClaim.isClaimExists)

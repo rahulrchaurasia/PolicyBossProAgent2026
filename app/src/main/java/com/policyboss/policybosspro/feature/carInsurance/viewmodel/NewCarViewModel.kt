@@ -831,13 +831,7 @@ class NewCarViewModel @Inject constructor(
             }
 
             is NewCarAction.OnClaimToggle -> {
-                _uiState.update {
-                    if (action.hasClaim) {
-                        it.copy(hasClaim = true, selectedNcb = DropdownOption("0", "0%"))
-                    } else {
-                        it.copy(hasClaim = false)
-                    }
-                }
+                _uiState.update { it.copy(hasClaim = action.hasClaim) }
             }
 
             is NewCarAction.OnNcbSelected -> {
