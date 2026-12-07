@@ -6,6 +6,7 @@ import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumIniti
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumInitiateRequest.Companion.YES
 import com.policyboss.policybosspro.feature.carInsurance.model.OwnershipType
 import com.policyboss.policybosspro.feature.carInsurance.model.PolicyType
+import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteMessages
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumInitiateInput
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumInitiateResult
 import kotlinx.serialization.json.JsonArray
@@ -226,10 +227,10 @@ fun PremiumInitiateResponseDto.toInitiateValidationError(): InitiateValidationEr
     val rawMsg = msg?.trim()?.takeIf { it.isNotBlank() }
     val message = userLines.joinToString("\n")
         .ifBlank { rawMsg.orEmpty() }
-        .ifBlank { "Please review your details and try again." }
+        .ifBlank { MotorQuoteMessages.VALIDATION_FALLBACK }
     val title = rawMsg
         ?.takeUnless { it.equals("Not Valid Request", ignoreCase = true) }
-        ?: "Quote Validation Notice"
+        ?: MotorQuoteMessages.TITLE_VALIDATION
 
     return InitiateValidationError(
         title = title,

@@ -796,7 +796,10 @@ class QuoteVariantRequoteTest {
         assertEquals(PremiumPollStatus.STOPPED_ON_ERROR, state.premiumPollStatus)
         assertFalse(state.isQuoteSummaryLoading)
         assertFalse(state.isFetchingMoreQuotes)
-        assertTrue(formEvents.contains(NewCarUiEvent.ShowSnackbar("Server busy")))
+        // The list is empty, so the error card shows the message; no duplicate toast
+        assertTrue(state.isQuoteRefreshFailed)
+        assertEquals("Server busy", (state.quoteState as QuoteFetchState.Error).message)
+        assertFalse(formEvents.any { it is NewCarUiEvent.ShowSnackbar })
         formJob.cancel()
     }
 

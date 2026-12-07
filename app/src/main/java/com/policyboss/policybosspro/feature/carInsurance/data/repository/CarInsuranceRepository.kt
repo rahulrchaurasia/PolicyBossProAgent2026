@@ -6,7 +6,11 @@ import com.policyboss.policybosspro.core.AppConfig
 import com.policyboss.policybosspro.core.Resource
 import com.policyboss.policybosspro.core.datastore.AppDataManager
 import com.policyboss.policybosspro.core.network.NetworkConstants
+import com.policyboss.policybosspro.core.network.ErrorKind
+import com.policyboss.policybosspro.core.network.ErrorMessages
 import com.policyboss.policybosspro.core.network.NetworkError
+import com.policyboss.policybosspro.core.toResourceError
+import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteMessages
 import com.policyboss.policybosspro.feature.carInsurance.data.api.CarInsuranceApi
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.InitiateValidationError
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.buildPremiumInitiateRequest
@@ -95,10 +99,7 @@ open class CarInsuranceRepository @Inject constructor(
                     delay(1200.milliseconds)
                     Resource.Success(buildDevFallbackResponse(request, "Quotes generated successfully"))
                 } else {
-                    val serverMessage = response.message().ifBlank {
-                        "Unable to fetch quotes (${response.code()}). Please try again."
-                    }
-                    Resource.Error(serverMessage)
+                    ErrorMessages.forHttpCode(response.code()).toResourceError()
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -109,7 +110,7 @@ open class CarInsuranceRepository @Inject constructor(
                         buildDevFallbackResponse(request, "Quotes generated successfully (Local Dev Mode)")
                     )
                 } else {
-                    Resource.Error(NetworkError.fromThrowable(e).errorMessage)
+                    ErrorMessages.forThrowable(e).toResourceError()
                 }
             }
         }
@@ -146,7 +147,7 @@ open class CarInsuranceRepository @Inject constructor(
                             "<-- vehicle_info_user FAILED HTTP ${response.code()} ${response.message()} (${tookMs}ms)\n" +
                                 "errorBody=${errorBody.ifBlank { "<empty>" }}"
                         )
-                        Resource.Error(vehicleInfoHttpErrorMessage(response.code()))
+                        ErrorMessages.forHttpCode(response.code()).toResourceError()
                     }
                     !body.isVehicleFound() -> {
                         VehicleApiLogger.e(
@@ -154,7 +155,7 @@ open class CarInsuranceRepository @Inject constructor(
                                 "Result=${body.result} status=${body.status} Error_Message=${body.errorMessage} " +
                                 "Make_Name=${body.makeName} Model_Name=${body.modelName}"
                         )
-                        Resource.Error(vehicleNotFoundMessage(compactNumber))
+                        Resource.Error(MotorQuoteMessages.vehicleNotFound(compactNumber))
                     }
                     else -> {
                         val domain = body.toDomain(compactNumber)
@@ -172,7 +173,7 @@ open class CarInsuranceRepository @Inject constructor(
             } catch (e: Exception) {
                 val error = NetworkError.fromThrowable(e)
                 VehicleApiLogger.e("<-- vehicle_info_user EXCEPTION for $compactNumber: ${error.errorMessage}", e)
-                Resource.Error(error.errorMessage)
+                ErrorMessages.forThrowable(e).toResourceError()
             }
         }
     }
@@ -230,9 +231,7 @@ open class CarInsuranceRepository @Inject constructor(
                             isValidation = true
                         )
                     }
-                    return@withContext Resource.Error(
-                        "Unable to fetch quotes (${response.code()}). Please try again."
-                    )
+                    return@withContext ErrorMessages.forHttpCode(response.code()).toResourceError()
                 }
 
                 VehicleApiLogger.d("<-- premium_initiate HTTP ${response.code()} (${tookMs}ms) summary=${body.summary}")
@@ -249,7 +248,7 @@ open class CarInsuranceRepository @Inject constructor(
                 val result = body.toPremiumInitiateResult()
                 if (result == null) {
                     VehicleApiLogger.e("<-- premium_initiate returned no Request_Unique_Id")
-                    Resource.Error("We couldn't start your quotes. Please try again.")
+                    ErrorMessages.of(ErrorKind.BAD_RESPONSE).toResourceError()
                 } else {
                     Resource.Success(result)
                 }
@@ -259,7 +258,7 @@ open class CarInsuranceRepository @Inject constructor(
             } catch (e: Exception) {
                 val error = NetworkError.fromThrowable(e)
                 VehicleApiLogger.e("<-- premium_initiate EXCEPTION: ${error.errorMessage}", e)
-                Resource.Error(error.errorMessage)
+                ErrorMessages.forThrowable(e).toResourceError()
             }
         }
     }
@@ -302,7 +301,7 @@ open class CarInsuranceRepository @Inject constructor(
         selectedAddOnIds: Set<String>
     ): Resource<Long> = withContext(Dispatchers.IO) {
         if (searchReferenceNumber.isBlank()) {
-            return@withContext Resource.Error("Quote reference is missing. Please try again.")
+            return@withContext ErrorMessages.of(ErrorKind.BAD_RESPONSE).toResourceError()
         }
         try {
             val addonStandalone = selectedAddOnIds.associateWith { "yes" }
@@ -325,9 +324,7 @@ open class CarInsuranceRepository @Inject constructor(
                     "<-- save_user_data FAILED HTTP ${response.code()} ${response.message()} (${tookMs}ms)\n" +
                         "errorBody=${errorBody.ifBlank { "<empty>" }}"
                 )
-                return@withContext Resource.Error(
-                    "Unable to save add-ons (${response.code()}). Please try again."
-                )
+                return@withContext ErrorMessages.forHttpCode(response.code()).toResourceError()
             }
             VehicleApiLogger.d("<-- save_user_data HTTP ${response.code()} (${tookMs}ms) id=${body.id}")
             Resource.Success(body.id ?: 0L)
@@ -337,7 +334,7 @@ open class CarInsuranceRepository @Inject constructor(
         } catch (e: Exception) {
             val error = NetworkError.fromThrowable(e)
             VehicleApiLogger.e("<-- save_user_data EXCEPTION: ${error.errorMessage}", e)
-            Resource.Error(error.errorMessage)
+            ErrorMessages.forThrowable(e).toResourceError()
         }
     }
 
@@ -390,7 +387,7 @@ open class CarInsuranceRepository @Inject constructor(
                 is Resource.Error -> {
                     val shown = latest
                     if (shown == null) {
-                        emit(PremiumQuotePollEvent.Failed(result.message))
+                        emit(PremiumQuotePollEvent.Failed(result.appError))
                         return@flow
                     }
                     failuresInRow++
@@ -426,7 +423,7 @@ open class CarInsuranceRepository @Inject constructor(
         map: (Dto) -> T
     ): Resource<T> = withContext(Dispatchers.IO) {
         if (searchReferenceNumber.isBlank()) {
-            return@withContext Resource.Error("Quote reference is missing. Please try again.")
+            return@withContext ErrorMessages.of(ErrorKind.BAD_RESPONSE).toResourceError()
         }
         try {
             VehicleApiLogger.d("--> POST $url\nsearch_reference_number=$searchReferenceNumber")
@@ -440,7 +437,7 @@ open class CarInsuranceRepository @Inject constructor(
                     "<-- $name FAILED HTTP ${response.code()} ${response.message()} (${tookMs}ms)\n" +
                         "errorBody=${errorBody.ifBlank { "<empty>" }}"
                 )
-                return@withContext Resource.Error("Unable to fetch quotes (${response.code()}). Please try again.")
+                return@withContext ErrorMessages.forHttpCode(response.code()).toResourceError()
             }
             VehicleApiLogger.d("<-- $name HTTP ${response.code()} (${tookMs}ms)")
             Resource.Success(map(body))
@@ -450,7 +447,7 @@ open class CarInsuranceRepository @Inject constructor(
         } catch (e: Exception) {
             val error = NetworkError.fromThrowable(e)
             VehicleApiLogger.e("<-- $name EXCEPTION: ${error.errorMessage}", e)
-            Resource.Error(error.errorMessage)
+            ErrorMessages.forThrowable(e).toResourceError()
         }
     }
 
@@ -484,7 +481,7 @@ open class CarInsuranceRepository @Inject constructor(
                             "<-- model_list FAILED HTTP ${response.code()} ${response.message()} (${tookMs}ms)\n" +
                                 "errorBody=${errorBody.ifBlank { "<empty>" }}"
                         )
-                        Resource.Error(NetworkError.ServerError(response.code()).errorMessage)
+                        ErrorMessages.forHttpCode(response.code()).toResourceError()
                     } else {
                         val models = parseModelList(body)
                         VehicleApiLogger.d(
@@ -500,7 +497,7 @@ open class CarInsuranceRepository @Inject constructor(
                 } catch (e: Exception) {
                     val error = NetworkError.fromThrowable(e)
                     VehicleApiLogger.e("<-- model_list EXCEPTION: ${error.errorMessage}", e)
-                    Resource.Error(error.errorMessage)
+                    ErrorMessages.forThrowable(e).toResourceError()
                 }
             }
         }
@@ -524,7 +521,7 @@ open class CarInsuranceRepository @Inject constructor(
                     if (!response.isSuccessful || body == null) {
                         val errorBody = runCatching { response.errorBody()?.string() }.getOrNull().orEmpty()
                         VehicleApiLogger.e("<-- get_preferred FAILED HTTP ${response.code()} errorBody=${errorBody.ifBlank { "<empty>" }}")
-                        Resource.Error(NetworkError.ServerError(response.code()).errorMessage)
+                        ErrorMessages.forHttpCode(response.code()).toResourceError()
                     } else {
                         val models = body.mapNotNull { it.toDomain() }.distinctBy { it.modelId }
                         VehicleApiLogger.d("<-- get_preferred OK HTTP ${response.code()} models=$models")
@@ -536,7 +533,7 @@ open class CarInsuranceRepository @Inject constructor(
                 } catch (e: Exception) {
                     val error = NetworkError.fromThrowable(e)
                     VehicleApiLogger.e("<-- get_preferred EXCEPTION: ${error.errorMessage}", e)
-                    Resource.Error(error.errorMessage)
+                    ErrorMessages.forThrowable(e).toResourceError()
                 }
             }
         }
@@ -560,7 +557,7 @@ open class CarInsuranceRepository @Inject constructor(
                     if (!response.isSuccessful || body == null) {
                         val errorBody = runCatching { response.errorBody()?.string() }.getOrNull().orEmpty()
                         VehicleApiLogger.e("<-- beta_GetFuelVariant FAILED HTTP ${response.code()} errorBody=${errorBody.ifBlank { "<empty>" }}")
-                        Resource.Error(NetworkError.ServerError(response.code()).errorMessage)
+                        ErrorMessages.forHttpCode(response.code()).toResourceError()
                     } else {
                         val catalog = body.toCatalog(modelId.trim())
                         VehicleApiLogger.d(
@@ -575,7 +572,7 @@ open class CarInsuranceRepository @Inject constructor(
                 } catch (e: Exception) {
                     val error = NetworkError.fromThrowable(e)
                     VehicleApiLogger.e("<-- beta_GetFuelVariant EXCEPTION: ${error.errorMessage}", e)
-                    Resource.Error(error.errorMessage)
+                    ErrorMessages.forThrowable(e).toResourceError()
                 }
             }
         }
@@ -598,7 +595,7 @@ open class CarInsuranceRepository @Inject constructor(
                     if (!response.isSuccessful || body == null) {
                         val errorBody = runCatching { response.errorBody()?.string() }.getOrNull().orEmpty()
                         VehicleApiLogger.e("<-- getPrevInsurer FAILED HTTP ${response.code()} errorBody=${errorBody.ifBlank { "<empty>" }}")
-                        Resource.Error(NetworkError.ServerError(response.code()).errorMessage)
+                        ErrorMessages.forHttpCode(response.code()).toResourceError()
                     } else {
                         val insurers = parsePreviousInsurers(body)
                         VehicleApiLogger.d("<-- getPrevInsurer OK HTTP ${response.code()} insurers=${insurers.size} ${insurers.map { "${it.value}:${it.label}" }}")
@@ -610,7 +607,7 @@ open class CarInsuranceRepository @Inject constructor(
                 } catch (e: Exception) {
                     val error = NetworkError.fromThrowable(e)
                     VehicleApiLogger.e("<-- getPrevInsurer EXCEPTION: ${error.errorMessage}", e)
-                    Resource.Error(error.errorMessage)
+                    ErrorMessages.forThrowable(e).toResourceError()
                 }
             }
         }
@@ -653,11 +650,6 @@ open class CarInsuranceRepository @Inject constructor(
         }.distinctBy { it.modelId }
     }
 
-    private fun vehicleInfoHttpErrorMessage(code: Int): String = when (code) {
-        401, 403 -> "Vehicle lookup access was denied. Please try again later."
-        else -> NetworkError.ServerError(code).errorMessage
-    }
-
     private fun parseInitiateValidation(errorBody: String): InitiateValidationError? {
         if (errorBody.isBlank()) return null
         return runCatching {
@@ -665,9 +657,6 @@ open class CarInsuranceRepository @Inject constructor(
                 .toInitiateValidationError()
         }.getOrNull()
     }
-
-    private fun vehicleNotFoundMessage(registrationNumber: String): String =
-        "We couldn't find vehicle details for $registrationNumber. Please enter the car details manually."
 
     private fun buildDevFallbackResponse(
         request: CarQuoteRequest,

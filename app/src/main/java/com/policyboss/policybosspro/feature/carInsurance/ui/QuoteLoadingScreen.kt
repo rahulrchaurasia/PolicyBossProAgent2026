@@ -28,7 +28,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.WifiOff
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.policyboss.policybosspro.core.network.ErrorKind
+import com.policyboss.policybosspro.core.network.ErrorMessages
+import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteMessages
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -140,7 +146,7 @@ fun QuoteLoadingScreen(
     onRetryClick: () -> Unit,
     modifier: Modifier = Modifier,
     title: String? = null,
-    errorTitle: String = "Unable to fetch quotes",
+    errorTitle: String = MotorQuoteMessages.TITLE_FETCH_QUOTES,
     /** Text button under "Try again"; null hides it. */
     secondaryActionLabel: String? = "Back to form",
     progressDescription: String = "Curating car insurance quotes",
@@ -210,8 +216,11 @@ fun QuoteLoadingScreen(
             when (quoteState) {
                 is QuoteFetchState.Error -> {
                     QuoteLoadingErrorContent(
-                        errorTitle = errorTitle,
+                        // Server down / no internet / ... carry their own title; others use the screen's
+                        errorTitle = quoteState.title ?: errorTitle,
                         errorMessage = quoteState.message,
+                        errorKind = quoteState.kind,
+                        errorCode = quoteState.code,
                         secondaryActionLabel = secondaryActionLabel,
                         onRetryClick = onRetryClick,
                         onSecondaryClick = onSecondaryClick ?: onCloseClick
@@ -276,6 +285,8 @@ fun QuoteLoadingScreen(
 private fun QuoteLoadingErrorContent(
     errorTitle: String,
     errorMessage: String,
+    errorKind: ErrorKind,
+    errorCode: Int?,
     secondaryActionLabel: String?,
     onRetryClick: () -> Unit,
     onSecondaryClick: () -> Unit,
@@ -294,8 +305,8 @@ private fun QuoteLoadingErrorContent(
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    imageVector = Icons.Outlined.ErrorOutline,
-                    contentDescription = "Quote error",
+                    imageVector = errorKind.icon(),
+                    contentDescription = errorTitle,
                     tint = AppColors.ErrorRed,
                     modifier = Modifier.size(36.dp)
                 )
@@ -315,24 +326,45 @@ private fun QuoteLoadingErrorContent(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = errorMessage.ifBlank { "Something went wrong. Please try again." },
+            text = errorMessage.ifBlank { ErrorMessages.UNKNOWN },
             fontSize = 14.sp,
             lineHeight = 20.sp,
             color = AppColors.TextSecondary,
             textAlign = TextAlign.Center
         )
 
+        if (errorCode != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = ErrorMessages.errorCodeLine(errorCode),
+                fontSize = 12.sp,
+                color = AppColors.Slate400,
+                textAlign = TextAlign.Center
+            )
+        }
+
         Spacer(modifier = Modifier.height(28.dp))
 
-        PrimaryCTAButton(
-            text = "Try again",
-            onClick = onRetryClick,
-            showArrow = false,
-            containerColor = AppColors.PrimaryBlue,
-            contentColor = AppColors.White
-        )
+        // Retry only where sending the same request again can work (not a rejected request)
+        if (errorKind.isRetryable) {
+            PrimaryCTAButton(
+                text = "Try again",
+                onClick = onRetryClick,
+                showArrow = false,
+                containerColor = AppColors.PrimaryBlue,
+                contentColor = AppColors.White
+            )
+        } else {
+            PrimaryCTAButton(
+                text = secondaryActionLabel ?: "Go back",
+                onClick = onSecondaryClick,
+                showArrow = false,
+                containerColor = AppColors.PrimaryBlue,
+                contentColor = AppColors.White
+            )
+        }
 
-        if (secondaryActionLabel != null) {
+        if (secondaryActionLabel != null && errorKind.isRetryable) {
             Spacer(modifier = Modifier.height(8.dp))
 
             TextButton(onClick = onSecondaryClick) {
@@ -745,9 +777,15 @@ private fun QuoteLoadingScreenFallbackPreview() {
 private fun QuoteLoadingScreenErrorPreview() {
     QuoteLoadingScreen(
         customerFirstName = "Dhruvi",
-        quoteState = QuoteFetchState.Error("Unable to connect to quote server. Please check your internet connection."),
+        quoteState = QuoteFetchState.Error(ErrorMessages.forHttpCode(503)),
         onCloseClick = {},
         onRetryClick = {}
     )
 }
 
+/** Icon for an error: Wi-Fi for the device's connection, cloud for the server, otherwise a generic alert. */
+internal fun ErrorKind.icon(): ImageVector = when (this) {
+    ErrorKind.NO_INTERNET -> Icons.Outlined.WifiOff
+    ErrorKind.SERVER_UNAVAILABLE, ErrorKind.TIMEOUT, ErrorKind.BAD_RESPONSE -> Icons.Outlined.CloudOff
+    else -> Icons.Outlined.ErrorOutline
+}

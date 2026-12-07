@@ -1,5 +1,7 @@
 package com.policyboss.policybosspro.feature.carInsurance
 
+import com.policyboss.policybosspro.core.toResourceError
+import com.policyboss.policybosspro.core.network.ErrorMessages
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.Flow
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumQuotePollEvent
@@ -283,7 +285,7 @@ class NewCarQuoteLoadingTest {
 
     @Test
     fun `premium_list_db failure shows the loader error and does not open results`() = runTest {
-        val repo = premiumRepository(quotes = { Resource.Error("Unable to fetch quotes (500). Please try again.") }) {
+        val repo = premiumRepository(quotes = { ErrorMessages.forHttpCode(500).toResourceError() }) {
             Resource.Success(samplePremiumInitiateResult())
         }
         val vm = NewCarViewModel(repo)
@@ -296,7 +298,7 @@ class NewCarQuoteLoadingTest {
         advanceUntilIdle()
 
         assertEquals(
-            QuoteFetchState.Error("Unable to fetch quotes (500). Please try again."),
+            QuoteFetchState.Error(ErrorMessages.forHttpCode(500)),
             vm.uiState.value.quoteState
         )
         assertTrue(loadingEvents.none { it is QuoteLoadingUiEvent.NavigateToQuotes })

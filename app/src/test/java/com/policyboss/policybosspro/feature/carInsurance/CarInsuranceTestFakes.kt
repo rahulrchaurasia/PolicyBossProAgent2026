@@ -258,7 +258,7 @@ open class FakeCarInsuranceRepository(
         return kotlinx.coroutines.flow.flow {
             when (val result = premiumQuotes(searchReferenceNumber)) {
                 is Resource.Success -> emit(PremiumQuotePollEvent.Update(result.data, PremiumPollStatus.COMPLETE))
-                is Resource.Error -> emit(PremiumQuotePollEvent.Failed(result.message))
+                is Resource.Error -> emit(PremiumQuotePollEvent.Failed(result.appError))
             }
         }
     }

@@ -1,6 +1,11 @@
 package com.policyboss.policybosspro.feature.carInsurance.data.repository
 
 import com.policyboss.policybosspro.core.Resource
+import com.policyboss.policybosspro.core.network.AppError
+import com.policyboss.policybosspro.core.network.ErrorKind
+import com.policyboss.policybosspro.core.network.ErrorMessages
+import com.policyboss.policybosspro.core.toResourceError
+import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteMessages
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumInitiateInput
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumInitiateResult
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumPollStatus
@@ -32,7 +37,7 @@ class PremiumQuoteBundle(private val repository: CarInsuranceRepository) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Resource.Error(e.localizedMessage?.takeIf { it.isNotBlank() } ?: GENERIC_ERROR)
+            ErrorMessages.forThrowable(e).toResourceError()
         }
         val result = when (initiate) {
             is Resource.Success -> initiate.data
@@ -40,20 +45,25 @@ class PremiumQuoteBundle(private val repository: CarInsuranceRepository) {
                 if (initiate.isValidation) {
                     emit(
                         PremiumQuoteBundleEvent.ValidationFailed(
-                            title = initiate.title ?: "Quote Validation Notice",
+                            title = initiate.title ?: MotorQuoteMessages.TITLE_VALIDATION,
                             message = initiate.message,
                             referenceToken = initiate.referenceToken
                         )
                     )
                 } else {
-                    emit(PremiumQuoteBundleEvent.Failed(PremiumQuoteBundleEvent.Step.INITIATE, initiate.message))
+                    emit(PremiumQuoteBundleEvent.Failed(PremiumQuoteBundleEvent.Step.INITIATE, initiate.appError))
                 }
                 return@flow
             }
         }
         val searchReference = result.requestUniqueId
         if (searchReference.isBlank()) {
-            emit(PremiumQuoteBundleEvent.Failed(PremiumQuoteBundleEvent.Step.INITIATE, NO_SEARCH_REFERENCE))
+            emit(
+                PremiumQuoteBundleEvent.Failed(
+                    PremiumQuoteBundleEvent.Step.INITIATE,
+                    ErrorMessages.of(ErrorKind.BAD_RESPONSE)
+                )
+            )
             return@flow
         }
         emit(PremiumQuoteBundleEvent.Initiated(result))
@@ -64,7 +74,7 @@ class PremiumQuoteBundle(private val repository: CarInsuranceRepository) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Resource.Error(e.localizedMessage.orEmpty())
+            ErrorMessages.forThrowable(e).toResourceError()
         }
         when (summary) {
             is Resource.Success -> emit(PremiumQuoteBundleEvent.Summary(summary.data))
@@ -77,14 +87,9 @@ class PremiumQuoteBundle(private val repository: CarInsuranceRepository) {
                 is PremiumQuotePollEvent.Update ->
                     emit(PremiumQuoteBundleEvent.Quotes(event.quotes, event.status))
                 is PremiumQuotePollEvent.Failed ->
-                    emit(PremiumQuoteBundleEvent.Failed(PremiumQuoteBundleEvent.Step.LIST, event.message))
+                    emit(PremiumQuoteBundleEvent.Failed(PremiumQuoteBundleEvent.Step.LIST, event.error))
             }
         }
-    }
-
-    companion object {
-        const val GENERIC_ERROR = "Something went wrong while curating your quotes. Please try again."
-        const val NO_SEARCH_REFERENCE = "We couldn't start your quotes. Please try again."
     }
 }
 
@@ -96,7 +101,9 @@ sealed interface PremiumQuoteBundleEvent {
     /** One merged premium_list_db snapshot. */
     data class Quotes(val list: PremiumQuoteList, val status: PremiumPollStatus) : PremiumQuoteBundleEvent
     /** The run stopped at [step]. SUMMARY is never emitted: its failure does not stop the run. */
-    data class Failed(val step: Step, val message: String) : PremiumQuoteBundleEvent
+    data class Failed(val step: Step, val error: AppError) : PremiumQuoteBundleEvent {
+        val message: String get() = error.message
+    }
     /** Business rule validation error on `premium_initiate` ("Status": "VALIDATION"). */
     data class ValidationFailed(
         val title: String,

@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteMessages
 import com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarAction
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiEvent
@@ -82,12 +83,12 @@ fun NewCarRoute(
         QuoteLoadingScreen(
             customerFirstName = "",
             quoteState = if (lookupState is VehicleLookupState.Error) {
-                QuoteFetchState.Error(lookupState.message)
+                QuoteFetchState.Error(lookupState.message, lookupState.title, lookupState.kind, lookupState.code)
             } else {
                 QuoteFetchState.Loading
             },
             title = "We are fetching your\ncar details!",
-            errorTitle = "Unable to fetch car details",
+            errorTitle = MotorQuoteMessages.TITLE_FETCH_CAR_DETAILS,
             secondaryActionLabel = null, // error offers only "Try again" and the close (X) button
             progressDescription = "Fetching car details",
             onCloseClick = {

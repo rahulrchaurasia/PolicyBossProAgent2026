@@ -14,6 +14,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.policyboss.policybosspro.core.AppConfig
 import com.policyboss.policybosspro.core.Resource
+import com.policyboss.policybosspro.core.network.AppError
+import com.policyboss.policybosspro.core.network.ErrorMessages
+import com.policyboss.policybosspro.core.toResourceError
+import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteMessages
 import com.policyboss.policybosspro.core.network.ApiCallFileLogger
 import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteRequest
 import com.policyboss.policybosspro.feature.carInsurance.data.repository.CarInsuranceRepository
@@ -162,7 +166,7 @@ class NewCarViewModel @Inject constructor(
                 ownershipType = OwnershipType.INDIVIDUAL,
                 cpaCoverageOption = CpaCoverageOption.ZEXTRA_SWITCH,
                 isZextraBundleEnabled = true,
-                cpaNoticeText = "Special Zextra Bundle (CPA + RSA) included",
+                cpaNoticeText = MotorQuoteMessages.CPA_NOTICE_ZEXTRA,
                 draftQuoteFilter = QuoteFilterState(),
                 appliedQuoteFilter = QuoteFilterState(),
                 selectedModel = null,
@@ -276,7 +280,7 @@ class NewCarViewModel @Inject constructor(
                 }
 
                 is Resource.Error -> {
-                    _uiState.update { it.copy(vehicleLookupState = VehicleLookupState.Error(infoResult.message)) }
+                    _uiState.update { it.copy(vehicleLookupState = VehicleLookupState.Error(infoResult.appError)) }
                 }
             }
         }
@@ -528,11 +532,7 @@ class NewCarViewModel @Inject constructor(
                     CpaCoverageOption.ZEXTRA_SWITCH
                 }
                 val zextraEnabled = (defaultCpa == CpaCoverageOption.ZEXTRA_SWITCH)
-                val notice = when (defaultCpa) {
-                    CpaCoverageOption.ZEXTRA_SWITCH -> "Special Zextra Bundle (CPA + RSA) included"
-                    CpaCoverageOption.INSURER_CPA -> "Insurer CPA included"
-                    CpaCoverageOption.NO_CPA -> "CPA: Don't have Personal Accident cover"
-                }
+                val notice = MotorQuoteMessages.cpaNotice(defaultCpa)
                 _uiState.update { current ->
                     val sanitizedDraft = if (action.type == OwnershipType.COMPANY) {
                         current.draftQuoteFilter.copy(
@@ -858,6 +858,10 @@ class NewCarViewModel @Inject constructor(
                 handleGetQuotes(isRetry = true)
             }
 
+            is NewCarAction.OnRetryQuoteRefresh -> {
+                retryQuoteRefresh()
+            }
+
             is NewCarAction.OnCancelQuoteLoading -> {
                 cancelQuoteLoading()
             }
@@ -939,7 +943,7 @@ class NewCarViewModel @Inject constructor(
                         updated.remove(action.quoteId)
                     } else {
                         if (updated.size >= 3) {
-                            sendFormEvent(NewCarUiEvent.ShowSnackbar("You can compare up to 3 quotes"))
+                            sendFormEvent(NewCarUiEvent.ShowSnackbar(MotorQuoteMessages.COMPARE_LIMIT))
                             return@update current
                         }
                         updated.add(action.quoteId)
@@ -981,11 +985,11 @@ class NewCarViewModel @Inject constructor(
 
             is NewCarAction.OnSubmitFeedback -> {
                 _uiState.update { it.copy(showFeedbackDialog = false, feedbackText = "") }
-                sendFormEvent(NewCarUiEvent.ShowSnackbar("Thank you for your feedback!"))
+                sendFormEvent(NewCarUiEvent.ShowSnackbar(MotorQuoteMessages.FEEDBACK_THANKS))
             }
 
             is NewCarAction.OnCpaEditClick -> {
-                sendFormEvent(NewCarUiEvent.ShowSnackbar("Personal Accident Cover settings opened"))
+                sendFormEvent(NewCarUiEvent.ShowSnackbar(MotorQuoteMessages.CPA_SETTINGS_OPENED))
             }
 
             is NewCarAction.OnBuyNowClick -> {
@@ -1344,11 +1348,7 @@ class NewCarViewModel @Inject constructor(
                         ownerDriverCpa
                     }
                     val resolvedZextra = resolvedCpa == CpaCoverageOption.ZEXTRA_SWITCH
-                    val resolvedNotice = when (resolvedCpa) {
-                        CpaCoverageOption.ZEXTRA_SWITCH -> "Special Zextra Bundle (CPA + RSA) included"
-                        CpaCoverageOption.INSURER_CPA -> "Insurer CPA included"
-                        CpaCoverageOption.NO_CPA -> "CPA: Don't have Personal Accident cover"
-                    }
+                    val resolvedNotice = MotorQuoteMessages.cpaNotice(resolvedCpa)
                     current.copy(
                         draftQuoteFilter = finalDraft,
                         appliedQuoteFilter = finalDraft,
@@ -1447,7 +1447,7 @@ class NewCarViewModel @Inject constructor(
             if (state.customerName.isBlank()) {
                 _uiState.update { it.copy(customerNameError = "Customer name is required") }
             }
-            sendFormEvent(NewCarUiEvent.ShowSnackbar("Please fill all mandatory fields and give consent"))
+            sendFormEvent(NewCarUiEvent.ShowSnackbar(MotorQuoteMessages.FILL_MANDATORY_FIELDS))
             return
         }
 
@@ -1469,9 +1469,9 @@ class NewCarViewModel @Inject constructor(
                 cpaCoverageOption = defaultCpa,
                 isZextraBundleEnabled = defaultCpa == CpaCoverageOption.ZEXTRA_SWITCH,
                 cpaNoticeText = if (defaultCpa == CpaCoverageOption.ZEXTRA_SWITCH) {
-                    "Special Zextra Bundle (CPA + RSA) included"
+                    MotorQuoteMessages.CPA_NOTICE_ZEXTRA
                 } else {
-                    "CPA: Don't have Personal Accident cover"
+                    MotorQuoteMessages.CPA_NOTICE_NONE
                 },
                 draftQuoteFilter = it.draftQuoteFilter.copy(
                     selectedLiabilityCoverIds = it.draftQuoteFilter.selectedLiabilityCoverIds - "owner_driver_pa"
@@ -1538,7 +1538,7 @@ class NewCarViewModel @Inject constructor(
                         val quoteUrl = result.data.quoteUrl
                         val domainQuotes = result.data.toDomainQuotes()
                         if (domainQuotes.isEmpty()) {
-                            val message = "No quotes are available for these details. Please review and try again."
+                            val message = MotorQuoteMessages.NO_QUOTES_AVAILABLE
                             _uiState.update {
                                 it.copy(
                                     quoteState = QuoteFetchState.Error(message),
@@ -1573,7 +1573,7 @@ class NewCarViewModel @Inject constructor(
                     is Resource.Error -> {
                         _uiState.update {
                             it.copy(
-                                quoteState = QuoteFetchState.Error(result.message),
+                                quoteState = QuoteFetchState.Error(result.appError),
                                 errorMessage = result.message
                             )
                         }
@@ -1582,12 +1582,11 @@ class NewCarViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val message = e.localizedMessage?.takeIf { it.isNotBlank() }
-                    ?: "Something went wrong while curating your quotes. Please try again."
+                val error = ErrorMessages.forThrowable(e)
                 _uiState.update {
                     it.copy(
-                        quoteState = QuoteFetchState.Error(message),
-                        errorMessage = message
+                        quoteState = QuoteFetchState.Error(error),
+                        errorMessage = error.message
                     )
                 }
             }
@@ -1618,6 +1617,27 @@ class NewCarViewModel @Inject constructor(
     /** True while an in-place re-quote (results screen) is waiting for its first answer. */
     private var isRefreshingQuotesInPlace = false
 
+    /** What started the latest in-place re-quote; Retry on the results error card runs it again. */
+    private var lastInPlaceTrigger: QuoteBundleTrigger? = null
+
+    /** The latest in-place re-quote failed at save_user_data, so Retry saves the add-ons first. */
+    private var retryNeedsAddonSave = false
+
+    /**
+     * Retry on the results error card. The filter values the agent applied are kept after a failure
+     * (only the CPA toggle rolls back), so this re-quotes exactly what the screen shows.
+     */
+    private fun retryQuoteRefresh() {
+        val state = _uiState.value
+        if (!state.isQuoteRefreshFailed) return
+        val trigger = lastInPlaceTrigger ?: QuoteBundleTrigger.FILTER_APPLY
+        if (retryNeedsAddonSave) {
+            saveAddonsAndRequote(state.appliedQuoteFilter.selectedAddOnIds, trigger = trigger)
+        } else {
+            runPremiumQuoteBundle(trigger)
+        }
+    }
+
     /**
      * The single entry point for the three quote APIs ([PremiumQuoteBundle]). Cancels any running
      * bundle / polling first.
@@ -1644,6 +1664,10 @@ class NewCarViewModel @Inject constructor(
         cancelPremiumPolling()
         drainPendingQuoteLoadingEvents()
         isRefreshingQuotesInPlace = !openResults
+        if (!openResults) {
+            lastInPlaceTrigger = trigger
+            retryNeedsAddonSave = false
+        }
         val refreshStarted = TimeSource.Monotonic.markNow()
         if (!openResults) {
             _uiState.update {
@@ -1699,14 +1723,14 @@ class NewCarViewModel @Inject constructor(
                             val result = initiate ?: return@collect
                             if (isFirst && !openResults) holdLoaderForMinimumTime(refreshStarted)
                             applyPremiumQuotes(result, event.list, event.status, isFirst, openResults)
-                            if (isFirst && !openResults) showQuotesUpdatedNotice("Quotes updated")
+                            if (isFirst && !openResults) showQuotesUpdatedNotice(MotorQuoteMessages.QUOTES_UPDATED)
                             isFirst = false
                             firstAnswer.complete(Unit)
                         }
 
                         is PremiumQuoteBundleEvent.Failed -> {
                             if (isFirst && !openResults) holdLoaderForMinimumTime(refreshStarted)
-                            failQuoteFetch(event.message, openResults)
+                            failQuoteFetch(event.error, openResults)
                             firstAnswer.complete(Unit)
                         }
 
@@ -1725,8 +1749,7 @@ class NewCarViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val message = e.localizedMessage?.takeIf { it.isNotBlank() } ?: PremiumQuoteBundle.GENERIC_ERROR
-                failQuoteFetch(message, openResults)
+                failQuoteFetch(ErrorMessages.forThrowable(e), openResults)
             } finally {
                 firstAnswer.complete(Unit)
             }
@@ -1782,6 +1805,8 @@ class NewCarViewModel @Inject constructor(
         cancelPremiumPolling()
         drainPendingQuoteLoadingEvents()
         isRefreshingQuotesInPlace = true
+        lastInPlaceTrigger = trigger
+        retryNeedsAddonSave = false
         _uiState.update {
             it.copy(
                 quoteState = QuoteFetchState.Loading,
@@ -1800,7 +1825,7 @@ class NewCarViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Resource.Error(e.localizedMessage?.takeIf { it.isNotBlank() } ?: "Unable to save add-ons.")
+                ErrorMessages.forThrowable(e).toResourceError()
             }
             when (saveResult) {
                 // Starts a new bundle (and replaces quoteJob); this save job ends right after
@@ -1811,7 +1836,8 @@ class NewCarViewModel @Inject constructor(
                 }
                 is Resource.Error -> {
                     isRefreshingQuotesInPlace = false
-                    failQuoteFetch(saveResult.message, openResults = false)
+                    retryNeedsAddonSave = true
+                    failQuoteFetch(saveResult.appError, openResults = false)
                 }
             }
         }
@@ -1897,11 +1923,7 @@ class NewCarViewModel @Inject constructor(
         )
         _uiState.update { current ->
             val zextraEnabled = option == CpaCoverageOption.ZEXTRA_SWITCH
-            val notice = when (option) {
-                CpaCoverageOption.ZEXTRA_SWITCH -> "Special Zextra Bundle (CPA + RSA) included"
-                CpaCoverageOption.INSURER_CPA -> "Insurer CPA included"
-                CpaCoverageOption.NO_CPA -> "CPA: Don't have Personal Accident cover"
-            }
+            val notice = MotorQuoteMessages.cpaNotice(option)
             // Auto-add/remove owner_driver_pa based on CPA choice (Individual only)
             val updatedLiabilityIds = when {
                 option == CpaCoverageOption.INSURER_CPA && !current.isCompany ->
@@ -1955,7 +1977,13 @@ class NewCarViewModel @Inject constructor(
         }
     }
 
-    private fun NewCarUiState.hasQuotesOnScreen() = premiumInitiate != null || quotes.isNotEmpty()
+    /**
+     * The results screen is showing a priced search. A failed in-place re-quote empties the list and
+     * clears premiumInitiate, but the results are still open (STOPPED_ON_ERROR): Apply with the same
+     * values and CPA changes must still re-quote then, or the agent has no way to try again.
+     */
+    private fun NewCarUiState.hasQuotesOnScreen() =
+        premiumInitiate != null || quotes.isNotEmpty() || premiumPollStatus == PremiumPollStatus.STOPPED_ON_ERROR
 
     /**
      * OD Only + Insurer CPA: after the premium_initiate call (success or failure) the toggle shows
@@ -1970,7 +1998,7 @@ class NewCarViewModel @Inject constructor(
             current.copy(
                 cpaCoverageOption = CpaCoverageOption.NO_CPA,
                 isZextraBundleEnabled = false,
-                cpaNoticeText = "CPA: Don't have Personal Accident cover",
+                cpaNoticeText = MotorQuoteMessages.CPA_NOTICE_NONE,
                 draftQuoteFilter = current.draftQuoteFilter.copy(
                     selectedLiabilityCoverIds = current.draftQuoteFilter.selectedLiabilityCoverIds - "owner_driver_pa"
                 ),
@@ -2051,13 +2079,17 @@ class NewCarViewModel @Inject constructor(
     }
 
     /** Error from premium_initiate or the first premium_list_db answer. */
-    private fun failQuoteFetch(message: String, openResults: Boolean) {
-        showQuoteError(message)
+    private fun failQuoteFetch(error: AppError, openResults: Boolean) {
+        showQuoteError(error)
         if (!openResults) {
             restorePendingCpaRollback()
             // Results stay open: stop the loaders and tell the agent
             _uiState.update { it.copy(premiumPollStatus = PremiumPollStatus.STOPPED_ON_ERROR) }
-            sendFormEvent(NewCarUiEvent.ShowSnackbar(message))
+            // An empty list shows the error card (title, message, Retry); a toast would repeat it.
+            // Plans still on screen have no card, so the toast is the only notice there.
+            if (!_uiState.value.isQuoteRefreshFailed) {
+                sendFormEvent(NewCarUiEvent.ShowSnackbar(error.message))
+            }
         }
     }
 
@@ -2197,9 +2229,9 @@ class NewCarViewModel @Inject constructor(
         }
     }
 
-    private fun showQuoteError(message: String) {
+    private fun showQuoteError(error: AppError) {
         _uiState.update {
-            it.copy(quoteState = QuoteFetchState.Error(message), premiumProgress = null, errorMessage = message)
+            it.copy(quoteState = QuoteFetchState.Error(error), premiumProgress = null, errorMessage = error.message)
         }
     }
 
@@ -2263,7 +2295,7 @@ class NewCarViewModel @Inject constructor(
         if (!AppConfig.USE_DUMMY_DATA) {
             // No real quotes in memory (e.g. restored after process death): never fabricate
             // premiums in release; send the user back to the form to fetch fresh quotes.
-            sendFormEvent(NewCarUiEvent.ShowSnackbar("Your quotes have expired. Please fetch them again."))
+            sendFormEvent(NewCarUiEvent.ShowSnackbar(MotorQuoteMessages.QUOTES_EXPIRED))
             sendFormEvent(NewCarUiEvent.NavigateBackToForm)
             return
         }

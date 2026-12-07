@@ -68,6 +68,8 @@ sealed interface NewCarAction {
     // Primary & Quote Loading Actions
     data object OnGetQuotesClick : NewCarAction
     data object OnRetryGetQuotes : NewCarAction
+    /** Results-screen error card: re-run the in-place re-quote that failed, with the same filter values. */
+    data object OnRetryQuoteRefresh : NewCarAction
     data object OnCancelQuoteLoading : NewCarAction
     /** Results screen left (back / edit vehicle): stop premium_list_db polling. */
     data object OnLeaveQuoteResults : NewCarAction

@@ -80,6 +80,11 @@ import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.compo
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.FilterBottomSheet
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.QuoteFetchTimedOutNote
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.QuoteFetchingFooter
+import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.QuoteRefreshErrorCard
+import com.policyboss.policybosspro.feature.carInsurance.model.QuoteFetchState
+import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteMessages
+import com.policyboss.policybosspro.core.network.ErrorMessages
+import com.policyboss.policybosspro.core.network.ErrorKind
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.InsurerQuoteCard
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.QuoteResultsBottomBar
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.QuoteSummaryCard
@@ -468,6 +473,21 @@ fun MotorQuoteResultsScreen(
                                 .padding(horizontal = 16.dp, vertical = 12.dp)
                         )
                     }
+                } else if (uiState.isQuoteRefreshFailed) {
+                    // In-place re-quote failed: the applied filter values stay; Retry prices them again
+                    item(key = "quotes_refresh_error") {
+                        val error = uiState.quoteState as? QuoteFetchState.Error
+                        QuoteRefreshErrorCard(
+                            message = error?.message ?: uiState.errorMessage ?: ErrorMessages.UNKNOWN,
+                            title = error?.title,
+                            kind = error?.kind ?: ErrorKind.UNKNOWN,
+                            code = error?.code,
+                            onRetry = { onAction(NewCarAction.OnRetryQuoteRefresh) },
+                            modifier = Modifier
+                                .animateItem()
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                        )
+                    }
                 } else if (uiState.isQuotesFetchTimedOut) {
                     item(key = "quotes_timed_out_note") {
                         QuoteFetchTimedOutNote(
@@ -662,7 +682,7 @@ private fun VariantSheetErrorRow(message: String, onRetry: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = message.ifBlank { "Couldn't load variants." },
+            text = message.ifBlank { MotorQuoteMessages.VARIANTS_LOAD_FAILED },
             fontSize = 13.sp,
             color = AppColors.TextSecondary,
             modifier = Modifier.weight(1f)

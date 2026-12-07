@@ -1,5 +1,8 @@
 package com.policyboss.policybosspro.feature.carInsurance.model
 
+import com.policyboss.policybosspro.core.network.AppError
+import com.policyboss.policybosspro.core.network.ErrorKind
+
 import androidx.compose.runtime.Immutable
 import com.policyboss.policybosspro.core.AppConfig
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.FilterCategory
@@ -28,7 +31,18 @@ sealed interface QuoteFetchState {
         val quotesCount: Int = 0
     ) : QuoteFetchState
 
-    data class Error(val message: String) : QuoteFetchState
+    /**
+     * [title] null means the screen's own title; [kind] decides the icon and whether Retry is
+     * offered; [code] is the HTTP status shown as a small "Error code" line.
+     */
+    data class Error(
+        val message: String,
+        val title: String? = null,
+        val kind: ErrorKind = ErrorKind.UNKNOWN,
+        val code: Int? = null
+    ) : QuoteFetchState {
+        constructor(error: AppError) : this(error.message, error.title, error.kind, error.code)
+    }
 }
 
 /**
@@ -39,7 +53,14 @@ sealed interface QuoteFetchState {
 sealed interface VehicleLookupState {
     data object Idle : VehicleLookupState
     data object Loading : VehicleLookupState
-    data class Error(val message: String) : VehicleLookupState
+    data class Error(
+        val message: String,
+        val title: String? = null,
+        val kind: ErrorKind = ErrorKind.UNKNOWN,
+        val code: Int? = null
+    ) : VehicleLookupState {
+        constructor(error: AppError) : this(error.message, error.title, error.kind, error.code)
+    }
 }
 
 /**
@@ -228,7 +249,7 @@ data class NewCarUiState(
     val quotes: List<MotorQuote> = emptyList(),
     val quoteValidUpto: String? = null,
     val isZextraBundleEnabled: Boolean = (ownershipType == OwnershipType.INDIVIDUAL),
-    val cpaNoticeText: String = if (ownershipType == OwnershipType.COMPANY) "CPA: Don't have Personal Accident cover" else "Special Zextra Bundle (CPA + RSA) included",
+    val cpaNoticeText: String = if (ownershipType == OwnershipType.COMPANY) MotorQuoteMessages.CPA_NOTICE_NONE else MotorQuoteMessages.CPA_NOTICE_ZEXTRA,
     val expandedAddOnQuoteIds: Set<String> = setOf("ACKO-01"),
     val selectedAddOnsByQuoteId: Map<String, Set<String>> = emptyMap(),
     val selectedQuotesForComparison: Set<String> = emptySet(),
@@ -304,6 +325,15 @@ data class NewCarUiState(
     /** Polling hit the time limit while some insurers had not answered. */
     val isQuotesFetchTimedOut: Boolean
         get() = premiumPollStatus == PremiumPollStatus.TIMED_OUT
+
+    /**
+     * An in-place re-quote on the results screen failed before any plan came back: the list shows
+     * the error card with Retry. Validation rejections are excluded (they show their own alert).
+     */
+    val isQuoteRefreshFailed: Boolean
+        get() = premiumPollStatus == PremiumPollStatus.STOPPED_ON_ERROR &&
+            quoteState is QuoteFetchState.Error &&
+            quotes.isEmpty()
 
     val isLoading: Boolean
         get() = quoteState is QuoteFetchState.Loading

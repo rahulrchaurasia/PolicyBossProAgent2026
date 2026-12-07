@@ -1,5 +1,7 @@
 package com.policyboss.policybosspro.feature.carInsurance.model
 
+import com.policyboss.policybosspro.core.network.AppError
+
 import androidx.compose.runtime.Immutable
 
 /** Progress of insurer calls for one search (`premium_summary` / `premium_list_db` Summary). */
@@ -50,7 +52,9 @@ sealed interface PremiumQuotePollEvent {
     data class Update(val quotes: PremiumQuoteList, val status: PremiumPollStatus) : PremiumQuotePollEvent
 
     /** The very first call failed, so there is nothing to show. */
-    data class Failed(val message: String) : PremiumQuotePollEvent
+    data class Failed(val error: AppError) : PremiumQuotePollEvent {
+        val message: String get() = error.message
+    }
 }
 
 /** Parsed `premium_list_db` result for the quote results screen. */

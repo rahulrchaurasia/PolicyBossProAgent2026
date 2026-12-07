@@ -1,5 +1,7 @@
 package com.policyboss.policybosspro.feature.carInsurance
 
+import com.policyboss.policybosspro.core.network.ErrorKind
+import com.policyboss.policybosspro.core.network.AppError
 import com.policyboss.policybosspro.core.Resource
 import com.policyboss.policybosspro.feature.carInsurance.data.repository.PremiumQuoteBundle
 import com.policyboss.policybosspro.feature.carInsurance.data.repository.PremiumQuoteBundleEvent
@@ -50,7 +52,7 @@ class PremiumQuoteBundleTest {
         val events = PremiumQuoteBundle(repo).run(input).toList()
 
         assertEquals(listOf("initiate"), repo.quoteApiCalls)
-        assertEquals(listOf(PremiumQuoteBundleEvent.Failed(Step.INITIATE, "Server busy")), events)
+        assertEquals(listOf(PremiumQuoteBundleEvent.Failed(Step.INITIATE, AppError(ErrorKind.UNKNOWN, "Server busy"))), events)
     }
 
     @Test
@@ -69,6 +71,6 @@ class PremiumQuoteBundleTest {
 
         val events = PremiumQuoteBundle(repo).run(input).toList()
 
-        assertEquals(PremiumQuoteBundleEvent.Failed(Step.LIST, "list down"), events.last())
+        assertEquals(PremiumQuoteBundleEvent.Failed(Step.LIST, AppError(ErrorKind.UNKNOWN, "list down")), events.last())
     }
 }

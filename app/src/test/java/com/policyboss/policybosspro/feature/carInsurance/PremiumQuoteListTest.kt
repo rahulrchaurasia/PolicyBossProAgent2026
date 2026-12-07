@@ -1,5 +1,6 @@
 package com.policyboss.policybosspro.feature.carInsurance
 
+import com.policyboss.policybosspro.core.network.ErrorMessages
 import kotlin.time.Duration.Companion.seconds
 import com.policyboss.policybosspro.feature.carInsurance.data.repository.premiumPollDelay
 import com.policyboss.policybosspro.feature.carInsurance.data.repository.steppedPremiumPollDelay
@@ -420,7 +421,7 @@ class PremiumQuoteListTest {
     fun `a failed first call reports an error`() = runTest {
         val api = SequenceApi(listOf(null))
         val events = repository(api).pollPremiumQuotes(srn).toList()
-        assertEquals(listOf(PremiumQuotePollEvent.Failed("Unable to fetch quotes (500). Please try again.")), events)
+        assertEquals(listOf(PremiumQuotePollEvent.Failed(ErrorMessages.forHttpCode(500))), events)
         assertEquals(1, api.requests.size)
     }
 
