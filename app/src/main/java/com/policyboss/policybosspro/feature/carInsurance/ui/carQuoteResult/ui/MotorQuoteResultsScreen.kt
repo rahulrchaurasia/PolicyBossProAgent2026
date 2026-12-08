@@ -274,7 +274,7 @@ fun MotorQuoteResultsScreen(
                     )
                 }
 
-                // 3. Summary Card (with embedded blue VahanDataCard and QuoteControlsCard)
+                // 3. Summary Card (with embedded blue VahanDataCard, Vehicle/Variant Card, and QuoteControlsCard)
                 item(key = "summary_card") {
                     QuoteSummaryCard(
                         uiState = uiState,

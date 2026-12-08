@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.HorizontalDivider
@@ -47,22 +46,99 @@ import com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuote
 import com.policyboss.policybosspro.ui.theme.AppColors
 
+/**
+ * Vehicle & variant summary card shown directly below `VahanDataCard` inside `QuoteSummaryCard`.
+ * Displays Make/Model/Fuel and the selected variant cleanly as data with a trailing Edit icon
+ * (no dropdown border or down arrow) that opens the Variant selection sheet.
+ */
 @Composable
-fun QuoteControlsCard(
+fun QuoteVehicleVariantCard(
     make: String,
     model: String,
     fuel: String,
     variantText: String,
+    onEditClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val specsSummary = listOf(make, model, fuel).filter { it.isNotBlank() }.joinToString(", ")
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(role = Role.Button, onClick = onEditClick),
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                if (specsSummary.isNotBlank()) {
+                    Text(
+                        text = specsSummary,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AppColors.Slate500,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text(
+                    text = variantText.ifBlank { "Select variant" },
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AppColors.TextPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = Color(0xFFEFF6FF),
+                border = BorderStroke(1.dp, Color(0xFFBFDBFE))
+            ) {
+                Box(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Edit,
+                        contentDescription = "Edit Variant",
+                        tint = AppColors.PrimaryBlue,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun QuoteControlsCard(
     crnNumber: String,
     registrationNumber: String,
     isNewCar: Boolean,
     idvAmount: Int = 0,
     carValueLabel: String = if (idvAmount == 0) "Set IDV" else "₹${MotorQuote.formatIndianCurrency(idvAmount)}",
     addonsCount: Int,
-    addonsValue: String = "$addonsCount Addons",
+    addonsValue: String = if (addonsCount > 0) "$addonsCount Selected" else "Select",
     additionalCoverValue: String = "Select",
+    isCarValueActive: Boolean = idvAmount > 0,
+    isAddonsActive: Boolean = addonsCount > 0,
+    isAdditionalCoverActive: Boolean = false,
     selectedCpaOption: CpaCoverageOption,
-    onVariantClick: () -> Unit,
     onIdvClick: () -> Unit,
     onIdvInfoClick: () -> Unit,
     onAddonsClick: () -> Unit,
@@ -85,63 +161,6 @@ fun QuoteControlsCard(
                 .fillMaxWidth()
                 .padding(14.dp)
         ) {
-            // ==========================================
-            // Line 1: Make, Model, Fuel (Single Line, No Trailing Comma)
-            // ==========================================
-            val specsSummary = listOf(make, model, fuel).filter { it.isNotBlank() }.joinToString(", ")
-
-            Text(
-                text = specsSummary,
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = AppColors.TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // ==========================================
-            // Line 2: Interactive Variant Selector Pill (Directly Below Line 1, Above CRN)
-            // ==========================================
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { onVariantClick() },
-                shape = RoundedCornerShape(8.dp),
-                color = Color(0xFFF8FAFC),
-                border = BorderStroke(1.dp, AppColors.BorderSecondary)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = variantText.ifBlank { "Select variant" },
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AppColors.TextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Icon(
-                        imageVector = Icons.Filled.KeyboardArrowDown,
-                        contentDescription = "Select Variant",
-                        tint = AppColors.PrimaryBlue,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
             // ==========================================
             // Line 3: CRN Badge + Registration Number Row
             // ==========================================
@@ -201,8 +220,9 @@ fun QuoteControlsCard(
                 val rows = buildList<@Composable () -> Unit> {
                     if (showCarValue) add {
                         QuoteParameterRow(
-                            label = "Car Value",
+                            label = "Car Value (IDV)",
                             value = carValueLabel,
+                            isActive = isCarValueActive,
                             showInfoIcon = true,
                             onInfoClick = onIdvInfoClick,
                             onClick = onIdvClick
@@ -212,6 +232,7 @@ fun QuoteControlsCard(
                         QuoteParameterRow(
                             label = "Addons",
                             value = addonsValue,
+                            isActive = isAddonsActive,
                             showInfoIcon = true,
                             onInfoClick = onAddonsInfoClick,
                             onClick = onAddonsClick
@@ -221,6 +242,7 @@ fun QuoteControlsCard(
                         QuoteParameterRow(
                             label = "Additional Cover",
                             value = additionalCoverValue,
+                            isActive = isAdditionalCoverActive,
                             showInfoIcon = onAdditionalCoverInfoClick != null,
                             onInfoClick = onAdditionalCoverInfoClick,
                             onClick = onAdditionalCoverClick
@@ -243,21 +265,27 @@ fun QuoteControlsCard(
 
 /**
  * Single-line parameter row with label + blue ⓘ info icon on the left,
- * and an interactive soft-blue editable value pill with an edit pencil icon on the right.
+ * and a state-aware value pill on the right (subtle neutral when default, highlighted blue when active).
  */
 @Composable
 private fun QuoteParameterRow(
     label: String,
     value: String,
+    isActive: Boolean = false,
     showInfoIcon: Boolean = false,
     onInfoClick: (() -> Unit)? = null,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val pillContainerColor = if (isActive) Color(0xFFEFF6FF) else AppColors.Slate50
+    val pillBorderColor = if (isActive) AppColors.PrimaryBlue.copy(alpha = 0.45f) else AppColors.Slate300
+    val pillContentColor = if (isActive) AppColors.PrimaryBlue else AppColors.Slate700
+    val pillIconTint = if (isActive) AppColors.PrimaryBlue else AppColors.Slate500
+
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 2.dp),
+            .padding(vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -295,34 +323,43 @@ private fun QuoteParameterRow(
             }
         }
 
-        // Right Group: Interactive Editable Value Pill with edit pencil icon
+        // Right Group: State-aware Editable Value Pill
         Surface(
             modifier = Modifier
                 .clip(RoundedCornerShape(8.dp))
                 .clickable { onClick() },
             shape = RoundedCornerShape(8.dp),
-            color = Color(0xFFEFF6FF),
-            border = BorderStroke(1.dp, Color(0xFFBFDBFE))
+            color = pillContainerColor,
+            border = BorderStroke(1.dp, pillBorderColor)
         ) {
             Row(
                 modifier = Modifier
-                    .padding(horizontal = 9.dp, vertical = 4.dp),
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
+                if (isActive) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(AppColors.PrimaryBlue)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                }
                 Text(
                     text = value,
                     fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = AppColors.PrimaryBlue,
+                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
+                    color = pillContentColor,
                     maxLines = 1,
                     softWrap = false
                 )
-                Spacer(modifier = Modifier.width(5.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 Icon(
                     imageVector = Icons.Outlined.Edit,
                     contentDescription = "Edit $label",
-                    tint = AppColors.PrimaryBlue,
+                    tint = pillIconTint,
                     modifier = Modifier.size(13.dp)
                 )
             }
@@ -369,14 +406,22 @@ fun CompactSwitch(
     }
 }
 
-@Preview(name = "Quote Controls Card - Interactive", showBackground = true)
+@Preview(name = "Quote Vehicle Variant Card", showBackground = true)
 @Composable
-private fun QuoteControlsCardInteractivePreview() {
-    QuoteControlsCard(
+private fun QuoteVehicleVariantCardPreview() {
+    QuoteVehicleVariantCard(
         make = "Kia",
         model = "Seltos",
         fuel = "Diesel",
         variantText = "PLUS 1.5 GTX AT (1493 CC)",
+        onEditClick = {}
+    )
+}
+
+@Preview(name = "Quote Controls Card - Interactive", showBackground = true)
+@Composable
+private fun QuoteControlsCardInteractivePreview() {
+    QuoteControlsCard(
         crnNumber = "12678184",
         registrationNumber = "RJ 14 CV 0002",
         isNewCar = false,
@@ -385,7 +430,6 @@ private fun QuoteControlsCardInteractivePreview() {
         addonsValue = "17 Addons",
         additionalCoverValue = "1 Selected",
         selectedCpaOption = CpaCoverageOption.ZEXTRA_SWITCH,
-        onVariantClick = {},
         onIdvClick = {},
         onIdvInfoClick = {},
         onAddonsClick = {},
@@ -398,10 +442,6 @@ private fun QuoteControlsCardInteractivePreview() {
 @Composable
 private fun QuoteControlsCardInsurerCpaPreview() {
     QuoteControlsCard(
-        make = "Kia",
-        model = "Seltos",
-        fuel = "Diesel",
-        variantText = "PLUS 1.5 GTX AT (1493 CC)",
         crnNumber = "12678184",
         registrationNumber = "RJ 14 CV 0002",
         isNewCar = false,
@@ -410,7 +450,6 @@ private fun QuoteControlsCardInsurerCpaPreview() {
         addonsValue = "17 Addons",
         additionalCoverValue = "Select",
         selectedCpaOption = CpaCoverageOption.INSURER_CPA,
-        onVariantClick = {},
         onIdvClick = {},
         onIdvInfoClick = {},
         onAddonsClick = {},
@@ -423,10 +462,6 @@ private fun QuoteControlsCardInsurerCpaPreview() {
 @Composable
 private fun QuoteControlsCardNewCarPreview() {
     QuoteControlsCard(
-        make = "Hyundai",
-        model = "Creta",
-        fuel = "Petrol",
-        variantText = "1.5 SX (O) CVT (1497 CC)",
         crnNumber = "12984120",
         registrationNumber = "",
         isNewCar = true,
@@ -435,7 +470,6 @@ private fun QuoteControlsCardNewCarPreview() {
         addonsValue = "17 Addons",
         additionalCoverValue = "Select",
         selectedCpaOption = CpaCoverageOption.NO_CPA,
-        onVariantClick = {},
         onIdvClick = {},
         onIdvInfoClick = {},
         onAddonsClick = {},
@@ -448,10 +482,6 @@ private fun QuoteControlsCardNewCarPreview() {
 @Composable
 private fun QuoteControlsCardInteractivePreviewTp() {
     QuoteControlsCard(
-        make = "Kia",
-        model = "Seltos",
-        fuel = "Diesel",
-        variantText = "PLUS 1.5 GTX AT (1493 CC)",
         crnNumber = "12678184",
         registrationNumber = "RJ 14 CV 0002",
         isNewCar = false,
@@ -460,7 +490,6 @@ private fun QuoteControlsCardInteractivePreviewTp() {
         addonsValue = "17 Addons",
         additionalCoverValue = "1 Selected",
         selectedCpaOption = CpaCoverageOption.ZEXTRA_SWITCH,
-        onVariantClick = {},
         onIdvClick = {},
         onIdvInfoClick = {},
         onAddonsClick = {},

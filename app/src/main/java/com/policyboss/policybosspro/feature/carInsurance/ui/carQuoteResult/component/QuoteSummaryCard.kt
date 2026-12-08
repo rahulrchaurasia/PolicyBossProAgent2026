@@ -71,10 +71,12 @@ import com.policyboss.policybosspro.ui.components.loading.AppCircularLottieLoade
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.FilterCategory
 import com.policyboss.policybosspro.ui.theme.AppColors
 
-/** Title-less notes behind the Car Value and Addons ⓘ icons. */
+/** Titles and notes behind the Car Value (IDV) and Addons ⓘ icons. */
 private object QuoteControlInfoTexts {
+    const val CAR_VALUE_TITLE = "Car Value (IDV)"
     const val CAR_VALUE =
         "Please note that the IDV range displayed reflects the amounts of IDV offered by different insurers based on their respective underwriting and valuation criteria"
+    const val ADDONS_TITLE = "Bundled Add-ons"
     const val ADDONS =
         "Please note that certain insurers may offer bundled add-ons as part of their policy offerings, and accordingly, some add-ons may be included even if not specifically selected by the customer. Such inclusion is determined solely by the respective insurer"
 }
@@ -275,21 +277,27 @@ fun QuoteSummaryCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // 3. Dedicated Quote Controls & CPA/Bundle Card
-            // Variant_Name from vehicle_info_user, or the variant picked later
-            // Full label with capacity, matching the sheet: "1.0 VXI AMT BS-VI (998CC)"
+            // 4. Vehicle Make/Model/Fuel & Variant Data Card (below VahanDataCard)
             val variantText = uiState.quoteVariantDisplayText.ifBlank { uiState.selectedVariant?.label.orEmpty() }
+            QuoteVehicleVariantCard(
+                make = uiState.make,
+                model = uiState.model,
+                fuel = uiState.fuel,
+                variantText = variantText,
+                onEditClick = { onAction(NewCarAction.OnShowVariantSheet(true)) }
+            )
 
-            val additionalCoverSummary = run {
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // 5. Dedicated Quote Controls & CPA/Bundle Card
+            val additionalCoverCount = run {
                 // TP hides the accessories fields, so only liability + passenger covers count
                 if (uiState.isTpOnlyFilter) {
-                    val tpCount = uiState.appliedQuoteFilter.additionalCoverFilterCount(isCompany = uiState.isCompany)
-                    return@run if (tpCount > 0) "$tpCount Selected" else "Select"
+                    return@run uiState.appliedQuoteFilter.additionalCoverFilterCount(isCompany = uiState.isCompany)
                 }
                 // OD Only hides liability + passenger covers, so only accessories count
                 if (uiState.isOdOnlyFilter) {
-                    val odCount = uiState.appliedQuoteFilter.accessoriesFilterCount
-                    return@run if (odCount > 0) "$odCount Selected" else "Select"
+                    return@run uiState.appliedQuoteFilter.accessoriesFilterCount
                 }
                 val visibleLiabilityIds = if (uiState.isCompany) {
                     uiState.appliedQuoteFilter.selectedLiabilityCoverIds - "owner_driver_pa"
@@ -307,34 +315,54 @@ fun QuoteSummaryCard(
                 if (uiState.appliedQuoteFilter.isNonElectricalActive) {
                     count++
                 }
-                if (count > 0) "$count Selected" else "Select"
+                count
             }
+            val additionalCoverSummary = if (additionalCoverCount > 0) "$additionalCoverCount Selected" else "Select"
 
             val addonsSelectedCount = uiState.appliedQuoteFilter.selectedAddOnIds.size
-            val addonsSummary = if (addonsSelectedCount > 0) "$addonsSelectedCount Addons" else "Select Addons"
+            val addonsSummary = if (addonsSelectedCount > 0) "$addonsSelectedCount Selected" else "Select"
+
+            val isIdvCustomized = uiState.appliedQuoteFilter.isIdvExplicitlyChanged
+            val defaultIdvInt = uiState.appliedQuoteFilter.defaultIdv.toInt()
+            val carValueLabel = when {
+                isIdvCustomized -> "₹${MotorQuote.formatIndianCurrency(uiState.appliedQuoteFilter.selectedIdv.toInt())}"
+                defaultIdvInt > 0 -> "Auto · ₹${MotorQuote.formatIndianCurrency(defaultIdvInt)}"
+                else -> "Set IDV"
+            }
 
             QuoteControlsCard(
-                make = uiState.make,
-                model = uiState.model,
-                fuel = uiState.fuel,
-                variantText = variantText,
                 crnNumber = uiState.crnNumber,
                 registrationNumber = uiState.formattedRegistrationNumber,
                 isNewCar = isNewCar,
-                carValueLabel = if (!uiState.appliedQuoteFilter.isIdvExplicitlyChanged) "Set IDV"
-                    else "₹${MotorQuote.formatIndianCurrency(uiState.appliedQuoteFilter.selectedIdv.toInt())}",
+                carValueLabel = carValueLabel,
                 addonsCount = addonsSelectedCount,
                 addonsValue = addonsSummary,
                 additionalCoverValue = additionalCoverSummary,
+                isCarValueActive = isIdvCustomized,
+                isAddonsActive = addonsSelectedCount > 0,
+                isAdditionalCoverActive = additionalCoverCount > 0,
                 selectedCpaOption = uiState.cpaCoverageOption,
-                onVariantClick = { onAction(NewCarAction.OnShowVariantSheet(true)) },
                 onIdvClick = { onNavigateToFilters(FilterCategory.SET_IDV) },
                 onIdvInfoClick = {
-                    onAction(NewCarAction.OnShowQuoteControlInfo(QuoteControlInfo(QuoteControlInfoTexts.CAR_VALUE)))
+                    onAction(
+                        NewCarAction.OnShowQuoteControlInfo(
+                            QuoteControlInfo(
+                                message = QuoteControlInfoTexts.CAR_VALUE,
+                                title = QuoteControlInfoTexts.CAR_VALUE_TITLE
+                            )
+                        )
+                    )
                 },
                 onAddonsClick = { onNavigateToFilters(FilterCategory.ADD_ONS) },
                 onAddonsInfoClick = {
-                    onAction(NewCarAction.OnShowQuoteControlInfo(QuoteControlInfo(QuoteControlInfoTexts.ADDONS)))
+                    onAction(
+                        NewCarAction.OnShowQuoteControlInfo(
+                            QuoteControlInfo(
+                                message = QuoteControlInfoTexts.ADDONS,
+                                title = QuoteControlInfoTexts.ADDONS_TITLE
+                            )
+                        )
+                    )
                 },
                 onAdditionalCoverClick = { onNavigateToFilters(FilterCategory.ADDITIONAL_COVER) },
                 showCarValue = !uiState.isTpOnlyFilter,

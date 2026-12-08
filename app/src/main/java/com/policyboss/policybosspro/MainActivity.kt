@@ -44,6 +44,11 @@ class MainActivity : ComponentActivity() {
                 uiState.isLoading
             }
 
+            /*
+            uiState.startDestination in MainActivity is required to dynamically
+             decide the initial route (Splash vs. MainGraph) before the NavHost renders
+
+             */
             uiState.startDestination?.let { startDestination ->
                 PolicyBossTheme {
                     val navController = rememberNavController()

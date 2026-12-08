@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -54,8 +56,8 @@ enum class InfoBadgeStyle {
  * Animated info popup (no action button): springs in on the shared [AnimatedPopupHost]; X, back
  * or an outside tap plays the exit animation, then calls [onDismiss].
  *
- * With a [title] the badge, title and X share the first row and the message sits under the
- * title. Without one the message sits beside the badge, with room kept for the X.
+ * Shows a header row ([InfoBadge], optional [title], and close button) separated by a hairline
+ * divider from the full-width body message below.
  * Wrap the call in `key(...)` so switching to another info replays the entry animation.
  */
 @Composable
@@ -97,80 +99,62 @@ private fun InfoPopupCard(
             // Taps on the card must not reach the scrim behind it
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
     ) {
-        if (title.isNullOrBlank()) {
-            UntitledInfoContent(message = message, badgeStyle = badgeStyle, onClose = onClose)
-        } else {
-            TitledInfoContent(title = title, message = message, badgeStyle = badgeStyle, onClose = onClose)
-        }
+        InfoPopupContent(
+            title = title,
+            message = message,
+            badgeStyle = badgeStyle,
+            onClose = onClose
+        )
     }
 }
 
-/** Badge + title + X on one row, message underneath aligned to the title. */
+/** Header row ([InfoBadge] + optional [title] + close icon), divider, and full-width body below. */
 @Composable
-private fun TitledInfoContent(
-    title: String,
+private fun InfoPopupContent(
+    title: String?,
     message: String,
     badgeStyle: InfoBadgeStyle,
     onClose: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 20.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             InfoBadge(style = badgeStyle)
-            Spacer(modifier = Modifier.width(InfoBadgeGap))
-            Text(
-                text = title,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = AppColors.TextPrimary,
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { heading() }
-            )
+            if (!title.isNullOrBlank()) {
+                Spacer(modifier = Modifier.width(InfoBadgeGap))
+                Text(
+                    text = title,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AppColors.Slate900,
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { heading() }
+                )
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
+            }
             CloseButton(onClose)
         }
 
-        Spacer(modifier = Modifier.height(4.dp))
-
-        Text(
-            text = message,
-            fontSize = 14.sp,
-            lineHeight = 21.sp,
-            color = AppColors.TextSecondary,
-            modifier = Modifier.padding(start = badgeStyle.size + InfoBadgeGap, end = 12.dp)
+        HorizontalDivider(
+            thickness = 1.dp,
+            color = AppColors.Slate200.copy(alpha = 0.8f)
         )
-    }
-}
 
-/** Badge beside the message (top-aligned to its first line), X at the top-right. */
-@Composable
-private fun UntitledInfoContent(
-    message: String,
-    badgeStyle: InfoBadgeStyle,
-    onClose: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 20.dp, end = 4.dp, top = 4.dp, bottom = 20.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        InfoBadge(style = badgeStyle, modifier = Modifier.padding(top = 18.dp))
-        Spacer(modifier = Modifier.width(InfoBadgeGap))
         Text(
             text = message,
-            fontSize = 15.sp,
-            lineHeight = 24.sp,
+            fontSize = 14.5.sp,
+            lineHeight = 22.sp,
             color = AppColors.TextSecondary,
-            // The X column sits beside the text, so lines never run under it
             modifier = Modifier
-                .weight(1f)
-                .padding(top = 16.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 16.dp)
         )
-        CloseButton(onClose)
     }
 }
 
@@ -231,22 +215,22 @@ private fun InfoPopupNoCpaPreview() {
     InfoPopupCard(title = option.infoTitle, message = option.infoMessage, badgeStyle = InfoBadgeStyle.Alert, onClose = {})
 }
 
-@Preview(name = "Info popup - Car Value (no title)", showBackground = true)
+@Preview(name = "Info popup - Car Value", showBackground = true)
 @Composable
 private fun InfoPopupCarValuePreview() {
     InfoPopupCard(
-        title = null,
+        title = "Car Value (IDV)",
         message = "Please note that the IDV range displayed reflects the amounts of IDV offered by different insurers based on their respective underwriting and valuation criteria",
         badgeStyle = InfoBadgeStyle.Neutral,
         onClose = {}
     )
 }
 
-@Preview(name = "Info popup - Addons (no title)", showBackground = true)
+@Preview(name = "Info popup - Bundled Add-ons", showBackground = true)
 @Composable
 private fun InfoPopupAddonsPreview() {
     InfoPopupCard(
-        title = null,
+        title = "Bundled Add-ons",
         message = "Please note that certain insurers may offer bundled add-ons as part of their policy offerings, and accordingly, some add-ons may be included even if not specifically selected by the customer. Such inclusion is determined solely by the respective insurer",
         badgeStyle = InfoBadgeStyle.Neutral,
         onClose = {}
