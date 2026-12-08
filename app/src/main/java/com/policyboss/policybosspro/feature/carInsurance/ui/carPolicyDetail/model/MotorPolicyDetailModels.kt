@@ -1,9 +1,12 @@
 package com.policyboss.policybosspro.feature.carInsurance.ui.carPolicyDetail.model
 
 import androidx.compose.runtime.Immutable
+import com.policyboss.policybosspro.feature.carInsurance.model.MotorAddOn
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuote
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiState
+import com.policyboss.policybosspro.feature.carInsurance.model.PolicyBreakupSnapshot
 import com.policyboss.policybosspro.feature.carInsurance.model.sendsInsurerCpa
+import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.MotorQuoteFilterData
 import kotlinx.serialization.Serializable
 
 @Immutable
@@ -24,10 +27,13 @@ data class PolicyVehicleInfo(
 data class PremiumBreakupItem(
     val label: String,
     val amount: Int,
-    val isDeduction: Boolean = false
+    val isDeduction: Boolean = false,
+    val inlineLabel: String? = null,
+    val amountDisplayOverride: String? = null
 ) {
     val formattedAmount: String
-        get() = "${if (isDeduction && amount > 0) "- " else ""}₹${MotorQuote.formatIndianCurrency(amount)}"
+        get() = amountDisplayOverride
+            ?: "${if (isDeduction && amount > 0) "- " else ""}₹${MotorQuote.formatIndianCurrency(amount)}"
 }
 
 @Immutable
@@ -107,13 +113,13 @@ data class PolicyBreakupDetails(
                 val baseItems = buildList {
                     add(PremiumBreakupItem("Basic OD", snapshot.odBasic))
                     add(PremiumBreakupItem("O.D. Discount", snapshot.odDiscount, isDeduction = true))
-                    add(PremiumBreakupItem("Garage Benefit Discount", snapshot.odGarageDiscount, isDeduction = true))
                     if (snapshot.odElectricalAccessories > 0) {
                         add(PremiumBreakupItem("Electrical Accessories", snapshot.odElectricalAccessories))
                     }
                     if (snapshot.odNonElectricalAccessories > 0) {
-                        add(PremiumBreakupItem("Non-Electrical Accessories", snapshot.odNonElectricalAccessories))
+                        add(PremiumBreakupItem("Non Electrical Accessories", snapshot.odNonElectricalAccessories))
                     }
+                    add(PremiumBreakupItem("No Claim Bonus", snapshot.odNcbDiscount, isDeduction = true))
                 }
                 PremiumBreakupGroup(
                     id = "base_cover",
@@ -121,24 +127,21 @@ data class PolicyBreakupDetails(
                     title = "Own Damage Premium (A)",
                     totalAmount = snapshot.odFinalPremium,
                     totalAmountDisplayOverride = if (snapshot.odFinalPremium <= 0) "N/A" else null,
-                    items = baseItems,
-                    standaloneItem = PremiumBreakupItem("No Claim Bonus", snapshot.odNcbDiscount, isDeduction = true)
+                    items = baseItems
                 )
             }
 
             val thirdPartyItems = buildList {
                 add(PremiumBreakupItem("Basic 3rd Party Premium", snapshot.tpBasic))
-                if (snapshot.tpOwnerDriverPa > 0) {
-                    add(PremiumBreakupItem("PA Owner Driver", snapshot.tpOwnerDriverPa))
+                add(PremiumBreakupItem("PA Owner Driver", snapshot.tpOwnerDriverPa))
+                if (snapshot.tpUnnamedPassengerPa > 0) {
+                    add(PremiumBreakupItem("PA for Unnamed Passenger", snapshot.tpUnnamedPassengerPa))
+                }
+                if (snapshot.tpPaidDriverPa > 0) {
+                    add(PremiumBreakupItem("PA Cover For Paid Driver", snapshot.tpPaidDriverPa))
                 }
                 if (snapshot.tpPaidDriverLl > 0) {
                     add(PremiumBreakupItem("Legal Liability To Paid Driver", snapshot.tpPaidDriverLl))
-                }
-                if (snapshot.tpPaidDriverPa > 0) {
-                    add(PremiumBreakupItem("Paid Driver PA Cover", snapshot.tpPaidDriverPa))
-                }
-                if (snapshot.tpUnnamedPassengerPa > 0) {
-                    add(PremiumBreakupItem("PA for Unnamed Passenger", snapshot.tpUnnamedPassengerPa))
                 }
                 if (snapshot.tpTppd > 0) {
                     add(PremiumBreakupItem("TPPD Discount", snapshot.tpTppd))
@@ -164,13 +167,18 @@ data class PolicyBreakupDetails(
                 null
             }
 
-            val addonGroup = if (!isTpOnly && snapshot.addonTotalPremium > 0) {
+            val selectedFilterAddOnIds = uiState?.appliedQuoteFilter?.selectedAddOnIds.orEmpty()
+            val addonGroup = if (!isTpOnly && (snapshot.addonTotalPremium > 0 || selectedFilterAddOnIds.isNotEmpty())) {
                 PremiumBreakupGroup(
                     id = "addons",
                     categoryCaption = "Addons",
                     title = "Addon Details",
                     totalAmount = snapshot.addonTotalPremium,
-                    items = snapshot.addonItems.map { PremiumBreakupItem(it.name, it.price) }
+                    items = buildAddonBreakupItems(
+                        selectedFilterAddOnIds = selectedFilterAddOnIds,
+                        addonPrices = buildAddonPriceMap(quote = quote, snapshot = snapshot),
+                        fallbackAddOns = buildFallbackSelectedAddOns(quote = quote, snapshot = snapshot)
+                    )
                 )
             } else {
                 null
@@ -242,9 +250,8 @@ data class PolicyBreakupDetails(
             // Base Cover Breakdown:
             val basicOd = 373
             val odDiscount = 0
-            val garageBenefitDiscount = 0
             val ncbDiscount = 75
-            val netOd = (basicOd - odDiscount - garageBenefitDiscount - ncbDiscount).coerceAtLeast(0)
+            val netOd = (basicOd - odDiscount - ncbDiscount).coerceAtLeast(0)
 
             val baseCoverGroup = if (isTpOnly) {
                 PremiumBreakupGroup(
@@ -264,9 +271,8 @@ data class PolicyBreakupDetails(
                     items = listOf(
                         PremiumBreakupItem("Basic OD", basicOd),
                         PremiumBreakupItem("O.D. Discount", odDiscount, isDeduction = true),
-                        PremiumBreakupItem("Garage Benefit Discount", garageBenefitDiscount, isDeduction = true)
-                    ),
-                    standaloneItem = PremiumBreakupItem("No Claim Bonus", ncbDiscount, isDeduction = true)
+                        PremiumBreakupItem("No Claim Bonus", ncbDiscount, isDeduction = true)
+                    )
                 )
             }
 
@@ -278,7 +284,8 @@ data class PolicyBreakupDetails(
                 title = "Third Party Premium (B)",
                 totalAmount = tpAmount,
                 items = listOf(
-                    PremiumBreakupItem("Basic 3rd Party Premium", tpAmount)
+                    PremiumBreakupItem("Basic 3rd Party Premium", tpAmount),
+                    PremiumBreakupItem("PA Owner Driver", 0)
                 )
             )
 
@@ -295,17 +302,25 @@ data class PolicyBreakupDetails(
             )
 
             // Add-ons Cover Breakdown:
-            val addOnItems = if (q.addOns.isNotEmpty()) {
-                q.addOns.filter { it.isSelected }.map {
-                    PremiumBreakupItem(it.name, it.price)
-                }
+            val selectedFilterAddOnIds = uiState?.appliedQuoteFilter?.selectedAddOnIds.orEmpty()
+            val sampleFallbackAddOns = if (q.addOns.isNotEmpty()) {
+                q.addOns
             } else {
                 listOf(
-                    PremiumBreakupItem("Zero Depreciation", 501),
-                    PremiumBreakupItem("Consumables", 200)
+                    MotorAddOn(MotorQuoteFilterData.ZERO_DEP_ADDON_ID, "Zero Depreciation", 501, isSelected = true),
+                    MotorAddOn("addon_consumable_cover", "Consumables", 200, isSelected = true)
                 )
             }
-            val addonTotal = if (addOnItems.isNotEmpty()) addOnItems.sumOf { it.amount } else 701
+            val addOnItems = buildAddonBreakupItems(
+                selectedFilterAddOnIds = selectedFilterAddOnIds,
+                addonPrices = q.addonPrices,
+                fallbackAddOns = sampleFallbackAddOns
+            )
+            val addonTotal = if (selectedFilterAddOnIds.isNotEmpty()) {
+                addOnItems.sumOf { it.amount }
+            } else {
+                addOnItems.sumOf { it.amount }.takeIf { it > 0 } ?: 701
+            }
             val addonGroup = if (isTpOnly) null else PremiumBreakupGroup(
                 id = "addons",
                 categoryCaption = "Addons",
@@ -341,6 +356,98 @@ data class PolicyBreakupDetails(
                 addonGroup = addonGroup,
                 taxesGroup = taxesGroup,
                 finalPremium = if (q.finalPremium > 0) q.finalPremium else calculatedFinal
+            )
+        }
+
+        private fun buildAddonPriceMap(
+            quote: MotorQuote,
+            snapshot: PolicyBreakupSnapshot
+        ): Map<String, Int> = buildMap {
+            snapshot.addonItems.forEach { item ->
+                if (item.price > 0) put(item.id, item.price)
+            }
+            quote.addonPrices.forEach { (id, price) ->
+                if (price > 0) put(id, price)
+            }
+        }
+
+        private fun buildFallbackSelectedAddOns(
+            quote: MotorQuote,
+            snapshot: PolicyBreakupSnapshot
+        ): List<MotorAddOn> {
+            val deselectedIds = quote.addOns.filter { !it.isSelected }.mapTo(mutableSetOf()) { it.id }
+            return buildList {
+                addAll(quote.addOns.filter { it.isSelected })
+                val seenIds = mapTo(mutableSetOf()) { it.id }
+                snapshot.addonItems.forEach { item ->
+                    if (item.id !in seenIds && item.id !in deselectedIds) {
+                        add(item)
+                    }
+                }
+            }
+        }
+
+        /**
+         * Syncs Addon Details with Card Quote's selected add-ons in the exact 1..17
+         * [MotorQuoteFilterData.addOnItems] sequence, displaying `N/A` when unavailable or zero.
+         */
+        private fun buildAddonBreakupItems(
+            selectedFilterAddOnIds: Set<String>,
+            addonPrices: Map<String, Int>,
+            fallbackAddOns: List<MotorAddOn>
+        ): List<PremiumBreakupItem> {
+            val selectedFallback = fallbackAddOns.filter { it.isSelected }
+            val priceById = buildMap {
+                selectedFallback.forEach { addOn ->
+                    if (addOn.price > 0) put(addOn.id, addOn.price)
+                }
+                addonPrices.forEach { (id, price) ->
+                    if (price > 0) put(id, price)
+                }
+            }
+
+            if (selectedFilterAddOnIds.isNotEmpty()) {
+                return MotorQuoteFilterData.addOnItems
+                    .filter { it.id in selectedFilterAddOnIds }
+                    .map { item ->
+                        val price = priceById[item.id] ?: 0
+                        toAddonBreakupItem(
+                            id = item.id,
+                            title = item.title,
+                            price = price
+                        )
+                    }
+            }
+
+            return MotorQuoteFilterData.addOnItems.mapNotNull { filterItem ->
+                val matched = selectedFallback.firstOrNull { addOn ->
+                    addOn.id == filterItem.id ||
+                        addOn.name.trim().equals(filterItem.title, ignoreCase = true)
+                } ?: return@mapNotNull null
+                val price = priceById[filterItem.id] ?: matched.price
+                toAddonBreakupItem(
+                    id = filterItem.id,
+                    title = filterItem.title,
+                    price = price
+                )
+            }
+        }
+
+        private fun toAddonBreakupItem(
+            id: String,
+            title: String,
+            price: Int
+        ): PremiumBreakupItem {
+            val resolvedPrice = price.coerceAtLeast(0)
+            return PremiumBreakupItem(
+                label = title,
+                amount = resolvedPrice,
+                inlineLabel = if (id == MotorQuoteFilterData.ZERO_DEP_ADDON_ID) {
+                    "As per policy wording"
+                } else {
+                    null
+                },
+                amountDisplayOverride = if (resolvedPrice <= 0) "N/A" else null
             )
         }
     }

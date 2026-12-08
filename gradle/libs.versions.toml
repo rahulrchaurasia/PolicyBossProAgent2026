@@ -1,6 +1,6 @@
 [versions]
 desugarJdkLibs = "2.1.5"
-agp = "9.4.1"
+agp = "9.5.3"
 
 # AGP 9.4.1 bundles Built-in Kotlin 2.2.10 by default
 kotlin = "2.4.21"
