@@ -162,6 +162,9 @@ sealed class Dest {
     @Serializable
     data object MotorPolicyDetail : Dest()
 
+    @Serializable
+    data object CompareQuotes : Dest()
+
     //endregion
 
     }

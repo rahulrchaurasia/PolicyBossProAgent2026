@@ -197,6 +197,7 @@ private fun buildBreakupSnapshot(
         tpBasic = amount(pLiab, fLiab, "tp_basic"),
         tpOwnerDriverPa = amount(pLiab, fLiab, "tp_cover_owner_driver_pa"),
         tpPaidDriverLl = amount(pLiab, fLiab, "tp_cover_paid_driver_ll"),
+        tpEmployeeLl = amount(pLiab, fLiab, "tp_cover_employee_ll"),
         tpPaidDriverPa = amount(pLiab, fLiab, "tp_cover_paid_driver_pa"),
         tpUnnamedPassengerPa = amount(pLiab, fLiab, "tp_cover_unnamed_passenger_pa"),
         tpTppd = amount(pLiab, fLiab, "tp_cover_tppd"),

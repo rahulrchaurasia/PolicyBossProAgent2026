@@ -23,6 +23,7 @@ fun MotorQuoteResultsRoute(
     onNavigateToEditForm: () -> Unit = onNavigateToForm,
     onNavigateToFilters: (FilterCategory) -> Unit = {},
     onNavigateToPolicyDetail: () -> Unit = {},
+    onNavigateToCompareQuotes: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -52,6 +53,10 @@ fun MotorQuoteResultsRoute(
 
             is NewCarUiEvent.NavigateToPolicyDetail -> {
                 onNavigateToPolicyDetail()
+            }
+
+            is NewCarUiEvent.NavigateToCompareQuotes -> {
+                onNavigateToCompareQuotes()
             }
 
             is NewCarUiEvent.OpenUrl -> {

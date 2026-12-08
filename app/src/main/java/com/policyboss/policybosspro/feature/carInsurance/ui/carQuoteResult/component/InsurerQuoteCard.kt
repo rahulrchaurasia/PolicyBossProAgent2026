@@ -190,7 +190,9 @@ private fun ZextraInsurerQuoteContent(
         ) {
             InsurerHeaderSection(
                 logoUrl = quote.insurerLogoUrl,
-                insurerName = quote.insurerName
+                insurerName = quote.insurerName,
+                isCompared = isCompared,
+                onToggleCompare = onToggleCompare
             )
 
             QuotePremiumCard(
@@ -238,11 +240,6 @@ private fun ZextraInsurerQuoteContent(
                 onBuyNowClick = onBuyNowClick
             )
         }
-
-        CompareFooterStrip(
-            isCompared = isCompared,
-            onToggleCompare = onToggleCompare
-        )
     }
 }
 
@@ -272,7 +269,9 @@ private fun LegacyInsurerQuoteContent(
     ) {
         InsurerHeaderSection(
             logoUrl = quote.insurerLogoUrl,
-            insurerName = quote.insurerName
+            insurerName = quote.insurerName,
+            isCompared = isCompared,
+            onToggleCompare = onToggleCompare
         )
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -331,14 +330,6 @@ private fun LegacyInsurerQuoteContent(
             onShareClick = onShareClick,
             onPolicyDetailsClick = onPolicyDetailsClick,
             onBuyNowClick = onBuyNowClick
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        CompareCheckboxRow(
-            isCompared = isCompared,
-            onToggleCompare = onToggleCompare,
-            modifier = Modifier.padding(vertical = 4.dp)
         )
     }
 }
@@ -402,6 +393,8 @@ private fun LegacyIdvCard(
 private fun InsurerHeaderSection(
     logoUrl: String?,
     insurerName: String,
+    isCompared: Boolean,
+    onToggleCompare: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -425,6 +418,19 @@ private fun InsurerHeaderSection(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
+        )
+
+        Spacer(modifier = Modifier.width(8.dp))
+
+        Checkbox(
+            checked = isCompared,
+            onCheckedChange = { onToggleCompare() },
+            colors = CheckboxDefaults.colors(
+                checkedColor = AppColors.PrimaryBlue,
+                uncheckedColor = AppColors.Slate400,
+                checkmarkColor = AppColors.White
+            ),
+            modifier = Modifier.size(24.dp)
         )
     }
 }
@@ -1047,56 +1053,6 @@ private fun QuoteActionsSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(46.dp)
-        )
-    }
-}
-
-@Composable
-private fun CompareFooterStrip(
-    isCompared: Boolean,
-    onToggleCompare: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        HorizontalDivider(thickness = 1.dp, color = AppColors.Slate100)
-        CompareCheckboxRow(
-            isCompared = isCompared,
-            onToggleCompare = onToggleCompare,
-            modifier = Modifier
-                .background(AppColors.Slate50)
-                .padding(vertical = 8.dp)
-        )
-    }
-}
-
-@Composable
-private fun CompareCheckboxRow(
-    isCompared: Boolean,
-    onToggleCompare: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable { onToggleCompare() },
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Checkbox(
-            checked = isCompared,
-            onCheckedChange = { onToggleCompare() },
-            colors = CheckboxDefaults.colors(
-                checkedColor = AppColors.PrimaryBlue,
-                uncheckedColor = AppColors.Slate400,
-                checkmarkColor = AppColors.White
-            ),
-            modifier = Modifier.size(22.dp)
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-            text = "Compare",
-            style = MaterialTheme.typography.bodyCompactSemiBold,
-            color = AppColors.Slate700
         )
     }
 }

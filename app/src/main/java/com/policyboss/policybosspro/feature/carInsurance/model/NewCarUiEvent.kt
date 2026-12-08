@@ -6,6 +6,7 @@ sealed interface NewCarUiEvent {
     data object NavigateToEditForm : NewCarUiEvent
     data object NavigateToQuoteLoading : NewCarUiEvent
     data object NavigateToPolicyDetail : NewCarUiEvent
+    data object NavigateToCompareQuotes : NewCarUiEvent
     data class ShowSnackbar(val message: String) : NewCarUiEvent
     data class OpenUrl(val url: String) : NewCarUiEvent
     data class ShareText(val text: String) : NewCarUiEvent
