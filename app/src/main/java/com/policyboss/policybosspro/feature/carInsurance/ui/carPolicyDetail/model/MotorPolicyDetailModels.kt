@@ -5,6 +5,7 @@ import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuote
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiState
 import com.policyboss.policybosspro.feature.carInsurance.model.sendsInsurerCpa
 import kotlinx.serialization.Serializable
+import java.util.Locale
 
 @Immutable
 @Serializable
@@ -24,10 +25,13 @@ data class PolicyVehicleInfo(
 data class PremiumBreakupItem(
     val label: String,
     val amount: Int,
-    val isDeduction: Boolean = false
+    val isDeduction: Boolean = false,
+    val inlineLabel: String? = null,
+    val amountDisplayOverride: String? = null
 ) {
     val formattedAmount: String
-        get() = "${if (isDeduction && amount > 0) "- " else ""}₹${MotorQuote.formatIndianCurrency(amount)}"
+        get() = amountDisplayOverride
+            ?: "${if (isDeduction && amount > 0) "- " else ""}₹${MotorQuote.formatIndianCurrency(amount)}"
 }
 
 @Immutable
@@ -112,8 +116,9 @@ data class PolicyBreakupDetails(
                         add(PremiumBreakupItem("Electrical Accessories", snapshot.odElectricalAccessories))
                     }
                     if (snapshot.odNonElectricalAccessories > 0) {
-                        add(PremiumBreakupItem("Non-Electrical Accessories", snapshot.odNonElectricalAccessories))
+                        add(PremiumBreakupItem("Non Electrical Accessories", snapshot.odNonElectricalAccessories))
                     }
+                    add(PremiumBreakupItem("No Claim Bonus", snapshot.odNcbDiscount, isDeduction = true))
                 }
                 PremiumBreakupGroup(
                     id = "base_cover",
@@ -121,24 +126,21 @@ data class PolicyBreakupDetails(
                     title = "Own Damage Premium (A)",
                     totalAmount = snapshot.odFinalPremium,
                     totalAmountDisplayOverride = if (snapshot.odFinalPremium <= 0) "N/A" else null,
-                    items = baseItems,
-                    standaloneItem = PremiumBreakupItem("No Claim Bonus", snapshot.odNcbDiscount, isDeduction = true)
+                    items = baseItems
                 )
             }
 
             val thirdPartyItems = buildList {
                 add(PremiumBreakupItem("Basic 3rd Party Premium", snapshot.tpBasic))
-                if (snapshot.tpOwnerDriverPa > 0) {
-                    add(PremiumBreakupItem("PA Owner Driver", snapshot.tpOwnerDriverPa))
+                add(PremiumBreakupItem("PA Owner Driver", snapshot.tpOwnerDriverPa))
+                if (snapshot.tpUnnamedPassengerPa > 0) {
+                    add(PremiumBreakupItem("PA for Unnamed Passenger", snapshot.tpUnnamedPassengerPa))
+                }
+                if (snapshot.tpPaidDriverPa > 0) {
+                    add(PremiumBreakupItem("PA Cover For Paid Driver", snapshot.tpPaidDriverPa))
                 }
                 if (snapshot.tpPaidDriverLl > 0) {
                     add(PremiumBreakupItem("Legal Liability To Paid Driver", snapshot.tpPaidDriverLl))
-                }
-                if (snapshot.tpPaidDriverPa > 0) {
-                    add(PremiumBreakupItem("Paid Driver PA Cover", snapshot.tpPaidDriverPa))
-                }
-                if (snapshot.tpUnnamedPassengerPa > 0) {
-                    add(PremiumBreakupItem("PA for Unnamed Passenger", snapshot.tpUnnamedPassengerPa))
                 }
                 if (snapshot.tpTppd > 0) {
                     add(PremiumBreakupItem("TPPD Discount", snapshot.tpTppd))
@@ -170,7 +172,9 @@ data class PolicyBreakupDetails(
                     categoryCaption = "Addons",
                     title = "Addon Details",
                     totalAmount = snapshot.addonTotalPremium,
-                    items = snapshot.addonItems.map { PremiumBreakupItem(it.name, it.price) }
+                    items = buildAddonBreakupItems(
+                        rawItems = snapshot.addonItems.map { it.name to it.price }
+                    )
                 )
             } else {
                 null
@@ -264,9 +268,9 @@ data class PolicyBreakupDetails(
                     items = listOf(
                         PremiumBreakupItem("Basic OD", basicOd),
                         PremiumBreakupItem("O.D. Discount", odDiscount, isDeduction = true),
-                        PremiumBreakupItem("Garage Benefit Discount", garageBenefitDiscount, isDeduction = true)
-                    ),
-                    standaloneItem = PremiumBreakupItem("No Claim Bonus", ncbDiscount, isDeduction = true)
+                        PremiumBreakupItem("Garage Benefit Discount", garageBenefitDiscount, isDeduction = true),
+                        PremiumBreakupItem("No Claim Bonus", ncbDiscount, isDeduction = true)
+                    )
                 )
             }
 
@@ -278,7 +282,8 @@ data class PolicyBreakupDetails(
                 title = "Third Party Premium (B)",
                 totalAmount = tpAmount,
                 items = listOf(
-                    PremiumBreakupItem("Basic 3rd Party Premium", tpAmount)
+                    PremiumBreakupItem("Basic 3rd Party Premium", tpAmount),
+                    PremiumBreakupItem("PA Owner Driver", 0)
                 )
             )
 
@@ -295,17 +300,16 @@ data class PolicyBreakupDetails(
             )
 
             // Add-ons Cover Breakdown:
-            val addOnItems = if (q.addOns.isNotEmpty()) {
-                q.addOns.filter { it.isSelected }.map {
-                    PremiumBreakupItem(it.name, it.price)
-                }
+            val rawAddOnItems = if (q.addOns.isNotEmpty()) {
+                q.addOns.filter { it.isSelected }.map { it.name to it.price }
             } else {
                 listOf(
-                    PremiumBreakupItem("Zero Depreciation", 501),
-                    PremiumBreakupItem("Consumables", 200)
+                    "Zero Depreciation" to 501,
+                    "Consumables" to 200
                 )
             }
-            val addonTotal = if (addOnItems.isNotEmpty()) addOnItems.sumOf { it.amount } else 701
+            val addOnItems = buildAddonBreakupItems(rawItems = rawAddOnItems)
+            val addonTotal = addOnItems.sumOf { it.amount }.takeIf { it > 0 } ?: 701
             val addonGroup = if (isTpOnly) null else PremiumBreakupGroup(
                 id = "addons",
                 categoryCaption = "Addons",
@@ -342,6 +346,43 @@ data class PolicyBreakupDetails(
                 taxesGroup = taxesGroup,
                 finalPremium = if (q.finalPremium > 0) q.finalPremium else calculatedFinal
             )
+        }
+
+        private fun buildAddonBreakupItems(
+            rawItems: List<Pair<String, Int>>
+        ): List<PremiumBreakupItem> {
+            val mapped = rawItems.map { (name, price) ->
+                val normalized = name.trim().lowercase(Locale.ENGLISH)
+                when (normalized) {
+                    "zero depreciation" -> PremiumBreakupItem(
+                        label = name,
+                        amount = price,
+                        inlineLabel = "As per policy wording"
+                    )
+                    "roadside assistance" -> PremiumBreakupItem(
+                        label = "RoadSide Assistance",
+                        amount = price,
+                        amountDisplayOverride = if (price <= 0) "N/A" else null
+                    )
+                    else -> PremiumBreakupItem(name, price)
+                }
+            }.toMutableList()
+
+            val hasRsa = mapped.any { it.label.equals("RoadSide Assistance", ignoreCase = true) }
+            if (!hasRsa) {
+                val zeroDepIndex = mapped.indexOfFirst { it.label.equals("Zero Depreciation", ignoreCase = true) }
+                val rsaItem = PremiumBreakupItem(
+                    label = "RoadSide Assistance",
+                    amount = 0,
+                    amountDisplayOverride = "N/A"
+                )
+                if (zeroDepIndex >= 0) {
+                    mapped.add(zeroDepIndex + 1, rsaItem)
+                } else {
+                    mapped.add(0, rsaItem)
+                }
+            }
+            return mapped
         }
     }
 }
