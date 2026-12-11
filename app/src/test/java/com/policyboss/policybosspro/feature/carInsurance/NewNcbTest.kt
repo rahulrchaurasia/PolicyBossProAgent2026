@@ -5,6 +5,7 @@ import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuote
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiState
 import com.policyboss.policybosspro.feature.carInsurance.model.PolicyType
 import com.policyboss.policybosspro.feature.carInsurance.model.PolicyBreakupSnapshot
+import com.policyboss.policybosspro.feature.carInsurance.ui.carCompare.model.CompareQuotesMapper
 import com.policyboss.policybosspro.feature.carInsurance.ui.carPolicyDetail.model.PolicyBreakupDetails
 import com.policyboss.policybosspro.ui.components.dropDown.DropdownOption
 import org.junit.Assert.assertEquals
@@ -60,5 +61,19 @@ class NewNcbTest {
     @Test
     fun `TP only still hides New NCB`() {
         assertNull(newNcb(state("20", hasClaim = true, type = PolicyType.TP_ONLY)))
+    }
+
+    @Test
+    fun `compare PDF shows the same New NCB as Policy Details`() {
+        listOf(
+            state("20"),
+            state("20", hasClaim = true),
+            state("25", hasExistingPolicy = false),
+            state("25", entryMode = CarEntryMode.NEW_CAR),
+            state("20", type = PolicyType.TP_ONLY)
+        ).forEach { state ->
+            val pdfNcb = CompareQuotesMapper.map(emptyList(), state).vehicleInfo.newNcb
+            assertEquals(newNcb(state) ?: "N/A", pdfNcb)
+        }
     }
 }
