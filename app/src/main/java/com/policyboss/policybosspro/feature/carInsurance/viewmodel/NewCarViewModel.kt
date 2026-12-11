@@ -33,7 +33,10 @@ import com.policyboss.policybosspro.feature.carInsurance.model.VehicleModel
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.buildCarDetailsSummary
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.orderBrandModels
 import com.policyboss.policybosspro.feature.carInsurance.model.FuelVariantState
+import com.policyboss.policybosspro.feature.carInsurance.data.mapper.RtoAutoBindResult
+import com.policyboss.policybosspro.feature.carInsurance.data.mapper.resolveRtoAutoBind
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toNewCarUiState
+import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toRtoOption
 import com.policyboss.policybosspro.feature.carInsurance.model.DatePickerType
 import com.policyboss.policybosspro.feature.carInsurance.model.NavigationDirection
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarAction
@@ -41,6 +44,7 @@ import com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiEvent
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiState
 import com.policyboss.policybosspro.feature.carInsurance.model.OwnershipType
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumInitiateResult
+import com.policyboss.policybosspro.feature.carInsurance.model.RtoItem
 import com.policyboss.policybosspro.feature.carInsurance.model.VehicleInfoDomain
 import com.policyboss.policybosspro.feature.carInsurance.model.priceQuotes
 import com.policyboss.policybosspro.feature.carInsurance.model.toPremiumInitiateInput
@@ -92,6 +96,8 @@ class NewCarViewModel @Inject constructor(
     private var vehicleLookupJob: Job? = null
     private var modelListJob: Job? = null
     private var fuelVariantJob: Job? = null
+    private var rtoListJob: Job? = null
+    private var hasUserEditedRto: Boolean = false
 
     /** Raw catalogues kept so the sheet order can be rebuilt for the current Make. */
     private var catalogueModels: List<VehicleModel> = emptyList()
@@ -115,6 +121,7 @@ class NewCarViewModel @Inject constructor(
             applyEntryMode(manualMode, carNumber = null)
             loadModelList()
             loadInsurers()
+            loadRtoList()
         }
     }
 
@@ -132,6 +139,7 @@ class NewCarViewModel @Inject constructor(
     private fun applyEntryMode(entryMode: CarEntryMode, carNumber: String?) {
         cancelVehicleLookupJob()
         vehicleInfo = null
+        hasUserEditedRto = false
         preEditUiStateSnapshot = null
         _uiState.update { current ->
             val keepCustomerName = current.entryMode != CarEntryMode.WITH_CAR_NUMBER
@@ -164,6 +172,9 @@ class NewCarViewModel @Inject constructor(
                 customerNameError = null,
                 selectedRto = null,
                 rtoOptions = CarInsuranceData.rtoOptions,
+                rtoSearchQuery = "",
+                selectedRtoItem = null,
+                rtoError = null,
                 ownershipType = OwnershipType.INDIVIDUAL,
                 cpaCoverageOption = CpaCoverageOption.ZEXTRA_SWITCH,
                 isZextraBundleEnabled = true,
@@ -249,15 +260,17 @@ class NewCarViewModel @Inject constructor(
         }
 
         vehicleLookupJob = viewModelScope.launch {
-            val (infoResult, catalogueResult, insurersResult) = coroutineScope {
+            val (infoResult, catalogueResult, insurersResult, rtoResult) = coroutineScope {
                 val info = async { repository.getVehicleInfo(carNumber) }
                 val catalogue = async { fetchMakeModelCatalogue() }
                 val insurers = async { repository.getPreviousInsurers() }
-                Triple(info.await(), catalogue.await(), insurers.await())
+                val rtos = async { repository.getRtoList() }
+                LookupResults(info.await(), catalogue.await(), insurers.await(), rtos.await())
             }
 
             // Insurer master list is optional for the lookup: a failure never fails it
             applyInsurersResult(insurersResult)
+            applyRtoListResult(rtoResult)
 
             val vahanMake = (infoResult as? Resource.Success)?.data?.makeName
             applyMakeModelCatalogue(catalogueResult, priorityMake = vahanMake)
@@ -267,7 +280,8 @@ class NewCarViewModel @Inject constructor(
                     val vehicle = infoResult.data
                     vehicleInfo = vehicle
                     _uiState.update { current ->
-                        vehicle.toNewCarUiState(current).copy(vehicleLookupState = VehicleLookupState.Idle)
+                        val mapped = vehicle.toNewCarUiState(current).copy(vehicleLookupState = VehicleLookupState.Idle)
+                        applyRtoResolutionIfReady(mapped, vehicle, current.rtoList)
                     }
                     // Warm the fuel/variant cache so the sheet opens on the right variant
                     loadFuelVariants(vehicle.modelId, vehicle.makeName)
@@ -302,6 +316,7 @@ class NewCarViewModel @Inject constructor(
         applyEntryMode(CarEntryMode.WITHOUT_CAR_NUMBER, carNumber = null)
         loadModelList()
         loadInsurers()
+        loadRtoList()
     }
 
     private fun cancelVehicleLookup() {
@@ -522,8 +537,49 @@ class NewCarViewModel @Inject constructor(
             }
 
             is NewCarAction.OnRtoSelected -> {
-                if (_uiState.value.isContinueWithCarNumber) return
-                _uiState.update { it.copy(selectedRto = action.option) }
+                if (_uiState.value.isContinueWithCarNumber && _uiState.value.selectedRtoItem != null) return
+                hasUserEditedRto = true
+                _uiState.update {
+                    it.copy(
+                        selectedRto = action.option,
+                        rtoSearchQuery = action.option.label,
+                        rtoError = null
+                    )
+                }
+            }
+
+            is NewCarAction.OnRtoQueryChange -> {
+                hasUserEditedRto = true
+                _uiState.update {
+                    it.copy(
+                        rtoSearchQuery = action.query,
+                        selectedRtoItem = null,
+                        selectedRto = null,
+                        rtoError = null
+                    )
+                }
+            }
+
+            is NewCarAction.OnRtoItemSelected -> {
+                hasUserEditedRto = true
+                val option = DropdownOption(
+                    value = action.item.vehicleCityId.toString(),
+                    label = action.item.displayText
+                )
+                _uiState.update {
+                    it.copy(
+                        selectedRtoItem = action.item,
+                        selectedRto = option,
+                        rtoSearchQuery = action.item.displayText,
+                        rtoError = null
+                    )
+                }
+            }
+
+            is NewCarAction.OnRtoDropdownOpened -> {
+                if (_uiState.value.rtoList.isEmpty()) {
+                    loadRtoList()
+                }
             }
 
             is NewCarAction.OnOwnershipSelected -> {
@@ -1477,8 +1533,11 @@ class NewCarViewModel @Inject constructor(
         }
 
         if (!state.isFormValid) {
-            if (state.customerName.isBlank()) {
-                _uiState.update { it.copy(customerNameError = "Customer name is required") }
+            _uiState.update { current ->
+                current.copy(
+                    customerNameError = if (current.customerName.isBlank()) "Customer name is required" else current.customerNameError,
+                    rtoError = if (!current.hasValidRtoSelection) "Please select a valid RTO from the dropdown" else current.rtoError
+                )
             }
             sendFormEvent(NewCarUiEvent.ShowSnackbar(MotorQuoteMessages.FILL_MANDATORY_FIELDS))
             return
@@ -1539,8 +1598,8 @@ class NewCarViewModel @Inject constructor(
 
         val request = CarQuoteRequest(
             customerName = state.customerName.trim(),
-            rtoCode = state.selectedRto?.value ?: "MH-01",
-            rtoCity = state.selectedRto?.label ?: "Mumbai",
+            rtoCode = state.selectedRtoItem?.vehicleCityId?.toString() ?: state.selectedRto?.value ?: "MH-01",
+            rtoCity = state.selectedRtoItem?.displayText ?: state.selectedRto?.label ?: "Mumbai",
             registeredOn = state.ownershipType.displayName,
             policyType = state.selectedPolicyType,
             isNewCar = state.entryMode == CarEntryMode.NEW_CAR,
@@ -2318,13 +2377,86 @@ class NewCarViewModel @Inject constructor(
      * The vahan vehicle with any car/RTO the user re-picked on the form; only numeric ids
      * (real master ids) replace the vahan values.
      */
+    private fun loadRtoList() {
+        if (rtoListJob?.isActive == true) return
+        if (_uiState.value.rtoList.isNotEmpty()) return
+        rtoListJob = viewModelScope.launch {
+            applyRtoListResult(repository.getRtoList())
+        }
+    }
+
+    private fun applyRtoListResult(result: Resource<List<RtoItem>>) {
+        val items = (result as? Resource.Success)?.data ?: return
+        if (items.isEmpty()) return
+        _uiState.update { current ->
+            val updated = current.copy(rtoList = items)
+            val vehicle = vehicleInfo
+            if (vehicle != null) {
+                applyRtoResolutionIfReady(updated, vehicle, items)
+            } else {
+                updated
+            }
+        }
+    }
+
+    private fun applyRtoResolutionIfReady(
+        state: NewCarUiState,
+        vehicle: VehicleInfoDomain,
+        rtoList: List<RtoItem>
+    ): NewCarUiState {
+        if (hasUserEditedRto) return state
+        if (rtoList.isEmpty()) {
+            val interim = vehicle.toRtoOption()
+            return state.copy(
+                selectedRto = interim,
+                rtoSearchQuery = interim?.label.orEmpty()
+            )
+        }
+        return when (val match = resolveRtoAutoBind(vehicle, rtoList)) {
+            is RtoAutoBindResult.Matched -> {
+                val option = DropdownOption(
+                    value = match.item.vehicleCityId.toString(),
+                    label = match.item.displayText
+                )
+                state.copy(
+                    selectedRtoItem = match.item,
+                    selectedRto = option,
+                    rtoSearchQuery = match.item.displayText,
+                    rtoError = null
+                )
+            }
+            is RtoAutoBindResult.PrefillCode -> {
+                state.copy(
+                    selectedRtoItem = null,
+                    selectedRto = null,
+                    rtoSearchQuery = match.rtoCode,
+                    rtoError = null
+                )
+            }
+            RtoAutoBindResult.None -> state.copy(
+                selectedRtoItem = null,
+                selectedRto = null,
+                rtoSearchQuery = ""
+            )
+        }
+    }
+
+    private data class LookupResults(
+        val infoResult: Resource<VehicleInfoDomain>,
+        val catalogueResult: Pair<Resource<List<VehicleModel>>, Resource<List<VehicleModel>>>,
+        val insurersResult: Resource<List<DropdownOption<String>>>,
+        val rtoResult: Resource<List<RtoItem>>
+    )
+
     private fun VehicleInfoDomain.withFormSelections(state: NewCarUiState): VehicleInfoDomain {
         val formVariantId = state.variantId.takeIf { id -> id.isNotBlank() && id.all { it.isDigit() } }
-        val formRtoId = state.selectedRto?.value?.takeIf { id -> id.isNotBlank() && id.all { it.isDigit() } }
+        val formRtoId = state.selectedRtoItem?.vehicleCityId?.takeIf { it > 0 }?.toString()
+            ?: state.selectedRto?.value?.takeIf { id -> id.isNotBlank() && id.all { it.isDigit() } }
         return copy(
             variantId = formVariantId ?: variantId,
             fuelType = state.fuel.ifBlank { fuelType },
-            rtoCode = formRtoId ?: rtoCode
+            rtoCode = formRtoId ?: rtoCode,
+            rtoName = state.selectedRtoItem?.rtoCity?.ifBlank { null } ?: rtoName
         )
     }
 

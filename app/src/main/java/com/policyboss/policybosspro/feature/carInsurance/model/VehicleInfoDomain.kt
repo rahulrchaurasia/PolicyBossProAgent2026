@@ -22,6 +22,8 @@ data class VehicleInfoDomain(
     val cubicCapacity: String,
     val rtoCode: String,
     val rtoName: String,
+    val pdVehicleCityId: Int = 0,
+    val derivedRtoCode: String = "",
     val registrationDate: String,
     val manufacturingMonth: String,
     val manufacturingYear: String,
@@ -90,3 +92,21 @@ data class VehicleModel(
     val modelName: String,
     val vehicleName: String
 )
+
+/**
+ * Flattened RTO master record from `GET https://api.policyboss.com:5443/vehicles/getrto/`.
+ */
+@Immutable
+data class RtoItem(
+    val vehicleCityId: Int,
+    val vehicleCityRtoCode: String,
+    val rtoCity: String,
+    val vehicleTariffZone: String = ""
+) {
+    val displayText: String
+        get() = if (rtoCity.isNotBlank()) {
+            "$vehicleCityRtoCode - $rtoCity"
+        } else {
+            vehicleCityRtoCode
+        }
+}

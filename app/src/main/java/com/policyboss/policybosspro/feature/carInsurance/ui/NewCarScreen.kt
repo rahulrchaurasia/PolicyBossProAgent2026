@@ -335,16 +335,22 @@ fun NewCarScreen(
                     title = "Car Registration",
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    // 1. Registered on (RTO / City selector field)
+                    // 1. Registered on (RTO / City selector field -> opens searchable Bottom Sheet)
                     ClickableSelectorField(
                         label = "Registered on",
-                        value = uiState.selectedRto?.label ?: "",
-                        placeholder = if (uiState.entryMode == CarEntryMode.WITH_CAR_NUMBER) "Select registration details" else "Place of Registration",
-                        enabled = !uiState.isContinueWithCarNumber,
+                        value = uiState.selectedRtoItem?.displayText
+                            ?: uiState.rtoSearchQuery.ifEmpty { uiState.selectedRto?.label.orEmpty() },
+                        placeholder = if (uiState.entryMode == CarEntryMode.WITH_CAR_NUMBER) {
+                            "Select registration details"
+                        } else {
+                            "Place of Registration"
+                        },
+                        enabled = true,
+                        isError = !uiState.rtoError.isNullOrBlank(),
+                        errorMessage = uiState.rtoError,
                         onClick = {
-                            if (!uiState.isContinueWithCarNumber) {
-                                activeBottomSheet = CarInsuranceBottomSheet.RTO
-                            }
+                            onAction(NewCarAction.OnRtoDropdownOpened)
+                            activeBottomSheet = CarInsuranceBottomSheet.RTO
                         },
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -421,13 +427,35 @@ fun NewCarScreen(
         CarInsuranceBottomSheet.NONE -> Unit
 
         CarInsuranceBottomSheet.RTO -> {
+            val rtoSheetItems = remember(uiState.rtoList, uiState.rtoOptions) {
+                if (uiState.rtoList.isNotEmpty()) {
+                    uiState.rtoList.map { DropdownOption(it.vehicleCityId.toString(), it.displayText) }
+                } else {
+                    uiState.rtoOptions
+                }
+            }
+            val prefillQuery = if (uiState.selectedRtoItem == null && uiState.rtoSearchQuery.isNotBlank()) {
+                uiState.rtoSearchQuery
+            } else {
+                ""
+            }
             AppSearchableBottomSheet(
                 title = "Registration details",
                 searchPlaceholder = "Search RTO code or city...",
-                items = uiState.rtoOptions,
+                items = rtoSheetItems,
                 selectedItem = uiState.selectedRto,
                 showSearch = true,
-                onItemSelected = { onAction(NewCarAction.OnRtoSelected(it)) },
+                initialSearchQuery = prefillQuery,
+                onItemSelected = { option ->
+                    val matched = uiState.rtoList.firstOrNull {
+                        it.vehicleCityId.toString() == option.value
+                    }
+                    if (matched != null) {
+                        onAction(NewCarAction.OnRtoItemSelected(matched))
+                    } else {
+                        onAction(NewCarAction.OnRtoSelected(option))
+                    }
+                },
                 onDismiss = { activeBottomSheet = CarInsuranceBottomSheet.NONE }
             )
         }

@@ -19,6 +19,7 @@ import com.policyboss.policybosspro.feature.carInsurance.model.CarVariantItem
 import com.policyboss.policybosspro.feature.carInsurance.model.FuelVariantCatalog
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumInitiateInput
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumInitiateResult
+import com.policyboss.policybosspro.feature.carInsurance.model.RtoItem
 import com.policyboss.policybosspro.feature.carInsurance.model.VehicleInfoDomain
 import com.policyboss.policybosspro.feature.carInsurance.model.VehicleModel
 import com.policyboss.policybosspro.ui.components.dropDown.DropdownOption
@@ -81,6 +82,9 @@ open class ThrowingCarInsuranceApi : CarInsuranceApi {
 
     override suspend fun getPreviousInsurers(productId: Int): Response<JsonElement> =
         error("Fake repository overrides getPreviousInsurers")
+
+    override suspend fun getRtoList(): Response<JsonElement> =
+        error("Fake repository overrides getRtoList")
 
     override suspend fun premiumInitiate(request: PremiumInitiateRequest): Response<PremiumInitiateResponseDto> =
         error("Fake repository overrides premiumInitiate")
@@ -170,6 +174,7 @@ open class FakeCarInsuranceRepository(
         Resource.Success(sampleFuelVariantCatalog(modelId))
     },
     private val insurers: () -> Resource<List<DropdownOption<String>>> = { Resource.Success(sampleInsurers) },
+    private val rtos: suspend () -> Resource<List<RtoItem>> = { Resource.Success(emptyList()) },
     private val premium: suspend (PremiumInitiateInput) -> Resource<PremiumInitiateResult> = {
         Resource.Success(samplePremiumInitiateResult())
     },
@@ -214,6 +219,14 @@ open class FakeCarInsuranceRepository(
     override suspend fun getPreviousInsurers(): Resource<List<DropdownOption<String>>> {
         insurerCalls++
         return insurers()
+    }
+
+    var rtoCalls = 0
+        private set
+
+    override suspend fun getRtoList(forceRefresh: Boolean): Resource<List<RtoItem>> {
+        rtoCalls++
+        return rtos()
     }
 
     val premiumInitiateInputs = mutableListOf<PremiumInitiateInput>()

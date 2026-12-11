@@ -35,13 +35,16 @@ import com.policyboss.policybosspro.feature.carInsurance.model.PremiumQuoteList
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.isVehicleFound
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toCatalog
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toDomain
+import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toRtoItems
 import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteRequest
 import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteResponse
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PrevInsurerDto
+import com.policyboss.policybosspro.feature.carInsurance.data.model.RtoStateDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.VehicleInfoRequest
 import com.policyboss.policybosspro.feature.carInsurance.data.model.VehicleInfoResponseDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.VehicleModelItemDto
 import com.policyboss.policybosspro.feature.carInsurance.model.FuelVariantCatalog
+import com.policyboss.policybosspro.feature.carInsurance.model.RtoItem
 import com.policyboss.policybosspro.feature.carInsurance.model.VehicleInfoDomain
 import com.policyboss.policybosspro.feature.carInsurance.model.VehicleModel
 import kotlinx.coroutines.CancellationException
@@ -87,6 +90,11 @@ open class CarInsuranceRepository @Inject constructor(
     @Volatile
     private var cachedInsurers: List<DropdownOption<String>>? = null
     private val insurerMutex = Mutex()
+
+    /** Flattened RTO master list from `vehicles/getrto/`, cached for the app session. */
+    @Volatile
+    private var cachedRtoList: List<RtoItem>? = null
+    private val rtoMutex = Mutex()
 
     open suspend fun getCarQuotes(request: CarQuoteRequest): Resource<CarQuoteResponse> {
         return withContext(Dispatchers.IO) {
@@ -611,6 +619,58 @@ open class CarInsuranceRepository @Inject constructor(
                 }
             }
         }
+    }
+
+    /**
+     * Fetches and flattens the RTO master list (`vehicles/getrto/`). Non-empty results are
+     * cached for the app session; errors are not cached so a later attempt retries.
+     */
+    open suspend fun getRtoList(forceRefresh: Boolean = false): Resource<List<RtoItem>> {
+        if (!forceRefresh) cachedRtoList?.let { return Resource.Success(it) }
+        return rtoMutex.withLock {
+            if (!forceRefresh) cachedRtoList?.let { return@withLock Resource.Success(it) }
+            withContext(Dispatchers.IO) {
+                try {
+                    VehicleApiLogger.d("--> GET ${CarInsuranceApi.RTO_LIST_URL}")
+                    val response = carInsuranceApi.getRtoList()
+                    val body = response.body()
+                    if (!response.isSuccessful || body == null) {
+                        val errorBody = runCatching { response.errorBody()?.string() }.getOrNull().orEmpty()
+                        VehicleApiLogger.e("<-- getrto FAILED HTTP ${response.code()} errorBody=${errorBody.ifBlank { "<empty>" }}")
+                        ErrorMessages.forHttpCode(response.code()).toResourceError()
+                    } else {
+                        val rtos = parseRtoList(body)
+                        VehicleApiLogger.d("<-- getrto OK HTTP ${response.code()} rtos=${rtos.size}")
+                        if (rtos.isNotEmpty()) cachedRtoList = rtos
+                        Resource.Success(rtos)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    val error = NetworkError.fromThrowable(e)
+                    VehicleApiLogger.e("<-- getrto EXCEPTION: ${error.errorMessage}", e)
+                    ErrorMessages.forThrowable(e).toResourceError()
+                }
+            }
+        }
+    }
+
+    /**
+     * Decodes a list of state RTO groups (`[{ ..., "Rtolist": [...] }]` or an object wrapping
+     * that array) and flattens every `Rtolist` entry into a single deduplicated [RtoItem] list.
+     */
+    internal fun parseRtoList(element: JsonElement): List<RtoItem> {
+        val stateArray: JsonArray = when (element) {
+            is JsonArray -> element
+            is JsonObject -> element.values.firstOrNull { it is JsonArray } as? JsonArray ?: JsonArray(emptyList())
+            else -> JsonArray(emptyList())
+        }
+        return stateArray.flatMap { stateElement ->
+            runCatching { json.decodeFromJsonElement(RtoStateDto.serializer(), stateElement) }
+                .getOrNull()
+                ?.toRtoItems()
+                .orEmpty()
+        }.distinctBy { it.vehicleCityId }
     }
 
     /**

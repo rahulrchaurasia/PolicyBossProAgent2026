@@ -163,6 +163,10 @@ data class NewCarUiState(
     // Registration Place (RTO)
     val selectedRto: DropdownOption<String>? = null,
     val rtoOptions: List<DropdownOption<String>> = CarInsuranceData.rtoOptions,
+    val rtoList: List<RtoItem> = emptyList(),
+    val rtoSearchQuery: String = "",
+    val selectedRtoItem: RtoItem? = null,
+    val rtoError: String? = null,
 
     // Ownership
     val ownershipType: OwnershipType = OwnershipType.INDIVIDUAL,
@@ -634,10 +638,28 @@ data class NewCarUiState(
             return match?.let { DropdownOption(it.variantId, it.displayLabel) }
         }
 
+    val filteredRtoItems: List<RtoItem>
+        get() {
+            val q = rtoSearchQuery.trim().lowercase(java.util.Locale.ENGLISH)
+            if (q.isBlank()) return rtoList
+            return rtoList.filter { item ->
+                item.vehicleCityRtoCode.lowercase(java.util.Locale.ENGLISH).contains(q) ||
+                    item.rtoCity.lowercase(java.util.Locale.ENGLISH).contains(q) ||
+                    item.displayText.lowercase(java.util.Locale.ENGLISH).contains(q)
+            }
+        }
+
+    val hasValidRtoSelection: Boolean
+        get() = if (selectedRtoItem != null) {
+            selectedRtoItem.vehicleCityId > 0
+        } else {
+            selectedRto != null
+        }
+
     val isFormValid: Boolean
         get() {
             if (customerName.trim().isEmpty()) return false
-            if (selectedRto == null) return false
+            if (!hasValidRtoSelection) return false
             if (!consentGiven) return false
 
             val hasCarDetails = formattedCarDetails.isNotBlank() ||
