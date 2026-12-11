@@ -42,6 +42,7 @@ import com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiState
 import com.policyboss.policybosspro.feature.carInsurance.model.OwnershipType
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumInitiateResult
 import com.policyboss.policybosspro.feature.carInsurance.model.VehicleInfoDomain
+import com.policyboss.policybosspro.feature.carInsurance.model.priceQuotes
 import com.policyboss.policybosspro.feature.carInsurance.model.toPremiumInitiateInput
 import com.policyboss.policybosspro.feature.carInsurance.model.QuoteFetchState
 import com.policyboss.policybosspro.feature.carInsurance.model.QuoteLoadingUiEvent
@@ -905,6 +906,7 @@ class NewCarViewModel @Inject constructor(
             }
 
             is NewCarAction.ToggleAddOnsExpanded -> {
+                holdRecommendedIfUsed(action.quoteId)
                 _uiState.update { current ->
                     val updated = current.expandedAddOnQuoteIds.toMutableSet()
                     if (updated.contains(action.quoteId)) {
@@ -917,6 +919,7 @@ class NewCarViewModel @Inject constructor(
             }
 
             is NewCarAction.ToggleAddOnSelected -> {
+                holdRecommendedIfUsed(action.quoteId)
                 _uiState.update { current ->
                     val updatedQuotes = current.quotes.map { quote ->
                         if (quote.id == action.quoteId) {
@@ -937,6 +940,7 @@ class NewCarViewModel @Inject constructor(
             }
 
             is NewCarAction.ToggleCompareQuote -> {
+                holdRecommendedIfUsed(action.quoteId)
                 _uiState.update { current ->
                     val updated = current.selectedQuotesForComparison.toMutableSet()
                     if (updated.contains(action.quoteId)) {
@@ -1006,6 +1010,7 @@ class NewCarViewModel @Inject constructor(
             }
 
             is NewCarAction.OnBuyNowClick -> {
+                holdRecommendedIfUsed(action.quote.id)
                 val targetUrl = action.quote.buyNowUrl
                     ?: _uiState.value.quotes.firstOrNull()?.buyNowUrl
                     ?: "https://www.policyboss.com/buy"
@@ -1013,6 +1018,7 @@ class NewCarViewModel @Inject constructor(
             }
 
             is NewCarAction.OnShareQuoteClick -> {
+                holdRecommendedIfUsed(action.quote.id)
                 val quote = action.quote
                 val premium = quote.effectivePremium(_uiState.value.isZextraBundleEnabled)
                 val shareText = "Motor Insurance Quote for ${_uiState.value.customerName}: ${quote.insurerName} at ₹$premium/yr. Check details at ${quote.buyNowUrl ?: "https://www.policyboss.com"}"
@@ -1026,6 +1032,7 @@ class NewCarViewModel @Inject constructor(
             }
 
             is NewCarAction.OnPolicyDetailsClick -> {
+                holdRecommendedIfUsed(action.quote.id)
                 _uiState.update { it.copy(selectedPolicyDetailQuote = action.quote) }
                 sendFormEvent(NewCarUiEvent.NavigateToPolicyDetail)
             }
@@ -1046,7 +1053,11 @@ class NewCarViewModel @Inject constructor(
                         val quotesStillLive = current.quotes.isNotEmpty() || current.premiumInitiate != null
                         if (quotesStillLive) {
                             snapshot.copy(
-                                quotes = current.quotes,
+                                // Polling may have priced them for an edit (e.g. TP-only) now discarded
+                                quotes = current.premiumQuoteList?.quotes
+                                    ?.takeIf { current.quotes.isNotEmpty() }
+                                    ?.let { snapshot.priceQuotes(it) }
+                                    ?: current.quotes,
                                 quoteValidUpto = current.quoteValidUpto,
                                 premiumInitiate = current.premiumInitiate,
                                 premiumProgress = current.premiumProgress,
@@ -1362,12 +1373,21 @@ class NewCarViewModel @Inject constructor(
                     }
                     val resolvedZextra = resolvedCpa == CpaCoverageOption.ZEXTRA_SWITCH
                     val resolvedNotice = MotorQuoteMessages.cpaNotice(resolvedCpa)
+                    val updatedExpandedAddOnIds = if (
+                        finalDraft.selectedAddOnIds != current.appliedQuoteFilter.selectedAddOnIds &&
+                        finalDraft.selectedAddOnIds.isNotEmpty()
+                    ) {
+                        current.quotes.mapTo(mutableSetOf()) { it.id }
+                    } else {
+                        current.expandedAddOnQuoteIds
+                    }
                     current.copy(
                         draftQuoteFilter = finalDraft,
                         appliedQuoteFilter = finalDraft,
                         cpaCoverageOption = resolvedCpa,
                         isZextraBundleEnabled = resolvedZextra,
                         cpaNoticeText = resolvedNotice,
+                        expandedAddOnQuoteIds = updatedExpandedAddOnIds,
                         scrollToTopTrigger = current.scrollToTopTrigger + 1,
                         scrollToTopImmediate = true
                     )
@@ -1563,6 +1583,11 @@ class NewCarViewModel @Inject constructor(
                         val quotesCount = result.data.quotesCount?.takeIf { it > 0 } ?: domainQuotes.size
 
                         _uiState.update {
+                            val expandedIds = if (it.appliedQuoteFilter.selectedAddOnIds.isNotEmpty()) {
+                                domainQuotes.mapTo(mutableSetOf()) { quote -> quote.id }
+                            } else {
+                                setOf(domainQuotes.firstOrNull()?.id ?: "ACKO-01")
+                            }
                             it.copy(
                                 quoteState = QuoteFetchState.Success(
                                     quoteId = quoteId,
@@ -1571,7 +1596,7 @@ class NewCarViewModel @Inject constructor(
                                 ),
                                 quotes = domainQuotes,
                                 quoteValidUpto = result.data.validUpto,
-                                expandedAddOnQuoteIds = setOf(domainQuotes.firstOrNull()?.id ?: "ACKO-01"),
+                                expandedAddOnQuoteIds = expandedIds,
                                 errorMessage = null
                             )
                         }
@@ -2160,8 +2185,8 @@ class NewCarViewModel @Inject constructor(
         isFirst: Boolean,
         openResults: Boolean = true
     ) {
-        val quotes = list.quotes.mapIndexed { index, quote -> quote.copy(isRecommended = index == 0) }
-        val quoteIds = quotes.map { it.id }.toSet()
+        // "Recommended" is derived in NewCarUiState.recommendedQuote (cheapest shown price)
+        val quoteIds = list.quotes.map { it.id }.toSet()
         val quoteId = initiate.requestUniqueId
         val isPolling = status == PremiumPollStatus.POLLING
 
@@ -2192,9 +2217,14 @@ class NewCarViewModel @Inject constructor(
                     else -> newMinIdv
                 }
             )
-            current.copy(
+            val previousQuoteIds = current.quotes.mapTo(mutableSetOf()) { it.id }
+            val newQuoteIds = quoteIds - previousQuoteIds
+            val previousRecommendedId = current.recommendedQuote?.id
+            val agentUsedRecommended = current.heldRecommendedQuoteId != null
+            val hasFilterAddOns = updatedAppliedIdv.selectedAddOnIds.isNotEmpty()
+            val next = current.copy(
                 quoteState = if (isFirst) {
-                    QuoteFetchState.Success(quoteId = quoteId, quoteUrl = null, quotesCount = quotes.size)
+                    QuoteFetchState.Success(quoteId = quoteId, quoteUrl = null, quotesCount = list.quotes.size)
                 } else {
                     current.quoteState
                 },
@@ -2206,12 +2236,13 @@ class NewCarViewModel @Inject constructor(
                 premiumProgress = list.progress.takeIf { isPolling },
                 premiumPollStatus = status,
                 premiumQuoteList = list,
-                quotes = quotes,
+                // ALACARTE insurers: price includes the applied add-ons
+                quotes = current.priceQuotes(list.quotes),
                 draftQuoteFilter = updatedDraftIdv,
                 appliedQuoteFilter = updatedAppliedIdv,
-                // Keep what the agent expanded or ticked; new cards arrive collapsed
-                expandedAddOnQuoteIds = if (isFirst) {
-                    quotes.firstOrNull()?.let { setOf(it.id) } ?: emptySet()
+                // Keep what the agent expanded or ticked; when filter add-ons are active, new cards open by default
+                expandedAddOnQuoteIds = if (hasFilterAddOns) {
+                    current.expandedAddOnQuoteIds.intersect(quoteIds) + newQuoteIds
                 } else {
                     current.expandedAddOnQuoteIds.intersect(quoteIds)
                 },
@@ -2221,11 +2252,46 @@ class NewCarViewModel @Inject constructor(
                 } else {
                     current.isZextraBundleEnabled
                 },
+                // A new search starts unheld; once polling ends the final cheapest plan wins
+                heldRecommendedQuoteId = if (isFirst || !isPolling) null else current.heldRecommendedQuoteId,
                 errorMessage = null
+            )
+            val newRecommendedId = next.recommendedQuote?.id
+            next.copy(
+                expandedAddOnQuoteIds = when {
+                    hasFilterAddOns -> next.expandedAddOnQuoteIds
+                    // First answer: open the recommended card's add-ons
+                    isFirst -> setOfNotNull(newRecommendedId)
+                    // Recommended moved to a cheaper plan and the agent never touched the old one:
+                    // the auto-opened add-ons follow the card on top
+                    !agentUsedRecommended &&
+                        newRecommendedId != null &&
+                        previousRecommendedId != newRecommendedId &&
+                        previousRecommendedId in next.expandedAddOnQuoteIds ->
+                        next.expandedAddOnQuoteIds - previousRecommendedId.orEmpty() + newRecommendedId
+                    else -> next.expandedAddOnQuoteIds
+                }
             )
         }
         if (isFirst && openResults) {
             _quoteLoadingEvent.send(QuoteLoadingUiEvent.NavigateToQuotes(quoteId = quoteId, quoteUrl = null))
+        }
+    }
+
+    /**
+     * The agent started using the Recommended card while insurers are still answering: keep it
+     * on top so it does not jump to a cheaper plan under their finger. Released when polling ends.
+     */
+    private fun holdRecommendedIfUsed(quoteId: String) {
+        _uiState.update { state ->
+            if (state.isFetchingMoreQuotes &&
+                state.heldRecommendedQuoteId == null &&
+                state.recommendedQuote?.id == quoteId
+            ) {
+                state.copy(heldRecommendedQuoteId = quoteId)
+            } else {
+                state
+            }
         }
     }
 
@@ -2316,9 +2382,15 @@ class NewCarViewModel @Inject constructor(
         // Debug demo quotes only. The CPA toggle is left as the agent set it: the default
         // (Zextra Switch) is applied once per new search in handleGetQuotes, never here.
         _uiState.update { current ->
+            val demoQuotes = com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteDefaults.generateDefaultQuotes()
+            val expandedIds = if (current.appliedQuoteFilter.selectedAddOnIds.isNotEmpty()) {
+                demoQuotes.mapTo(mutableSetOf()) { it.id }
+            } else {
+                setOf("ACKO-01")
+            }
             current.copy(
-                quotes = com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteDefaults.generateDefaultQuotes(),
-                expandedAddOnQuoteIds = setOf("ACKO-01"),
+                quotes = demoQuotes,
+                expandedAddOnQuoteIds = expandedIds,
                 isZextraBundleEnabled = current.cpaCoverageOption == CpaCoverageOption.ZEXTRA_SWITCH
             )
         }

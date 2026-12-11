@@ -4,6 +4,8 @@ import com.policyboss.policybosspro.feature.carInsurance.data.model.InsurerPremi
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumListResponseDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumListSummaryDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumSummaryDto
+import com.policyboss.policybosspro.feature.carInsurance.model.AlacartePriceBase
+import com.policyboss.policybosspro.feature.carInsurance.model.BuffetPlan
 import com.policyboss.policybosspro.feature.carInsurance.model.DeclinedInsurer
 import com.policyboss.policybosspro.feature.carInsurance.model.EarningsBreakdown
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorAddOn
@@ -83,7 +85,13 @@ private fun InsurerPremiumDto.toMotorQuote(minIdv: Int, maxIdv: Int): MotorQuote
     val insurerId = insurerId ?: insurer?.insurerId ?: 0
     val netPremium = (breakup?.netPremium ?: plan?.fullPremiumBreakup?.netPremium ?: 0.0).roundToInt()
     val bundleNet = (breakup?.rsaCpaBundle?.netPremium ?: plan?.fullPremiumBreakup?.rsaCpaBundle?.netPremium ?: 0.0).roundToInt()
-    val addonPrices = parseAddonPrices(addonList, plan?.addonBreakup)
+    val isAlacarte = addonMode?.trim().equals("ALACARTE", ignoreCase = true)
+    // ALACARTE: Addon_List is the only price source, so the rows shown match the added total
+    val addonPrices = if (isAlacarte) {
+        parseAlacarteAddonPrices().mapValues { it.value.roundToInt() }
+    } else {
+        parseAddonPrices()
+    }
     val cardMinIdv = customRequest?.get("vehicle_min_idv").toIntOrZero().takeIf { it > 0 } ?: minIdv
     val cardMaxIdv = customRequest?.get("vehicle_max_idv").toIntOrZero().takeIf { it > 0 } ?: maxIdv
 
@@ -103,7 +111,8 @@ private fun InsurerPremiumDto.toMotorQuote(minIdv: Int, maxIdv: Int): MotorQuote
         zextraBundlePremium = bundleNet,
         totalEarnings = 0,
         earningsBreakdown = NO_EARNINGS,
-        addOns = plan?.addonBreakup.orEmpty().toAddOns(),
+        addOns = plan?.addonBreakup.orEmpty().toAddOns()
+            .filter { !isAlacarte || it.id in addonPrices },
         addonPrices = addonPrices,
         additionalCoverPrices = parseAdditionalCoverPrices(breakup, plan?.fullPremiumBreakup),
         benefits = emptyList(),
@@ -118,7 +127,9 @@ private fun InsurerPremiumDto.toMotorQuote(minIdv: Int, maxIdv: Int): MotorQuote
             fallback = premiumBreakup,
             addonPrices = addonPrices,
             planAddonPremium = plan?.addonPremium
-        )
+        ),
+        alacarteBase = if (isAlacarte) toAlacartePriceBase() else null,
+        buffetPlans = if (addonMode?.trim().equals("BUFFET", ignoreCase = true)) toBuffetPlans() else emptyList()
     )
 }
 
@@ -221,23 +232,69 @@ internal fun parseAppliedAddonIds(addonRequest: JsonElement?): Set<String> {
         .toSet()
 }
 
-private fun parseAddonPrices(
-    addonList: JsonElement?,
-    planAddonBreakup: Map<String, JsonElement>?
-): Map<String, Int> {
+/**
+ * Add-on code -> price for one insurer row. The card looks prices up by the filter id
+ * (`addon_zero_dep_cover`, ...), which is the same key the API uses everywhere.
+ * Sources, first positive value wins:
+ *  1. `Response[].Addon_List`
+ *  2. `Response[].Premium_Breakup.addon`
+ *  3. `Response[].Plan_List[].Plan_Addon_Breakup` (every plan, first plan first)
+ *  4. `Response[].Plan_List[].Full_Premium_Breakup.addon`
+ * A key that is missing, null, 0 or non-numeric in all of them shows "N/A".
+ */
+private fun InsurerPremiumDto.parseAddonPrices(): Map<String, Int> {
     val result = mutableMapOf<String, Int>()
-    (addonList as? JsonObject)?.forEach { (key, value) ->
-        val price = value.toIntOrZero()
-        if (price > 0) result[key] = price
-    }
-    planAddonBreakup?.forEach { (key, value) ->
-        if (!result.containsKey(key)) {
+    fun collect(source: Map<String, JsonElement>?) {
+        source?.forEach { (key, value) ->
+            if (!key.startsWith("addon_") || result.containsKey(key)) return@forEach
             val price = value.toIntOrZero()
             if (price > 0) result[key] = price
         }
     }
+    collect(addonList as? JsonObject)
+    collect(premiumBreakup?.addon)
+    planList.forEach { collect(it.addonBreakup) }
+    planList.forEach { collect(it.fullPremiumBreakup?.addon) }
     return result
 }
+
+private fun InsurerPremiumDto.toAlacartePriceBase(): AlacartePriceBase? {
+    val net = premiumBreakup?.netPremium ?: return null
+    val tax = premiumBreakup.serviceTax ?: return null
+    return AlacartePriceBase(netPremium = net, serviceTax = tax, addonPrices = parseAlacarteAddonPrices())
+}
+
+private fun InsurerPremiumDto.toBuffetPlans(): List<BuffetPlan> = planList.map { plan ->
+    val addOns = plan.addonBreakup.mapNotNull { (code, value) ->
+        val price = value.toIntOrZero().takeIf { it > 0 } ?: return@mapNotNull null
+        MotorAddOn(id = code, name = addonTitleForBreakup(code), price = price, isSelected = true)
+    }
+    // The plan's own price when it is complete, else the insurer's
+    val base = plan.fullPremiumBreakup?.takeIf { it.netPremium != null && it.serviceTax != null } ?: premiumBreakup
+    val addonPremium = plan.addonPremium?.coerceAtLeast(0.0) ?: addOns.sumOf { it.price }.toDouble()
+    BuffetPlan(
+        planName = plan.planName,
+        addOns = addOns,
+        addonPremium = addonPremium,
+        netPremium = base?.netPremium,
+        serviceTax = base?.serviceTax,
+        proposalUrl = plan.proposalUrl,
+        breakupSnapshot = buildBreakupSnapshot(
+            primary = plan.fullPremiumBreakup,
+            fallback = premiumBreakup,
+            addonPrices = addOns.associate { it.id to it.price },
+            planAddonPremium = addonPremium
+        )
+    )
+}
+
+/** Unrounded `Response[].Addon_List` prices above 0. */
+private fun InsurerPremiumDto.parseAlacarteAddonPrices(): Map<String, Double> =
+    (addonList as? JsonObject).orEmpty().mapNotNull { (key, value) ->
+        val primitive = value as? JsonPrimitive ?: return@mapNotNull null
+        val price = primitive.doubleOrNull ?: primitive.content.trim().toDoubleOrNull()
+        price?.takeIf { it.isFinite() && it > 0.0 }?.let { key to it }
+    }.toMap()
 
 private fun parseAdditionalCoverPrices(
     breakup: com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumBreakupDto?,

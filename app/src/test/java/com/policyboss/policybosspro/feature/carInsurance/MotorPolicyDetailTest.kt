@@ -176,16 +176,26 @@ class MotorPolicyDetailTest {
 
         // bundle_net_premium == 0 -> hidden
         assertEquals(null, details.bundleGroup)
-        // Addon_List sum > 0 -> shown in exact Card Quote order
-        assertEquals(599, details.addonGroup!!.totalAmount)
+        // No add-ons applied in the filter -> hidden, even though the insurer listed prices
+        assertEquals(null, details.addonGroup)
+        // Applied add-ons -> shown in exact Card Quote order with the insurer's prices
+        val withAddOns = PolicyBreakupDetails.fromQuote(
+            quote = quote,
+            uiState = uiState.copy(
+                appliedQuoteFilter = QuoteFilterState(
+                    selectedAddOnIds = setOf("addon_zero_dep_cover", "addon_road_assist_cover")
+                )
+            )
+        )
+        assertEquals(599, withAddOns.addonGroup!!.totalAmount)
         assertEquals(
             listOf(
                 "Zero Depreciation" to "₹500",
                 "RoadSide Assistance" to "₹99"
             ),
-            details.addonGroup!!.items.map { it.label to it.formattedAmount }
+            withAddOns.addonGroup!!.items.map { it.label to it.formattedAmount }
         )
-        assertEquals("As per policy wording", details.addonGroup!!.items[0].inlineLabel)
+        assertEquals("As per policy wording", withAddOns.addonGroup!!.items[0].inlineLabel)
 
         assertEquals(749, details.taxesGroup.totalAmount)
         assertEquals(4912, details.finalPremium)
@@ -244,7 +254,8 @@ class MotorPolicyDetailTest {
             )
         )
         val subsetDetails = PolicyBreakupDetails.fromQuote(quote = quote, uiState = subsetUiState)
-        assertEquals(8878, subsetDetails.addonGroup!!.totalAmount)
+        // Only applied add-ons count: Zero Dep 3,118 (the others are N/A for this insurer)
+        assertEquals(3118, subsetDetails.addonGroup!!.totalAmount)
         assertEquals(
             listOf(
                 "Zero Depreciation" to "₹3,118",

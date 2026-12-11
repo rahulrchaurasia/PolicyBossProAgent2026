@@ -1,0 +1,521 @@
+kotlin version: 2.4.21
+error message: org.jetbrains.kotlin.fir.pipeline.IrGenerationExtensionException: Back-end: Please report this problem https://kotl.in/issue
+/Users/rahulchaurasia/Desktop/OfficeProjLatest/PolicyBossProAgent/PolicyBossProAgent/app/src/main/java/com/policyboss/policybosspro/feature/carInsurance/data/model/PremiumQuoteDtos.kt:76:1
+Problem with `@Serializable
+@StabilityInferred(parameters = 0)
+data class PremiumSummaryResponseDto {
+  constructor(status: String? = null, summary: PremiumSummaryDto? = null, request: PremiumSummaryRequestDto? = null, addonRequest: JsonElement? = null, master: PremiumMasterDto? = null) /* primary */ {
+    super/*Any*/()
+    /* <init>() */
+
+  }
+
+  @SerialName(value = "Status")
+  @Serializable(with = LenientNullableStringSerializer::class)
+  val status: String?
+    field = status
+    get
+
+  @SerialName(value = "Summary")
+  val summary: PremiumSummaryDto?
+    field = summary
+    get
+
+  @SerialName(value = "Request")
+  val request: PremiumSummaryRequestDto?
+    field = request
+    get
+
+  @SerialName(value = "Addon_Request")
+  val addonRequest: JsonElement?
+    field = addonRequest
+    get
+
+  @SerialName(value = "Master")
+  val master: PremiumMasterDto?
+    field = master
+    get
+
+  companion object Companion {
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    fun serializer(): KSerializer<PremiumSummaryResponseDto>
+
+    /* fake */ override operator fun equals(other: Any?): Boolean
+
+    /* fake */ override fun hashCode(): Int
+
+    /* fake */ override fun toString(): String
+
+  }
+
+  @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+  @StabilityInferred(parameters = 1)
+  object $serializer : GeneratedSerializer<PremiumSummaryResponseDto> {
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    override fun serialize(encoder: Encoder, value: PremiumSummaryResponseDto)
+
+    override fun deserialize(decoder: Decoder): PremiumSummaryResponseDto
+
+    override val descriptor: SerialDescriptor
+      override get
+
+    override fun childSerializers(): Array<KSerializer<*>>
+
+    /* fake */ override fun typeParametersSerializers(): Array<KSerializer<*>>
+
+    /* fake */ override operator fun equals(other: Any?): Boolean
+
+    /* fake */ override fun hashCode(): Int
+
+    /* fake */ override fun toString(): String
+
+    companion val $stable: Int
+      field = 0
+      companion get(): Int {
+        return #$stable
+      }
+
+  }
+
+  operator fun component1(): String? {
+    return <this>.#status
+  }
+
+  operator fun component2(): PremiumSummaryDto? {
+    return <this>.#summary
+  }
+
+  operator fun component3(): PremiumSummaryRequestDto? {
+    return <this>.#request
+  }
+
+  operator fun component4(): JsonElement? {
+    return <this>.#addonRequest
+  }
+
+  operator fun component5(): PremiumMasterDto? {
+    return <this>.#master
+  }
+
+  fun copy(status: String? = <this>.#status, summary: PremiumSummaryDto? = <this>.#summary, request: PremiumSummaryRequestDto? = <this>.#request, addonRequest: JsonElement? = <this>.#addonRequest, master: PremiumMasterDto? = <this>.#master): PremiumSummaryResponseDto {
+    return PremiumSummaryResponseDto(status = status, summary = summary, request = request, addonRequest = addonRequest, master = master)
+  }
+
+  override fun toString(): String {
+    return "PremiumSummaryResponseDto(" + "status=" + <this>.#status + ", " + "summary=" + <this>.#summary + ", " + "request=" + <this>.#request + ", " + "addonRequest=" + <this>.#addonRequest + ", " + "master=" + <this>.#master + ")"
+  }
+
+  override fun hashCode(): Int {
+    var result: Int = when {
+      EQEQ(arg0 = <this>.#status, arg1 = null) -> 0
+      else -> <this>.#status.hashCode()
+    }
+    result = result.times(other = 31).plus(other = when {
+      EQEQ(arg0 = <this>.#summary, arg1 = null) -> 0
+      else -> <this>.#summary.hashCode()
+    })
+    result = result.times(other = 31).plus(other = when {
+      EQEQ(arg0 = <this>.#request, arg1 = null) -> 0
+      else -> <this>.#request.hashCode()
+    })
+    result = result.times(other = 31).plus(other = when {
+      EQEQ(arg0 = <this>.#addonRequest, arg1 = null) -> 0
+      else -> <this>.#addonRequest.hashCode()
+    })
+    result = result.times(other = 31).plus(other = when {
+      EQEQ(arg0 = <this>.#master, arg1 = null) -> 0
+      else -> <this>.#master.hashCode()
+    })
+    return result
+  }
+
+  override operator fun equals(other: Any?): Boolean {
+    when {
+      EQEQEQ(arg0 = <this>, arg1 = other) -> return true
+    }
+    when {
+      other !is PremiumSummaryResponseDto -> return false
+    }
+    val tmp0_other_with_cast: PremiumSummaryResponseDto = other /*as PremiumSummaryResponseDto */
+    when {
+      EQEQ(arg0 = <this>.#status, arg1 = tmp0_other_with_cast.#status).not() -> return false
+    }
+    when {
+      EQEQ(arg0 = <this>.#summary, arg1 = tmp0_other_with_cast.#summary).not() -> return false
+    }
+    when {
+      EQEQ(arg0 = <this>.#request, arg1 = tmp0_other_with_cast.#request).not() -> return false
+    }
+    when {
+      EQEQ(arg0 = <this>.#addonRequest, arg1 = tmp0_other_with_cast.#addonRequest).not() -> return false
+    }
+    when {
+      EQEQ(arg0 = <this>.#master, arg1 = tmp0_other_with_cast.#master).not() -> return false
+    }
+    return true
+  }
+
+  companion val $stable: Int
+    field = 8
+    companion get(): Int {
+      return #$stable
+    }
+
+  @JvmStatic
+  internal companion fun write$Self(self: PremiumSummaryResponseDto, output: CompositeEncoder, serialDesc: SerialDescriptor)
+
+  internal constructor(seen0: Int, status: String?, summary: PremiumSummaryDto?, request: PremiumSummaryRequestDto?, addonRequest: JsonElement?, master: PremiumMasterDto?, serializationConstructorMarker: SerializationConstructorMarker?)
+
+}
+
+`
+Details: kotlinx.serialization compiler plugin internal error: unable to transform declaration, see cause
+	at org.jetbrains.kotlin.fir.pipeline.Fir2IrPipeline.applyIrGenerationExtensions(convertToIr.kt:575)
+	at org.jetbrains.kotlin.fir.pipeline.Fir2IrPipeline.runActualizationPipeline(convertToIr.kt:281)
+	at org.jetbrains.kotlin.fir.pipeline.Fir2IrPipeline.convertToIrAndActualize(convertToIr.kt:152)
+	at org.jetbrains.kotlin.fir.pipeline.ConvertToIrKt.convertToIrAndActualize-MT2kVtw(convertToIr.kt:117)
+	at org.jetbrains.kotlin.fir.pipeline.ConvertToIrKt.convertToIrAndActualize-MT2kVtw$default(convertToIr.kt:90)
+	at org.jetbrains.kotlin.cli.pipeline.jvm.JvmFir2IrPipelinePhase.convertToIrAndActualizeForJvm-_I1IR-w(JvmFir2IrPipelinePhase.kt:87)
+	at org.jetbrains.kotlin.cli.pipeline.jvm.JvmFir2IrPipelinePhase.executePhase(JvmFir2IrPipelinePhase.kt:59)
+	at org.jetbrains.kotlin.cli.pipeline.jvm.JvmFir2IrPipelinePhase.executePhase(JvmFir2IrPipelinePhase.kt:54)
+	at org.jetbrains.kotlin.cli.pipeline.jvm.JvmFir2IrPipelinePhase.executePhase(JvmFir2IrPipelinePhase.kt:48)
+	at org.jetbrains.kotlin.cli.pipeline.PipelinePhase.phaseBody(PipelinePhase.kt:60)
+	at org.jetbrains.kotlin.cli.pipeline.PipelinePhase.phaseBody(PipelinePhase.kt:50)
+	at org.jetbrains.kotlin.config.phaser.NamedCompilerPhase.invoke(CompilerPhase.kt:102)
+	at org.jetbrains.kotlin.backend.common.phaser.CompositePhase.invoke(PhaseBuilders.kt:22)
+	at org.jetbrains.kotlin.config.phaser.CompilerPhaseKt.invokeToplevel(CompilerPhase.kt:53)
+	at org.jetbrains.kotlin.cli.pipeline.AbstractCliPipeline.runPhasedPipeline(AbstractCliPipeline.kt:134)
+	at org.jetbrains.kotlin.cli.pipeline.AbstractCliPipeline.executeAndReturnPipeLineArtifact(AbstractCliPipeline.kt:88)
+	at org.jetbrains.kotlin.cli.pipeline.AbstractCliPipeline.executeAndReturnPipeLineArtifact$default(AbstractCliPipeline.kt:48)
+	at org.jetbrains.kotlin.cli.pipeline.AbstractCliPipeline.execute(AbstractCliPipeline.kt:39)
+	at org.jetbrains.kotlin.cli.jvm.K2JVMCompiler.doExecutePhased(K2JVMCompiler.kt:30)
+	at org.jetbrains.kotlin.cli.jvm.K2JVMCompiler.doExecutePhased(K2JVMCompiler.kt:21)
+	at org.jetbrains.kotlin.cli.common.CLICompiler.exec(CLICompiler.kt:146)
+	at org.jetbrains.kotlin.incremental.IncrementalJvmCompilerRunnerBase.runCompiler(IncrementalJvmCompilerRunnerBase.kt:222)
+	at org.jetbrains.kotlin.incremental.IncrementalJvmCompilerRunnerBase.runCompiler(IncrementalJvmCompilerRunnerBase.kt:53)
+	at org.jetbrains.kotlin.incremental.IncrementalCompilerRunner.doCompile(IncrementalCompilerRunner.kt:610)
+	at org.jetbrains.kotlin.incremental.IncrementalCompilerRunner.compileImpl(IncrementalCompilerRunner.kt:521)
+	at org.jetbrains.kotlin.incremental.IncrementalCompilerRunner.tryCompileIncrementally$lambda$0$compile(IncrementalCompilerRunner.kt:301)
+	at org.jetbrains.kotlin.incremental.IncrementalCompilerRunner.tryCompileIncrementally(IncrementalCompilerRunner.kt:319)
+	at org.jetbrains.kotlin.incremental.IncrementalCompilerRunner.compile(IncrementalCompilerRunner.kt:160)
+	at org.jetbrains.kotlin.daemon.CompileServiceImplBase.execIncrementalCompiler(CompileServiceImpl.kt:792)
+	at org.jetbrains.kotlin.daemon.CompileServiceImplBase.access$execIncrementalCompiler(CompileServiceImpl.kt:101)
+	at org.jetbrains.kotlin.daemon.CompileServiceImpl.compile(CompileServiceImpl.kt:2077)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+	at java.rmi/sun.rmi.server.UnicastServerRef.dispatch(UnicastServerRef.java:351)
+	at java.rmi/sun.rmi.transport.Transport.serviceCall(Transport.java:166)
+	at java.rmi/sun.rmi.transport.tcp.TCPTransport.handleMessages(TCPTransport.java:543)
+	at java.rmi/sun.rmi.transport.tcp.TCPTransport$ConnectionHandler.run0(TCPTransport.java:744)
+	at java.rmi/sun.rmi.transport.tcp.TCPTransport$ConnectionHandler.run(TCPTransport.java:623)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1090)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:614)
+	at java.base/java.lang.Thread.run(Thread.java:1474)
+Caused by: org.jetbrains.kotlin.backend.common.CompilationException: Back-end: Please report this problem https://kotl.in/issue
+/Users/rahulchaurasia/Desktop/OfficeProjLatest/PolicyBossProAgent/PolicyBossProAgent/app/src/main/java/com/policyboss/policybosspro/feature/carInsurance/data/model/PremiumQuoteDtos.kt:76:1
+Problem with `@Serializable
+@StabilityInferred(parameters = 0)
+data class PremiumSummaryResponseDto {
+  constructor(status: String? = null, summary: PremiumSummaryDto? = null, request: PremiumSummaryRequestDto? = null, addonRequest: JsonElement? = null, master: PremiumMasterDto? = null) /* primary */ {
+    super/*Any*/()
+    /* <init>() */
+
+  }
+
+  @SerialName(value = "Status")
+  @Serializable(with = LenientNullableStringSerializer::class)
+  val status: String?
+    field = status
+    get
+
+  @SerialName(value = "Summary")
+  val summary: PremiumSummaryDto?
+    field = summary
+    get
+
+  @SerialName(value = "Request")
+  val request: PremiumSummaryRequestDto?
+    field = request
+    get
+
+  @SerialName(value = "Addon_Request")
+  val addonRequest: JsonElement?
+    field = addonRequest
+    get
+
+  @SerialName(value = "Master")
+  val master: PremiumMasterDto?
+    field = master
+    get
+
+  companion object Companion {
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    fun serializer(): KSerializer<PremiumSummaryResponseDto>
+
+    /* fake */ override operator fun equals(other: Any?): Boolean
+
+    /* fake */ override fun hashCode(): Int
+
+    /* fake */ override fun toString(): String
+
+  }
+
+  @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+  @StabilityInferred(parameters = 1)
+  object $serializer : GeneratedSerializer<PremiumSummaryResponseDto> {
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    override fun serialize(encoder: Encoder, value: PremiumSummaryResponseDto)
+
+    override fun deserialize(decoder: Decoder): PremiumSummaryResponseDto
+
+    override val descriptor: SerialDescriptor
+      override get
+
+    override fun childSerializers(): Array<KSerializer<*>>
+
+    /* fake */ override fun typeParametersSerializers(): Array<KSerializer<*>>
+
+    /* fake */ override operator fun equals(other: Any?): Boolean
+
+    /* fake */ override fun hashCode(): Int
+
+    /* fake */ override fun toString(): String
+
+    companion val $stable: Int
+      field = 0
+      companion get(): Int {
+        return #$stable
+      }
+
+  }
+
+  operator fun component1(): String? {
+    return <this>.#status
+  }
+
+  operator fun component2(): PremiumSummaryDto? {
+    return <this>.#summary
+  }
+
+  operator fun component3(): PremiumSummaryRequestDto? {
+    return <this>.#request
+  }
+
+  operator fun component4(): JsonElement? {
+    return <this>.#addonRequest
+  }
+
+  operator fun component5(): PremiumMasterDto? {
+    return <this>.#master
+  }
+
+  fun copy(status: String? = <this>.#status, summary: PremiumSummaryDto? = <this>.#summary, request: PremiumSummaryRequestDto? = <this>.#request, addonRequest: JsonElement? = <this>.#addonRequest, master: PremiumMasterDto? = <this>.#master): PremiumSummaryResponseDto {
+    return PremiumSummaryResponseDto(status = status, summary = summary, request = request, addonRequest = addonRequest, master = master)
+  }
+
+  override fun toString(): String {
+    return "PremiumSummaryResponseDto(" + "status=" + <this>.#status + ", " + "summary=" + <this>.#summary + ", " + "request=" + <this>.#request + ", " + "addonRequest=" + <this>.#addonRequest + ", " + "master=" + <this>.#master + ")"
+  }
+
+  override fun hashCode(): Int {
+    var result: Int = when {
+      EQEQ(arg0 = <this>.#status, arg1 = null) -> 0
+      else -> <this>.#status.hashCode()
+    }
+    result = result.times(other = 31).plus(other = when {
+      EQEQ(arg0 = <this>.#summary, arg1 = null) -> 0
+      else -> <this>.#summary.hashCode()
+    })
+    result = result.times(other = 31).plus(other = when {
+      EQEQ(arg0 = <this>.#request, arg1 = null) -> 0
+      else -> <this>.#request.hashCode()
+    })
+    result = result.times(other = 31).plus(other = when {
+      EQEQ(arg0 = <this>.#addonRequest, arg1 = null) -> 0
+      else -> <this>.#addonRequest.hashCode()
+    })
+    result = result.times(other = 31).plus(other = when {
+      EQEQ(arg0 = <this>.#master, arg1 = null) -> 0
+      else -> <this>.#master.hashCode()
+    })
+    return result
+  }
+
+  override operator fun equals(other: Any?): Boolean {
+    when {
+      EQEQEQ(arg0 = <this>, arg1 = other) -> return true
+    }
+    when {
+      other !is PremiumSummaryResponseDto -> return false
+    }
+    val tmp0_other_with_cast: PremiumSummaryResponseDto = other /*as PremiumSummaryResponseDto */
+    when {
+      EQEQ(arg0 = <this>.#status, arg1 = tmp0_other_with_cast.#status).not() -> return false
+    }
+    when {
+      EQEQ(arg0 = <this>.#summary, arg1 = tmp0_other_with_cast.#summary).not() -> return false
+    }
+    when {
+      EQEQ(arg0 = <this>.#request, arg1 = tmp0_other_with_cast.#request).not() -> return false
+    }
+    when {
+      EQEQ(arg0 = <this>.#addonRequest, arg1 = tmp0_other_with_cast.#addonRequest).not() -> return false
+    }
+    when {
+      EQEQ(arg0 = <this>.#master, arg1 = tmp0_other_with_cast.#master).not() -> return false
+    }
+    return true
+  }
+
+  companion val $stable: Int
+    field = 8
+    companion get(): Int {
+      return #$stable
+    }
+
+  @JvmStatic
+  internal companion fun write$Self(self: PremiumSummaryResponseDto, output: CompositeEncoder, serialDesc: SerialDescriptor)
+
+  internal constructor(seen0: Int, status: String?, summary: PremiumSummaryDto?, request: PremiumSummaryRequestDto?, addonRequest: JsonElement?, master: PremiumMasterDto?, serializationConstructorMarker: SerializationConstructorMarker?)
+
+}
+
+`
+Details: kotlinx.serialization compiler plugin internal error: unable to transform declaration, see cause
+	at org.jetbrains.kotlinx.serialization.compiler.extensions.SerializerClassLowering.lower(SerializationLoweringExtension.kt:234)
+	at org.jetbrains.kotlinx.serialization.compiler.extensions.SerializationLoweringExtensionKt$runOnFileInOrder$1.visitClass(SerializationLoweringExtension.kt:52)
+	at org.jetbrains.kotlin.ir.visitors.IrVisitorVoid.visitClass(IrVisitorVoid.kt:44)
+	at org.jetbrains.kotlin.ir.visitors.IrVisitorVoid.visitClass(IrVisitorVoid.kt:18)
+	at org.jetbrains.kotlin.ir.declarations.IrClass.accept(IrClass.kt:72)
+	at org.jetbrains.kotlin.ir.declarations.IrPackageFragment.acceptChildren(IrPackageFragment.kt:27)
+	at org.jetbrains.kotlin.ir.visitors.IrVisitorsKt.acceptChildrenVoid(IrVisitors.kt:23)
+	at org.jetbrains.kotlinx.serialization.compiler.extensions.SerializationLoweringExtensionKt$runOnFileInOrder$1.visitElement(SerializationLoweringExtension.kt:48)
+	at org.jetbrains.kotlin.ir.visitors.IrVisitorVoid.visitPackageFragment(IrVisitorVoid.kt:168)
+	at org.jetbrains.kotlin.ir.visitors.IrVisitorVoid.visitFile(IrVisitorVoid.kt:184)
+	at org.jetbrains.kotlin.ir.visitors.IrVisitorVoid.visitFile(IrVisitorVoid.kt:180)
+	at org.jetbrains.kotlin.ir.visitors.IrVisitorVoid.visitFile(IrVisitorVoid.kt:18)
+	at org.jetbrains.kotlin.ir.declarations.IrFile.accept(IrFile.kt:27)
+	at org.jetbrains.kotlin.ir.visitors.IrVisitorsKt.acceptVoid(IrVisitors.kt:11)
+	at org.jetbrains.kotlinx.serialization.compiler.extensions.SerializationLoweringExtensionKt.runOnFileInOrder(SerializationLoweringExtension.kt:46)
+	at org.jetbrains.kotlinx.serialization.compiler.extensions.SerializationLoweringExtension.generate(SerializationLoweringExtension.kt:198)
+	at org.jetbrains.kotlin.fir.pipeline.Fir2IrPipeline.applyIrGenerationExtensions(convertToIr.kt:569)
+	... 40 more
+Caused by: org.jetbrains.kotlin.utils.exceptions.KotlinIllegalArgumentExceptionWithAttachments: Exception was thrown during transformation of class org.jetbrains.kotlin.fir.declarations.impl.FirPrimaryConstructor
+	at org.jetbrains.kotlin.fir.backend.generators.Fir2IrCallableDeclarationsGenerator.createIrConstructor(Fir2IrCallableDeclarationsGenerator.kt:1163)
+	at org.jetbrains.kotlin.fir.backend.Fir2IrDeclarationStorage.getIrConstructorSymbol(Fir2IrDeclarationStorage.kt:513)
+	at org.jetbrains.kotlin.fir.backend.Fir2IrDeclarationStorage.getIrConstructorSymbol$default(Fir2IrDeclarationStorage.kt:503)
+	at org.jetbrains.kotlin.fir.lazy.Fir2IrLazyClass.declarations_delegate$lambda$0$0(Fir2IrLazyClass.kt:157)
+	at org.jetbrains.kotlin.fir.scopes.impl.FirClassDeclaredMemberScopeImpl.processDeclaredConstructors(FirClassDeclaredMemberScope.kt:139)
+	at org.jetbrains.kotlin.fir.scopes.impl.FirClassAnySynthesizedMemberScope.processDeclaredConstructors(FirClassAnySynthesizedMemberScope.kt:80)
+	at org.jetbrains.kotlin.fir.scopes.impl.AbstractFirUseSiteMemberScope.processDeclaredConstructors(AbstractFirUseSiteMemberScope.kt:285)
+	at org.jetbrains.kotlin.fir.scopes.FirDelegatingTypeScope.processDeclaredConstructors(FirDelegatingContainingNamesAwareScope.kt:93)
+	at org.jetbrains.kotlin.fir.lazy.Fir2IrLazyClass.declarations_delegate$lambda$0(Fir2IrLazyClass.kt:152)
+	at org.jetbrains.kotlin.ir.declarations.lazy.SynchronizedLazyVar.getValue(lazyUtil.kt:29)
+	at org.jetbrains.kotlin.ir.declarations.lazy.SynchronizedLazyVar.getValue(lazyUtil.kt:40)
+	at org.jetbrains.kotlin.fir.lazy.Fir2IrLazyClass.getDeclarations(Fir2IrLazyClass.kt:146)
+	at org.jetbrains.kotlin.ir.util.AdditionalIrUtilsKt.companionObject(AdditionalIrUtils.kt:211)
+	at org.jetbrains.kotlinx.serialization.compiler.backend.ir.IrPredicatesKt.getHasCompanionObjectAsSerializer(IrPredicates.kt:67)
+	at org.jetbrains.kotlinx.serialization.compiler.backend.ir.SerializerSearchUtilKt.classSerializer(SerializerSearchUtil.kt:163)
+	at org.jetbrains.kotlinx.serialization.compiler.backend.ir.SerializerSearchUtilKt.findTypeSerializer(SerializerSearchUtil.kt:128)
+	at org.jetbrains.kotlinx.serialization.compiler.backend.ir.SerializerSearchUtilKt.findTypeSerializerOrContextUnchecked(SerializerSearchUtil.kt:102)
+	at org.jetbrains.kotlinx.serialization.compiler.backend.ir.SerializerSearchUtilKt.findTypeSerializerOrContextUnchecked$default(SerializerSearchUtil.kt:91)
+	at org.jetbrains.kotlinx.serialization.compiler.backend.ir.SerializerSearchUtilKt.findTypeSerializerOrContextUnchecked(SerializerSearchUtil.kt:100)
+	at org.jetbrains.kotlinx.serialization.compiler.backend.ir.SerializerSearchUtilKt.findTypeSerializerOrContextUnchecked$default(SerializerSearchUtil.kt:91)
+	at org.jetbrains.kotlinx.serialization.compiler.backend.ir.SerializerSearchUtilKt.findTypeSerializerOrContext(SerializerSearchUtil.kt:88)
+	at org.jetbrains.kotlinx.serialization.compiler.backend.ir.SerializerSearchUtilKt.getIrSerialTypeInfo(SerializerSearchUtil.kt:60)
+	at org.jetbrains.kotlinx.serialization.compiler.backend.ir.BaseIrGenerator.cacheableChildSerializerInstance(BaseIrGenerator.kt:476)
+	at org.jetbrains.kotlinx.serialization.compiler.backend.ir.BaseIrGenerator.createCachedChildSerializers(BaseIrGenerator.kt:468)
+	at org.jetbrains.kotlinx.serialization.compiler.backend.ir.SerializableIrGenerator.<init>(SerializableIrGenerator.kt:62)
+	at org.jetbrains.kotlinx.serialization.compiler.backend.ir.SerializableIrGenerator$Companion.generate(SerializableIrGenerator.kt:394)
+	at org.jetbrains.kotlinx.serialization.compiler.extensions.SerializerClassLowering.lower(SerializationLoweringExtension.kt:158)
+	... 56 more
+Caused by: org.jetbrains.kotlin.utils.exceptions.KotlinIllegalArgumentExceptionWithAttachments: Exception was thrown during transformation of class org.jetbrains.kotlin.fir.declarations.impl.FirValueParameterImpl
+	at org.jetbrains.kotlin.fir.backend.generators.Fir2IrCallableDeclarationsGenerator.createIrParameter$org_jetbrains_kotlin_fir2ir(Fir2IrCallableDeclarationsGenerator.kt:1448)
+	at org.jetbrains.kotlin.fir.backend.generators.Fir2IrCallableDeclarationsGenerator.createIrParameter$org_jetbrains_kotlin_fir2ir$default(Fir2IrCallableDeclarationsGenerator.kt:729)
+	at org.jetbrains.kotlin.fir.backend.generators.Fir2IrLazyDeclarationsGenerator.createIrLazyConstructor(Fir2IrLazyDeclarationsGenerator.kt:145)
+	at org.jetbrains.kotlin.fir.backend.generators.Fir2IrCallableDeclarationsGenerator.createIrConstructor(Fir2IrCallableDeclarationsGenerator.kt:189)
+	... 82 more
+Caused by: java.io.FileNotFoundException: /Users/rahulchaurasia/Desktop/OfficeProjLatest/PolicyBossProAgent/PolicyBossProAgent/app/build/intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes/com/policyboss/policybosspro/core/serializer/LenientNullableIntSerializer.class (No such file or directory)
+	at java.base/java.io.FileInputStream.open0(Native Method)
+	at java.base/java.io.FileInputStream.open(FileInputStream.java:185)
+	at java.base/java.io.FileInputStream.<init>(FileInputStream.java:139)
+	at org.jetbrains.kotlin.com.intellij.openapi.util.io.FileUtil.loadFileBytes(FileUtil.java:188)
+	at org.jetbrains.kotlin.cli.common.localfs.KotlinLocalVirtualFile.contentsToByteArray(KotlinLocalVirtualFile.kt:108)
+	at org.jetbrains.kotlin.cli.jvm.compiler.KotlinCliJavaFileManagerImpl.findClass(KotlinCliJavaFileManagerImpl.kt:148)
+	at org.jetbrains.kotlin.resolve.jvm.KotlinJavaPsiFacade$CliFinder.findClass(KotlinJavaPsiFacade.java:538)
+	at org.jetbrains.kotlin.resolve.jvm.KotlinJavaPsiFacade.findClass(KotlinJavaPsiFacade.java:181)
+	at org.jetbrains.kotlin.load.java.JavaClassFinderImpl.findClass(JavaClassFinderImpl.kt:46)
+	at org.jetbrains.kotlin.fir.java.FirJavaFacade.findClass(FirJavaFacade.kt:74)
+	at org.jetbrains.kotlin.fir.java.deserialization.JvmClassFileBasedSymbolProvider.extractClassMetadata(JvmClassFileBasedSymbolProvider.kt:180)
+	at org.jetbrains.kotlin.fir.deserialization.AbstractFirDeserializedSymbolProvider.findAndDeserializeClass(AbstractFirDeserializedSymbolProvider.kt:282)
+	at org.jetbrains.kotlin.fir.deserialization.AbstractFirDeserializedSymbolProvider.classCache$lambda$0(AbstractFirDeserializedSymbolProvider.kt:184)
+	at org.jetbrains.kotlin.fir.caches.FirThreadUnsafeCacheWithPostCompute.getValue(FirThreadUnsafeCachesFactory.kt:74)
+	at org.jetbrains.kotlin.fir.deserialization.AbstractFirDeserializedSymbolProvider.getClass(AbstractFirDeserializedSymbolProvider.kt:376)
+	at org.jetbrains.kotlin.fir.deserialization.AbstractFirDeserializedSymbolProvider.getClass$default(AbstractFirDeserializedSymbolProvider.kt:359)
+	at org.jetbrains.kotlin.fir.deserialization.AbstractFirDeserializedSymbolProvider.getClassLikeSymbolByClassId(AbstractFirDeserializedSymbolProvider.kt:453)
+	at org.jetbrains.kotlin.fir.resolve.providers.impl.FirCachingCompositeSymbolProvider.computeClass(FirCachingCompositeSymbolProvider.kt:147)
+	at org.jetbrains.kotlin.fir.resolve.providers.impl.FirCachingCompositeSymbolProvider.access$computeClass(FirCachingCompositeSymbolProvider.kt:27)
+	at org.jetbrains.kotlin.fir.resolve.providers.impl.FirCachingCompositeSymbolProvider$special$$inlined$createCache$1.invoke(FirCachesFactory.kt:157)
+	at org.jetbrains.kotlin.fir.resolve.providers.impl.FirCachingCompositeSymbolProvider$special$$inlined$createCache$1.invoke(FirCachesFactory.kt:141)
+	at org.jetbrains.kotlin.fir.caches.FirThreadUnsafeCache.getValue(FirThreadUnsafeCachesFactory.kt:53)
+	at org.jetbrains.kotlin.fir.resolve.providers.impl.FirCachingCompositeSymbolProvider.getClassLikeSymbolByClassId(FirCachingCompositeSymbolProvider.kt:174)
+	at org.jetbrains.kotlin.fir.resolve.ToSymbolUtilsKt.toSymbol(ToSymbolUtils.kt:76)
+	at org.jetbrains.kotlin.fir.resolve.ToSymbolUtilsKt.toTypeAliasSymbol(ToSymbolUtils.kt:120)
+	at org.jetbrains.kotlin.fir.resolve.TypeExpansionUtilsKt.directExpansionType(TypeExpansionUtils.kt:175)
+	at org.jetbrains.kotlin.fir.resolve.TypeExpansionUtilsKt.fullyExpandedTypeNoCache(TypeExpansionUtils.kt:162)
+	at org.jetbrains.kotlin.fir.resolve.TypeExpansionUtilsKt.fullyExpandedType(TypeExpansionUtils.kt:54)
+	at org.jetbrains.kotlin.fir.resolve.TypeExpansionUtilsKt.fullyExpandedType(TypeExpansionUtils.kt:64)
+	at org.jetbrains.kotlin.fir.types.ConeInferenceContext.typeDepth(ConeInferenceContext.kt:213)
+	at org.jetbrains.kotlin.fir.types.ConeInferenceContext.typeDepth(ConeInferenceContext.kt:195)
+	at org.jetbrains.kotlin.fir.types.ConeInferenceContext.typeDepth(ConeInferenceContext.kt:223)
+	at org.jetbrains.kotlin.fir.types.ConeInferenceContext.typeDepth(ConeInferenceContext.kt:195)
+	at org.jetbrains.kotlin.fir.types.ConeInferenceContext.typeDepthForApproximation(ConeInferenceContext.kt:205)
+	at org.jetbrains.kotlin.types.AbstractTypeApproximator.typeDepthForApproximation(AbstractTypeApproximator.kt)
+	at org.jetbrains.kotlin.types.AbstractTypeApproximator.approximateToSuperType(AbstractTypeApproximator.kt:1076)
+	at org.jetbrains.kotlin.fir.types.ConeTypeApproximator.approximateToSuperType(ConeTypeApproximator.kt:19)
+	at org.jetbrains.kotlin.fir.backend.Fir2IrTypeConverterKt.approximateForIrOrNull(Fir2IrTypeConverter.kt:387)
+	at org.jetbrains.kotlin.fir.backend.Fir2IrTypeConverterKt.approximateForIrOrSelf(Fir2IrTypeConverter.kt:392)
+	at org.jetbrains.kotlin.fir.backend.Fir2IrTypeConverter.toIrType(Fir2IrTypeConverter.kt:165)
+	at org.jetbrains.kotlin.fir.backend.Fir2IrTypeConverter.toIrType$default(Fir2IrTypeConverter.kt:97)
+	at org.jetbrains.kotlin.fir.backend.Fir2IrTypeConverterKt.toIrType(Fir2IrTypeConverter.kt:381)
+	at org.jetbrains.kotlin.fir.backend.Fir2IrTypeConverterKt.toIrType$default(Fir2IrTypeConverter.kt:379)
+	at org.jetbrains.kotlin.fir.backend.Fir2IrVisitor.visitGetClassCall(Fir2IrVisitor.kt:1742)
+	at org.jetbrains.kotlin.fir.backend.Fir2IrVisitor.visitGetClassCall(Fir2IrVisitor.kt:68)
+	at org.jetbrains.kotlin.fir.expressions.FirGetClassCall.accept(FirGetClassCall.kt:29)
+	at org.jetbrains.kotlin.fir.backend.Fir2IrVisitor.convertToIrExpression$org_jetbrains_kotlin_fir2ir(Fir2IrVisitor.kt:1035)
+	at org.jetbrains.kotlin.fir.backend.Fir2IrVisitor.convertToIrExpression$org_jetbrains_kotlin_fir2ir$default(Fir2IrVisitor.kt:996)
+	at org.jetbrains.kotlin.fir.backend.generators.CallAndReferenceGenerator.convertArgument(CallAndReferenceGenerator.kt:1149)
+	at org.jetbrains.kotlin.fir.backend.generators.CallAndReferenceGenerator.applyArgumentsWithReorderingIfNeeded(CallAndReferenceGenerator.kt:1668)
+	at org.jetbrains.kotlin.fir.backend.generators.CallAndReferenceGenerator.applyCallArguments(CallAndReferenceGenerator.kt:1589)
+	at org.jetbrains.kotlin.fir.backend.generators.CallAndReferenceGenerator.applyReceiversAndArguments(CallAndReferenceGenerator.kt:1473)
+	at org.jetbrains.kotlin.fir.backend.generators.CallAndReferenceGenerator.applyReceiversAndArguments$default(CallAndReferenceGenerator.kt:1458)
+	at org.jetbrains.kotlin.fir.backend.generators.CallAndReferenceGenerator.convertToIrAnnotation(CallAndReferenceGenerator.kt:1046)
+	at org.jetbrains.kotlin.fir.backend.generators.AnnotationGenerator.toIrAnnotations(AnnotationGenerator.kt:32)
+	at org.jetbrains.kotlin.fir.backend.Fir2IrTypeConverter.toIrType(Fir2IrTypeConverter.kt:114)
+	at org.jetbrains.kotlin.fir.backend.Fir2IrTypeConverter.toIrType$default(Fir2IrTypeConverter.kt:97)
+	at org.jetbrains.kotlin.fir.backend.Fir2IrTypeConverter.toIrType(Fir2IrTypeConverter.kt:84)
+	at org.jetbrains.kotlin.fir.backend.Fir2IrTypeConverterKt.toIrType(Fir2IrTypeConverter.kt:374)
+	at org.jetbrains.kotlin.fir.backend.generators.Fir2IrCallableDeclarationsGenerator.createIrParameter$org_jetbrains_kotlin_fir2ir(Fir2IrCallableDeclarationsGenerator.kt:743)
+	... 85 more
+
+

@@ -17,7 +17,7 @@ import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
 
-/** apicallLog.txt keeps only the latest premium_initiate and the first premium_list_db response. */
+/** apicallLog.txt keeps only the latest premium_initiate and the last premium_list_db response. */
 class PremiumInitiateFileLoggerInterceptorTest {
 
     @get:Rule
@@ -61,7 +61,7 @@ class PremiumInitiateFileLoggerInterceptorTest {
     }
 
     @Test
-    fun `only the first premium_list_db response is written and later polls are skipped`() {
+    fun `only the last premium_list_db response is kept`() {
         val dir = tempFolder.newFolder("docs")
         val logFile = File(dir, "apicallLog.txt")
         val logger = logger(dir)
@@ -77,12 +77,31 @@ class PremiumInitiateFileLoggerInterceptorTest {
         assertTrue(text.contains("PREMIUM_INITIATE"))
         assertTrue(text.contains("TRIGGER   : GET_QUOTES"))
         assertEquals(1, Regex("PREMIUM_LIST_DB").findAll(text).count())
-        assertTrue(text.contains("PREMIUM_LIST_DB (first response)"))
-        assertTrue(text.contains("\"Status\": \"poll-1\""))
+        assertTrue(text.contains("PREMIUM_LIST_DB (last response)"))
+        assertTrue(text.contains("\"Status\": \"poll-3\""))
+        assertTrue(text.contains("POLL      : 3"))
+        assertFalse(text.contains("poll-1"))
         assertFalse(text.contains("poll-2"))
-        assertFalse(text.contains("poll-3"))
         // premium_initiate comes first
         assertTrue(text.indexOf("PREMIUM_INITIATE") < text.indexOf("PREMIUM_LIST_DB"))
+    }
+
+    @Test
+    fun `a failed poll does not replace a successful one but is replaced by it`() {
+        val dir = tempFolder.newFolder("docs")
+        val logFile = File(dir, "apicallLog.txt")
+        val interceptor = PremiumInitiateFileLoggerInterceptor(logger(dir), isDebug = true)
+
+        executeCall(interceptor, initiateUrl, """{"crn":0}""", initiateResponse("SRN-A", 12738599))
+        executeCall(interceptor, listUrl, listRequest("SRN-A"), "server-error-1", code = 500)
+        assertTrue(logFile.readText().contains("server-error-1"))
+
+        executeCall(interceptor, listUrl, listRequest("SRN-A"), """{"Summary":{"Status":"good"}}""")
+        executeCall(interceptor, listUrl, listRequest("SRN-A"), "server-error-2", code = 500)
+
+        val text = logFile.readText()
+        assertTrue(text.contains("\"Status\": \"good\""))
+        assertFalse(text.contains("server-error"))
     }
 
     @Test
@@ -149,7 +168,8 @@ class PremiumInitiateFileLoggerInterceptorTest {
         interceptor: PremiumInitiateFileLoggerInterceptor,
         url: String,
         requestJson: String,
-        responseJson: String
+        responseJson: String,
+        code: Int = 200
     ): String {
         val mediaType = "application/json".toMediaType()
         val client = OkHttpClient.Builder()
@@ -158,7 +178,7 @@ class PremiumInitiateFileLoggerInterceptorTest {
                 Response.Builder()
                     .request(chain.request())
                     .protocol(Protocol.HTTP_1_1)
-                    .code(200)
+                    .code(code)
                     .message("OK")
                     .body(responseJson.toResponseBody(mediaType))
                     .build()

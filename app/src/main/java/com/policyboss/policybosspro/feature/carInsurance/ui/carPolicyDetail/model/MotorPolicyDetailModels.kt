@@ -88,15 +88,12 @@ data class PolicyBreakupDetails(
                 uiState?.variant?.takeIf { it.isNotBlank() } ?: uiState?.selectedVariant?.label
             ).joinToString(", ")
 
-            val ncbValue = uiState?.selectedNcb?.label?.takeIf { it.isNotBlank() }
-                ?: uiState?.selectedNcb?.value?.takeIf { it.isNotBlank() }?.let { "$it%" }
-
             val vehicleInfo = PolicyVehicleInfo(
                 carModel = carModelText,
                 idv = if (isTpOnly) null else quote.idvValue,
                 crn = uiState?.crnNumber.orEmpty(),
                 regDate = uiState?.registrationDate.orEmpty(),
-                newNcb = if (isTpOnly) null else ncbValue,
+                newNcb = if (isTpOnly) null else uiState?.newNcbText,
                 planName = quote.planName?.takeIf { it.isNotBlank() } ?: if (isTpOnly) "TP" else "Basic"
             )
 
@@ -168,17 +165,26 @@ data class PolicyBreakupDetails(
             }
 
             val selectedFilterAddOnIds = uiState?.appliedQuoteFilter?.selectedAddOnIds.orEmpty()
-            val addonGroup = if (!isTpOnly && (snapshot.addonTotalPremium > 0 || selectedFilterAddOnIds.isNotEmpty())) {
+            // Add-ons follow the applied filter only, same as the quote card: the insurer's
+            // add-on price list is not what the agent asked for.
+            val addonGroup = if (!isTpOnly && selectedFilterAddOnIds.isNotEmpty()) {
+                val selectedItems = buildAddonBreakupItems(
+                    selectedFilterAddOnIds = selectedFilterAddOnIds,
+                    addonPrices = buildAddonPriceMap(quote = quote, snapshot = snapshot),
+                    fallbackAddOns = buildFallbackSelectedAddOns(quote = quote, snapshot = snapshot)
+                )
+                // BUFFET: the plan's extras are paid for too, so they are listed and counted
+                val buffet = quote.buffetSelection
+                val addonItems = selectedItems + buffet?.extraAddOns.orEmpty().map {
+                    toAddonBreakupItem(id = it.id, title = it.name, price = it.price)
+                }
                 PremiumBreakupGroup(
                     id = "addons",
                     categoryCaption = "Addons",
                     title = "Addon Details",
-                    totalAmount = snapshot.addonTotalPremium,
-                    items = buildAddonBreakupItems(
-                        selectedFilterAddOnIds = selectedFilterAddOnIds,
-                        addonPrices = buildAddonPriceMap(quote = quote, snapshot = snapshot),
-                        fallbackAddOns = buildFallbackSelectedAddOns(quote = quote, snapshot = snapshot)
-                    )
+                    // Only the applied add-ons count, not every price the insurer listed
+                    totalAmount = buffet?.addonPremium ?: addonItems.sumOf { it.amount },
+                    items = addonItems
                 )
             } else {
                 null
@@ -234,7 +240,7 @@ data class PolicyBreakupDetails(
 
             val crn = uiState?.crnNumber.orEmpty()
             val regDate = uiState?.registrationDate?.ifBlank { null } ?: "18 Oct, 2011"
-            val planName = if (q.isRecommended) "GOLD" else "Basic"
+            val planName = if (q.id == uiState?.recommendedQuote?.id) "GOLD" else "Basic"
             // Third-party-only: no own damage, so no IDV, NCB, OD discounts or add-ons
             val isTpOnly = uiState?.isTpOnlyFilter == true
 

@@ -175,6 +175,46 @@ class PremiumQuoteListTest {
     }
 
     @Test
+    fun `addon prices fall back from Addon_List to Premium_Breakup addon to every plan`() {
+        val json = """
+            {
+              "Summary": { "Request_Unique_Id": "$srn" },
+              "Response": [
+                {
+                  "Insurer_Id": 33, "Insurer": { "Insurer_Code": "Acko", "Insurer_ID": 33 },
+                  "Premium_Breakup": {
+                    "net_premium": 7300,
+                    "addon": { "addon_engine_protector_cover": 410, "addon_zero_dep_cover": 999, "addon_key_lock_cover": null }
+                  },
+                  "Addon_List": { "addon_zero_dep_cover": 1500, "addon_road_assist_cover": 0 },
+                  "Plan_List": [
+                    { "Plan_Name": "Basic", "Plan_Addon_Breakup": {} },
+                    {
+                      "Plan_Name": "Comprehensive",
+                      "Plan_Addon_Breakup": { "addon_consumable_cover": "250.4", "addon_tyre_coverage_cover": "N/A" },
+                      "Full_Premium_Breakup": { "addon": { "addon_legal_assistance_cover": 50 } }
+                    }
+                  ],
+                  "Error_Code": ""
+                }
+              ]
+            }
+        """.trimIndent()
+        val quote = testJson.decodeFromString(PremiumListResponseDto.serializer(), json)
+            .toPremiumQuoteList(srn).quotes.single()
+
+        assertEquals(
+            mapOf(
+                "addon_zero_dep_cover" to 1500,          // Addon_List wins over Premium_Breakup.addon
+                "addon_engine_protector_cover" to 410,   // Premium_Breakup.addon
+                "addon_consumable_cover" to 250,         // second plan's Plan_Addon_Breakup
+                "addon_legal_assistance_cover" to 50     // plan Full_Premium_Breakup.addon
+            ),
+            quote.addonPrices
+        )
+    }
+
+    @Test
     fun `insurers without a plan are listed with their reason`() {
         val declined = parseList().toPremiumQuoteList(srn).declinedInsurers
 

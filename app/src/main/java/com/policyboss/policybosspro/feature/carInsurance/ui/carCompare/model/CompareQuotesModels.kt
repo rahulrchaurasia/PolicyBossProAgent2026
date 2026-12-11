@@ -323,7 +323,8 @@ object CompareQuotesMapper {
         val lastYearNcb = uiState?.selectedNcb?.label?.trim()?.takeIf { it.isNotBlank() }
             ?: uiState?.selectedNcb?.value?.trim()?.takeIf { it.isNotBlank() }?.let { "$it%" }
             ?: "0%"
-        val newNcb = computeNewNcb(uiState)
+        // Same rule as Policy Details
+        val newNcb = if (uiState == null || uiState.isTpOnlyFilter) "N/A" else uiState.newNcbText
 
         return ComparePdfVehicleInfo(
             makeModel = makeModel,
@@ -348,22 +349,5 @@ object CompareQuotesMapper {
         val selectedRto = uiState?.selectedRto?.label?.trim().orEmpty()
         if (selectedRto.isNotBlank()) return selectedRto
         return uiState?.selectedRto?.value?.trim()?.takeIf { it.isNotBlank() } ?: "N/A"
-    }
-
-    private fun computeNewNcb(uiState: NewCarUiState?): String {
-        if (uiState == null || uiState.isTpOnlyFilter) return "N/A"
-        if (uiState.entryMode == CarEntryMode.NEW_CAR || uiState.hasClaim) return "0%"
-        val current = uiState.selectedNcb?.value?.filter { it.isDigit() }?.toIntOrNull()
-            ?: uiState.selectedNcb?.label?.filter { it.isDigit() }?.toIntOrNull()
-            ?: 0
-        val next = when (current) {
-            0 -> 20
-            20 -> 25
-            25 -> 35
-            35 -> 45
-            45, 50 -> 50
-            else -> current
-        }
-        return "$next%"
     }
 }

@@ -273,7 +273,6 @@ class NewCarQuoteLoadingTest {
         val state = vm.uiState.value
         assertEquals(listOf("SRN-11380101"), repo.premiumQuoteSearches)
         assertEquals(listOf("ARN-IFFCO", "ARN-BAJAJ"), state.quotes.map { it.id })
-        assertTrue("cheapest quote is recommended", state.quotes.first().isRecommended)
         assertEquals("ARN-IFFCO", state.recommendedQuote?.id)
         assertEquals(2471, state.minPremium)
         assertEquals(listOf("Future Generali"), state.declinedInsurers.map { it.insurerName })
@@ -303,6 +302,79 @@ class NewCarQuoteLoadingTest {
         )
         assertTrue(loadingEvents.none { it is QuoteLoadingUiEvent.NavigateToQuotes })
         loadingJob.cancel()
+    }
+
+    /** Bajaj answers first; cheaper IFFCO joins on the second hit; the third hit completes. */
+    private fun cheaperArrivesLaterPoll(
+        second: CompletableDeferred<Unit>,
+        third: CompletableDeferred<Unit>
+    ): (String) -> Flow<PremiumQuotePollEvent> = { srn ->
+        flow {
+            val full = samplePremiumQuoteList(srn)
+            val pending = PremiumProgress("pending", total = 3, pending = 1)
+            val bajajOnly = full.copy(quotes = full.quotes.filter { it.id == "ARN-BAJAJ" }, progress = pending)
+            emit(PremiumQuotePollEvent.Update(bajajOnly, PremiumPollStatus.POLLING))
+            second.await()
+            emit(PremiumQuotePollEvent.Update(full.copy(progress = pending), PremiumPollStatus.POLLING))
+            third.await()
+            emit(PremiumQuotePollEvent.Update(full, PremiumPollStatus.COMPLETE))
+        }
+    }
+
+    @Test
+    fun `recommended moves to a cheaper quote from a later hit and its add-ons follow`() = runTest {
+        val second = CompletableDeferred<Unit>()
+        val third = CompletableDeferred<Unit>()
+        val repo = premiumRepository(pollEvents = cheaperArrivesLaterPoll(second, third)) {
+            Resource.Success(samplePremiumInitiateResult("11380101"))
+        }
+        val vm = NewCarViewModel(repo)
+        vm.initForMode(entryMode = CarEntryMode.WITH_CAR_NUMBER, carNumber = "RJ14-1234")
+        advanceUntilIdle()
+        vm.onAction(NewCarAction.OnGetQuotesClick)
+        advanceUntilIdle()
+
+        assertEquals("ARN-BAJAJ", vm.uiState.value.recommendedQuote?.id)
+        assertEquals(setOf("ARN-BAJAJ"), vm.uiState.value.expandedAddOnQuoteIds)
+
+        second.complete(Unit)
+        advanceUntilIdle()
+        assertEquals("ARN-IFFCO", vm.uiState.value.recommendedQuote?.id)
+        assertEquals(setOf("ARN-IFFCO"), vm.uiState.value.expandedAddOnQuoteIds)
+
+        third.complete(Unit)
+        advanceUntilIdle()
+        assertEquals("ARN-IFFCO", vm.uiState.value.recommendedQuote?.id)
+    }
+
+    @Test
+    fun `recommended the agent is using stays put while polling, then settles on the cheapest`() = runTest {
+        val second = CompletableDeferred<Unit>()
+        val third = CompletableDeferred<Unit>()
+        val repo = premiumRepository(pollEvents = cheaperArrivesLaterPoll(second, third)) {
+            Resource.Success(samplePremiumInitiateResult("11380101"))
+        }
+        val vm = NewCarViewModel(repo)
+        vm.initForMode(entryMode = CarEntryMode.WITH_CAR_NUMBER, carNumber = "RJ14-1234")
+        advanceUntilIdle()
+        vm.onAction(NewCarAction.OnGetQuotesClick)
+        advanceUntilIdle()
+
+        // Agent adds the Recommended (Bajaj) card to compare while insurers still answer
+        vm.onAction(NewCarAction.ToggleCompareQuote("ARN-BAJAJ"))
+        assertEquals("ARN-BAJAJ", vm.uiState.value.heldRecommendedQuoteId)
+
+        second.complete(Unit)
+        advanceUntilIdle()
+        assertEquals("ARN-BAJAJ", vm.uiState.value.recommendedQuote?.id)
+        assertEquals(setOf("ARN-BAJAJ"), vm.uiState.value.expandedAddOnQuoteIds)
+
+        third.complete(Unit)
+        advanceUntilIdle()
+        assertEquals("ARN-IFFCO", vm.uiState.value.recommendedQuote?.id)
+        assertNull(vm.uiState.value.heldRecommendedQuoteId)
+        // The agent's expanded card is left as it was
+        assertEquals(setOf("ARN-BAJAJ"), vm.uiState.value.expandedAddOnQuoteIds)
     }
 
     /** Two premium_list_db snapshots: IFFCO first (pending), then IFFCO + Bajaj (complete). */
