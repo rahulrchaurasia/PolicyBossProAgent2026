@@ -19,7 +19,7 @@ object MotorQuoteMessages {
     const val SELECTIONS_SAVED_RETRY = "Your selections are saved. Tap Retry to fetch quotes for them."
     const val CHANGE_SELECTIONS = "Please change your selections and try again."
     const val VARIANTS_LOAD_FAILED = "Couldn't load variants."
-    const val COMPARE_LIMIT = "You can compare up to 3 quotes"
+    const val COMPARE_LIMIT = "You can compare up to 3 quotes at a time."
     const val FEEDBACK_THANKS = "Thank you for your feedback!"
     const val CPA_SETTINGS_OPENED = "Personal Accident Cover settings opened"
 

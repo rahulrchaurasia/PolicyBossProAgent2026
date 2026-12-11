@@ -956,6 +956,19 @@ class NewCarViewModel @Inject constructor(
                 }
             }
 
+            is NewCarAction.OnCompareQuotesClick -> {
+                if (_uiState.value.selectedQuotesForComparison.isNotEmpty()) {
+                    sendFormEvent(NewCarUiEvent.NavigateToCompareQuotes)
+                }
+            }
+
+            is NewCarAction.ClearCompareSelection -> {
+                _uiState.update { current ->
+                    if (current.selectedQuotesForComparison.isEmpty()) current
+                    else current.copy(selectedQuotesForComparison = emptySet())
+                }
+            }
+
             is NewCarAction.OnSortOptionSelected -> {
                 _uiState.update {
                     it.copy(

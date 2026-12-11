@@ -37,6 +37,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
@@ -220,7 +221,9 @@ fun MotorQuoteResultsScreen(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 24.dp)
+                contentPadding = PaddingValues(
+                    bottom = if (uiState.selectedQuotesForComparison.isNotEmpty()) 84.dp else 24.dp
+                )
             ) {
                 // 1. Top App Bar
                 item(key = "top_bar") {
@@ -515,6 +518,21 @@ fun MotorQuoteResultsScreen(
                     .padding(bottom = 16.dp)
             )
 
+            // Floating Compare Button on bottom-left when at least 1 quote is selected
+            AnimatedVisibility(
+                visible = uiState.selectedQuotesForComparison.isNotEmpty(),
+                enter = fadeIn(tween(180)) + expandVertically(),
+                exit = fadeOut(tween(180)) + shrinkVertically(),
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 16.dp, bottom = 16.dp)
+            ) {
+                FloatingCompareButton(
+                    selectedCount = uiState.selectedQuotesForComparison.size,
+                    onClick = { onAction(NewCarAction.OnCompareQuotesClick) }
+                )
+            }
+
             // Floating Headset Support Button on Right Edge (matches mockup)
 //            Surface(
 //                modifier = Modifier
@@ -729,6 +747,52 @@ private fun MotorQuoteResultsScreenPreview() {
         onAction = {},
         onBackClick = {}
     )
+}
+
+/** Floating compare action pill on bottom-left showing compare arrows and selected count. */
+@Composable
+private fun FloatingCompareButton(
+    selectedCount: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .shadow(elevation = 8.dp, shape = RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        color = AppColors.PrimaryBlue
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.SwapVert,
+                    contentDescription = "Compare Quotes",
+                    tint = Color.White,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .background(AppColors.PrimaryDark)
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = selectedCount.toString(),
+                    style = MaterialTheme.typography.titleMediumBold,
+                    color = Color.White
+                )
+            }
+        }
+    }
 }
 
 /** "1 Plan Found" / "14 Plans Found" for the header above the recommended quote. */

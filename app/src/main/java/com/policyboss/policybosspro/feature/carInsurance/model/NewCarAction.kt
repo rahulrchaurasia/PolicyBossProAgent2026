@@ -83,6 +83,8 @@ sealed interface NewCarAction {
     data class ToggleAddOnsExpanded(val quoteId: String) : NewCarAction
     data class ToggleAddOnSelected(val quoteId: String, val addOnId: String) : NewCarAction
     data class ToggleCompareQuote(val quoteId: String) : NewCarAction
+    data object OnCompareQuotesClick : NewCarAction
+    data object ClearCompareSelection : NewCarAction
     data class OnSortOptionSelected(val option: MotorQuoteSortOption) : NewCarAction
     data class OnShowSortSheet(val show: Boolean) : NewCarAction
     data class OnShowFilterSheet(val show: Boolean) : NewCarAction

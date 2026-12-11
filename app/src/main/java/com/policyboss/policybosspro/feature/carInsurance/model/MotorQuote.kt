@@ -96,6 +96,7 @@ data class PolicyBreakupSnapshot(
     val tpBasic: Int = 0,
     val tpOwnerDriverPa: Int = 0,
     val tpPaidDriverLl: Int = 0,
+    val tpEmployeeLl: Int = 0,
     val tpPaidDriverPa: Int = 0,
     val tpUnnamedPassengerPa: Int = 0,
     val tpTppd: Int = 0,
