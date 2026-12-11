@@ -68,15 +68,15 @@ fun SyncContactsScreen(
                 Spacer(modifier = Modifier.height(20.dp))
 
                 // Heading
-                Text(
-                    text = "Account Created!",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = AppColors.TextPrimary,
-                    textAlign = TextAlign.Center
-                )
+//                Text(
+//                    text = "Sync Contact",
+//                    style = MaterialTheme.typography.headlineMedium,
+//                    fontWeight = FontWeight.Bold,
+//                    color = AppColors.TextPrimary,
+//                    textAlign = TextAlign.Center
+//                )
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
                 // Subtitle
                 Text(

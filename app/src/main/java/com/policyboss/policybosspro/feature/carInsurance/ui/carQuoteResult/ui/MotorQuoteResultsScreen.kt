@@ -73,6 +73,7 @@ import com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption
 import com.policyboss.policybosspro.feature.carInsurance.model.FuelVariantState
 import androidx.compose.material3.CircularProgressIndicator
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuote
+import com.policyboss.policybosspro.feature.carInsurance.model.QuoteControlInfo
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarAction
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiState
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.FilterCategory
@@ -95,6 +96,7 @@ import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.compo
 import com.policyboss.policybosspro.ui.components.bottomSheet.AppSearchableBottomSheet
 import com.policyboss.policybosspro.ui.components.dialog.AppConfirmPopup
 import com.policyboss.policybosspro.ui.components.dialog.AppInfoPopup
+import com.policyboss.policybosspro.ui.components.dialog.InfoPopupRow
 import com.policyboss.policybosspro.ui.components.dialog.AppWarningPopup
 import com.policyboss.policybosspro.ui.theme.AppColors
 import com.policyboss.policybosspro.utils.extension.findActivity
@@ -269,7 +271,6 @@ fun MotorQuoteResultsScreen(
                 item(key = "quote_validity_banner") {
                     QuoteValidityBanner(
                         validUptoText = uiState.quoteValidUptoText,
-                        onInfoClick = { onAction(NewCarAction.OnCpaEditClick) },
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                     )
                 }
@@ -387,6 +388,9 @@ fun MotorQuoteResultsScreen(
                                     onToggleAddOn = { addOnId ->
                                         onAction(NewCarAction.ToggleAddOnSelected(recommended.id, addOnId))
                                     },
+                                    onExtraAddOnsClick = {
+                                        onAction(NewCarAction.OnShowQuoteControlInfo(recommended.extraAddOnsInfo()))
+                                    },
                                     onToggleCompare = {
                                         onAction(NewCarAction.ToggleCompareQuote(recommended.id))
                                     },
@@ -439,6 +443,9 @@ fun MotorQuoteResultsScreen(
                             },
                             onToggleAddOn = { addOnId ->
                                 onAction(NewCarAction.ToggleAddOnSelected(quote.id, addOnId))
+                            },
+                            onExtraAddOnsClick = {
+                                onAction(NewCarAction.OnShowQuoteControlInfo(quote.extraAddOnsInfo()))
                             },
                             onToggleCompare = {
                                 onAction(NewCarAction.ToggleCompareQuote(quote.id))
@@ -611,6 +618,7 @@ fun MotorQuoteResultsScreen(
                 title = info.title,
                 message = info.message,
                 badgeStyle = info.badge,
+                rows = info.rows,
                 onDismiss = { onAction(NewCarAction.OnDismissQuoteControlInfo) }
             )
         }
@@ -628,6 +636,15 @@ fun MotorQuoteResultsScreen(
         }
     }
 }
+
+/** "+N" chip popup: what the insurer's plan includes beyond the selected add-ons. */
+private fun MotorQuote.extraAddOnsInfo() = QuoteControlInfo(
+    title = "Extra Add-ons Included",
+    message = "This plan also includes the add-ons below. Their price is part of the premium.",
+    rows = buffetSelection?.extraAddOns.orEmpty().map {
+        InfoPopupRow(label = it.name, value = "₹${MotorQuote.formatIndianCurrency(it.price)}")
+    }
+)
 
 /** Smoothly animates the variant sheet's loading / retry header so collapsing feels seamless. */
 @Composable

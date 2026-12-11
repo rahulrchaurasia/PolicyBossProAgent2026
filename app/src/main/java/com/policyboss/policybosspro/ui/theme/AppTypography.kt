@@ -427,8 +427,8 @@ val Typography.bodyCompactMedium: TextStyle
 
 val Typography.bodyCompactSemiBold: TextStyle
     get() = TextStyle(
-        fontSize = 13.sp,
-        lineHeight = 19.sp,
+        fontSize = 12.sp,
+        lineHeight = 18.sp,
         fontWeight = FontWeight.SemiBold,
         fontFamily = GeistFontFamily
     )

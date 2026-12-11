@@ -293,6 +293,8 @@ data class InsurerPlanDto(
 data class PremiumBreakupDto(
     @SerialName("own_damage") val ownDamage: Map<String, JsonElement> = emptyMap(),
     @SerialName("liability") val liability: Map<String, JsonElement> = emptyMap(),
+    /** Add-on code -> premium, e.g. `addon_zero_dep_cover: 680`. Same keys as `Addon_List`. */
+    @SerialName("addon") val addon: Map<String, JsonElement> = emptyMap(),
     @SerialName("rsa_cpa_bundle_breakup") val rsaCpaBundle: RsaCpaBundleDto? = null,
     @SerialName("net_premium") val netPremium: Double? = null,
     @SerialName("service_tax") val serviceTax: Double? = null,

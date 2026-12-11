@@ -86,3 +86,20 @@ data class PremiumQuoteList(
         )
     }
 }
+
+/**
+ * The quote shown as "Recommended": the cheapest price the agent sees on the cards, i.e.
+ * [MotorQuote.effectivePremium] with the current Zextra setting (ties keep list order).
+ *
+ * [heldQuoteId] is the recommended quote the agent started using while insurers were still
+ * answering; it stays on top until polling ends, as long as it is still in [quotes]. Pass null
+ * once polling has ended so the final cheapest plan wins.
+ */
+fun pickRecommendedQuote(
+    quotes: List<MotorQuote>,
+    isZextraBundleEnabled: Boolean,
+    heldQuoteId: String? = null
+): MotorQuote? {
+    heldQuoteId?.let { id -> quotes.firstOrNull { it.id == id }?.let { return it } }
+    return quotes.minByOrNull { it.effectivePremium(isZextraBundleEnabled) }
+}

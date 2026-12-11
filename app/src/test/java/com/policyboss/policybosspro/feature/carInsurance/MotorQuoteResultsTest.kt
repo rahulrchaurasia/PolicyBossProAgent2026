@@ -435,5 +435,29 @@ class MotorQuoteResultsTest {
 
         job.cancel()
     }
+
+    @Test
+    fun `filter add-ons auto-expand all quote cards and preserve manual collapse`() = runTest(testDispatcher) {
+        val vm = NewCarViewModel(fakeRepository())
+        vm.initForMode(com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode.WITHOUT_CAR_NUMBER)
+        advanceUntilIdle()
+        vm.ensureQuotesLoaded()
+
+        val allQuoteIds = vm.uiState.value.quotes.map { it.id }.toSet()
+        assertTrue(allQuoteIds.size > 1)
+
+        // Select an add-on in draft filter and apply it
+        vm.onAction(NewCarAction.OnToggleDraftAddOn("addon_zero_dep_cover"))
+        vm.onAction(NewCarAction.ApplyFilter)
+
+        assertEquals(allQuoteIds, vm.uiState.value.expandedAddOnQuoteIds)
+
+        // Manually collapse one quote card and verify it stays collapsed
+        val firstId = vm.uiState.value.quotes.first().id
+        vm.onAction(NewCarAction.ToggleAddOnsExpanded(firstId))
+
+        assertFalse(firstId in vm.uiState.value.expandedAddOnQuoteIds)
+        assertEquals(allQuoteIds - firstId, vm.uiState.value.expandedAddOnQuoteIds)
+    }
 }
 

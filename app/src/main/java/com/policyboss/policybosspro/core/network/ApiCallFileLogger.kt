@@ -22,11 +22,12 @@ import javax.inject.Singleton
  * Debug-only log of the LATEST quote cycle in `files/docs/apicallLog.txt`
  * (pull it with `./gradlew pullApiLog`):
  * - the last `premium_initiate` request + response, and
- * - the FIRST `premium_list_db` response of that same search (request + response).
+ * - the LAST `premium_list_db` response of that same search (request + response).
  *
  * Every `premium_initiate` replaces the whole file, so it never grows and needs no cleanup.
- * Only the first `premium_list_db` poll is written (the search keeps polling for about a minute;
- * later polls are skipped). A poll whose `search_reference_number` is not the current one
+ * The search polls `premium_list_db` for about a minute; each poll replaces the one before, so the
+ * file ends up with the prices the app last received. A failed poll never replaces a successful one.
+ * A poll whose `search_reference_number` is not the current one
  * (a cancelled search) is ignored.
  * JSON is pretty-printed with a 2-space indent. The file holds keys and customer data:
  * never commit it.
@@ -53,7 +54,8 @@ class ApiCallFileLogger internal constructor(
     private var initiateSection: String = ""
     private var listSection: String = ""
     private var currentSearchReference: String = ""
-    private var isListLogged: Boolean = false
+    private var pollCount: Int = 0
+    private var hasSuccessfulList: Boolean = false
 
     @OptIn(ExperimentalSerializationApi::class)
     private val prettyJson = Json {
@@ -94,13 +96,14 @@ class ApiCallFileLogger internal constructor(
         synchronized(lock) {
             initiateSection = section
             listSection = ""
-            isListLogged = false
+            pollCount = 0
+            hasSuccessfulList = false
             currentSearchReference = searchReference
             writeFile()
         }
     }
 
-    /** Writes the first premium_list_db response of the current search; later polls are skipped. */
+    /** Writes this premium_list_db response in place of the current search's previous one. */
     fun logPremiumListDb(
         method: String,
         url: String,
@@ -112,16 +115,20 @@ class ApiCallFileLogger internal constructor(
         if (!isDebug) return
         val searchReference = readString(rawRequest, "search_reference_number")
         synchronized(lock) {
-            // Already logged, no premium_initiate yet, or a late poll from an earlier (cancelled) search
-            if (isListLogged || currentSearchReference.isBlank() || searchReference != currentSearchReference) return
-            isListLogged = true
+            // No premium_initiate yet, or a late poll from an earlier (cancelled) search
+            if (currentSearchReference.isBlank() || searchReference != currentSearchReference) return
+            pollCount++
+            val isSuccess = statusCode in 200..299
+            if (!isSuccess && hasSuccessfulList) return
+            hasSuccessfulList = isSuccess
             listSection = formatEntry(
-                title = "PREMIUM_LIST_DB (first response)",
+                title = "PREMIUM_LIST_DB (last response)",
                 details = listOf(
                     "DATE/TIME : ${timestamp()}",
                     "URL       : $method $url",
                     "STATUS    : $statusCode ($durationMs ms)",
-                    "SRN       : $searchReference"
+                    "SRN       : $searchReference",
+                    "POLL      : $pollCount"
                 ),
                 requestBody = formatJsonOrRaw(rawRequest),
                 responseBody = formatJsonOrRaw(rawResponse)
@@ -189,7 +196,7 @@ class ApiCallFileLogger internal constructor(
         private const val LOG_TAG = "ApiCallFileLogger"
         private const val LOG_FILE_NAME = "apicallLog.txt"
         private const val FILE_HEADER =
-            "Latest quote cycle (debug only): last premium_initiate + first premium_list_db response of the same search."
+            "Latest quote cycle (debug only): last premium_initiate + last premium_list_db response of the same search."
         private const val SEPARATOR = "================================================================================"
         private const val REQUEST_DIVIDER = "----------------------------------- REQUEST ------------------------------------"
         private const val RESPONSE_DIVIDER = "----------------------------------- RESPONSE -----------------------------------"

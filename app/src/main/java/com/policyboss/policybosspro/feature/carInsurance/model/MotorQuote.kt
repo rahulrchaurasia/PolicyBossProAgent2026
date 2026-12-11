@@ -38,7 +38,13 @@ data class MotorQuote(
     val zextraSwitchCoverPrice: Int = 675,
     val policyDetailsUrl: String? = null,
     val buyNowUrl: String? = null,
-    val breakupSnapshot: PolicyBreakupSnapshot? = null
+    val breakupSnapshot: PolicyBreakupSnapshot? = null,
+    /** Set only for `Addon_Mode = ALACARTE` quotes; see [withAlacarteAddons]. */
+    val alacarteBase: AlacartePriceBase? = null,
+    /** Set only for `Addon_Mode = BUFFET` quotes; see [withBuffetPlan]. */
+    val buffetPlans: List<BuffetPlan> = emptyList(),
+    /** Set once this quote is priced from one of [buffetPlans]. */
+    val buffetSelection: BuffetSelection? = null
 ) {
     val idvFormatted: String
         get() = formatIndianCurrency(idvValue)

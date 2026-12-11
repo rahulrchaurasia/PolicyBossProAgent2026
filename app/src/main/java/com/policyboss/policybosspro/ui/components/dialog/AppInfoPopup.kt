@@ -9,18 +9,23 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -38,10 +43,17 @@ import androidx.compose.ui.unit.sp
 import com.policyboss.policybosspro.R
 import com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption
 import com.policyboss.policybosspro.ui.theme.AppColors
+import com.policyboss.policybosspro.ui.theme.bodyCompactMedium
+import com.policyboss.policybosspro.ui.theme.bodyCompactSemiBold
 
 private val InfoBadgeSize = 28.dp
 private val NeutralBadgeSize = 30.dp
 private val InfoBadgeGap = 12.dp
+private val InfoRowsMaxHeight = 360.dp
+
+/** One name / value line in the popup body, e.g. "Key Cover" - "₹100". */
+@Immutable
+data class InfoPopupRow(val label: String, val value: String)
 
 /** Look of the "i" badge at the popup's top-left. */
 enum class InfoBadgeStyle {
@@ -66,7 +78,9 @@ fun AppInfoPopup(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     title: String? = null,
-    badgeStyle: InfoBadgeStyle = InfoBadgeStyle.Alert
+    badgeStyle: InfoBadgeStyle = InfoBadgeStyle.Alert,
+    /** Name / value rows below the message; the body scrolls when they are many. */
+    rows: List<InfoPopupRow> = emptyList()
 ) {
     val currentOnDismiss by rememberUpdatedState(onDismiss)
 
@@ -75,6 +89,7 @@ fun AppInfoPopup(
             title = title,
             message = message,
             badgeStyle = badgeStyle,
+            rows = rows,
             onClose = { close { currentOnDismiss() } },
             modifier = modifier
         )
@@ -87,7 +102,8 @@ private fun InfoPopupCard(
     message: String,
     badgeStyle: InfoBadgeStyle,
     onClose: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    rows: List<InfoPopupRow> = emptyList()
 ) {
     Surface(
         shape = RoundedCornerShape(20.dp),
@@ -103,6 +119,7 @@ private fun InfoPopupCard(
             title = title,
             message = message,
             badgeStyle = badgeStyle,
+            rows = rows,
             onClose = onClose
         )
     }
@@ -114,6 +131,7 @@ private fun InfoPopupContent(
     title: String?,
     message: String,
     badgeStyle: InfoBadgeStyle,
+    rows: List<InfoPopupRow>,
     onClose: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -146,14 +164,51 @@ private fun InfoPopupContent(
             color = AppColors.Slate200.copy(alpha = 0.8f)
         )
 
-        Text(
-            text = message,
-            fontSize = 14.5.sp,
-            lineHeight = 22.sp,
-            color = AppColors.TextSecondary,
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(
+                    if (rows.isEmpty()) {
+                        Modifier
+                    } else {
+                        Modifier
+                            .heightIn(max = InfoRowsMaxHeight)
+                            .verticalScroll(rememberScrollState())
+                    }
+                )
                 .padding(horizontal = 20.dp, vertical = 16.dp)
+        ) {
+            Text(
+                text = message,
+                fontSize = 14.5.sp,
+                lineHeight = 22.sp,
+                color = AppColors.TextSecondary,
+                modifier = Modifier.fillMaxWidth()
+            )
+            rows.forEach { row -> InfoRow(row) }
+        }
+    }
+}
+
+@Composable
+private fun InfoRow(row: InfoPopupRow) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = row.label,
+            style = MaterialTheme.typography.bodyCompactMedium,
+            color = AppColors.Slate700,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = row.value,
+            style = MaterialTheme.typography.bodyCompactSemiBold,
+            color = AppColors.Slate900
         )
     }
 }
@@ -222,6 +277,22 @@ private fun InfoPopupCarValuePreview() {
         title = "Car Value (IDV)",
         message = "Please note that the IDV range displayed reflects the amounts of IDV offered by different insurers based on their respective underwriting and valuation criteria",
         badgeStyle = InfoBadgeStyle.Neutral,
+        onClose = {}
+    )
+}
+
+@Preview(name = "Info popup - Extra Add-ons", showBackground = true)
+@Composable
+private fun InfoPopupExtraAddonsPreview() {
+    InfoPopupCard(
+        title = "Extra Add-ons Included",
+        message = "This plan also includes the add-ons below. Their price is part of the premium.",
+        badgeStyle = InfoBadgeStyle.Neutral,
+        rows = listOf(
+            InfoPopupRow("Zero Depreciation", "₹5,081"),
+            InfoPopupRow("Key Cover", "₹100"),
+            InfoPopupRow("Loss of Personal Belonging", "₹500")
+        ),
         onClose = {}
     )
 }

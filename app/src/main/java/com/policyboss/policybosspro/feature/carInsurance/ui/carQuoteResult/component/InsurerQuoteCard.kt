@@ -1,12 +1,18 @@
 package com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -30,11 +36,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -48,6 +54,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +69,11 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -97,6 +109,8 @@ fun InsurerQuoteCard(
     isCompared: Boolean = false,
     onToggleAddOnsExpanded: () -> Unit = {},
     onToggleAddOn: (String) -> Unit = {},
+    /** "+N" chip: add-ons the insurer's plan includes beyond the selected ones. */
+    onExtraAddOnsClick: () -> Unit = {},
     onToggleCompare: () -> Unit,
     onBuyNowClick: () -> Unit,
     onShareClick: () -> Unit,
@@ -125,18 +139,26 @@ fun InsurerQuoteCard(
         color = AppColors.White,
         border = BorderStroke(1.dp, AppColors.Slate200)
     ) {
+        val hasAddOnData = if (selectedFilterAddOnIds.isNotEmpty()) {
+            MotorQuoteFilterData.addOnItems.any { it.id in selectedFilterAddOnIds }
+        } else {
+            quote.addOns.isNotEmpty()
+        }
+        val effectiveShowAddOns = showAddOns && hasAddOnData
+
         if (isZextraBundleEnabled) {
             ZextraInsurerQuoteContent(
                 quote = quote,
                 isAddOnsExpanded = isAddOnsExpanded,
                 isCompared = isCompared,
-                showAddOns = showAddOns,
+                showAddOns = effectiveShowAddOns,
                 showIdv = showIdv,
                 selectedFilterAddOnIds = selectedFilterAddOnIds,
                 showAdditionalCoverBreakdown = showAdditionalCoverBreakdown,
                 selectedAdditionalCoverKeys = selectedAdditionalCoverKeys,
                 onToggleAddOnsExpanded = onToggleAddOnsExpanded,
                 onToggleAddOn = onToggleAddOn,
+                onExtraAddOnsClick = onExtraAddOnsClick,
                 onToggleCompare = onToggleCompare,
                 onBuyNowClick = onBuyNowClick,
                 onShareClick = onShareClick,
@@ -147,13 +169,14 @@ fun InsurerQuoteCard(
                 quote = quote,
                 isAddOnsExpanded = isAddOnsExpanded,
                 isCompared = isCompared,
-                showAddOns = showAddOns,
+                showAddOns = effectiveShowAddOns,
                 showIdv = showIdv,
                 selectedFilterAddOnIds = selectedFilterAddOnIds,
                 showAdditionalCoverBreakdown = showAdditionalCoverBreakdown,
                 selectedAdditionalCoverKeys = selectedAdditionalCoverKeys,
                 onToggleAddOnsExpanded = onToggleAddOnsExpanded,
                 onToggleAddOn = onToggleAddOn,
+                onExtraAddOnsClick = onExtraAddOnsClick,
                 onToggleCompare = onToggleCompare,
                 onBuyNowClick = onBuyNowClick,
                 onShareClick = onShareClick,
@@ -176,6 +199,7 @@ private fun ZextraInsurerQuoteContent(
     selectedAdditionalCoverKeys: Set<String>,
     onToggleAddOnsExpanded: () -> Unit,
     onToggleAddOn: (String) -> Unit,
+    onExtraAddOnsClick: () -> Unit,
     onToggleCompare: () -> Unit,
     onBuyNowClick: () -> Unit,
     onShareClick: () -> Unit,
@@ -205,9 +229,9 @@ private fun ZextraInsurerQuoteContent(
                     quote = quote,
                     selectedFilterAddOnIds = selectedFilterAddOnIds,
                     isAddOnsExpanded = isAddOnsExpanded,
-                    showDualHeaderIcons = true,
                     onToggleAddOnsExpanded = onToggleAddOnsExpanded,
-                    onToggleAddOn = onToggleAddOn
+                    onToggleAddOn = onToggleAddOn,
+                    onExtraAddOnsClick = onExtraAddOnsClick
                 )
             }
 
@@ -260,6 +284,7 @@ private fun LegacyInsurerQuoteContent(
     selectedAdditionalCoverKeys: Set<String>,
     onToggleAddOnsExpanded: () -> Unit,
     onToggleAddOn: (String) -> Unit,
+    onExtraAddOnsClick: () -> Unit,
     onToggleCompare: () -> Unit,
     onBuyNowClick: () -> Unit,
     onShareClick: () -> Unit,
@@ -289,9 +314,9 @@ private fun LegacyInsurerQuoteContent(
                 quote = quote,
                 selectedFilterAddOnIds = selectedFilterAddOnIds,
                 isAddOnsExpanded = isAddOnsExpanded,
-                showDualHeaderIcons = false,
                 onToggleAddOnsExpanded = onToggleAddOnsExpanded,
-                onToggleAddOn = onToggleAddOn
+                onToggleAddOn = onToggleAddOn,
+                onExtraAddOnsClick = onExtraAddOnsClick
             )
             Spacer(modifier = Modifier.height(10.dp))
         }
@@ -531,7 +556,7 @@ private fun QuoteEarningsCard(
             .clip(RoundedCornerShape(12.dp))
             .background(AppColors.QuoteSubCardBackground)
             .border(1.dp, AppColors.ProfileCardBorder.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
-            .padding(14.dp)
+            .padding(horizontal = 10.dp, vertical = 12.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -572,6 +597,7 @@ private fun QuoteEarningsCard(
 
         Spacer(modifier = Modifier.height(10.dp))
 
+        var earningsLabelSize by remember(extraZextraEarnings) { mutableStateOf(12.sp) }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -582,25 +608,35 @@ private fun QuoteEarningsCard(
                     defaultEnd = AppColors.MotorZextraGradientEnd,
                     endYFraction = 0.35f
                 )
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            ZextraSwitchLogo(height = 20.dp)
+            ZextraSwitchLogo(height = 19.dp)
 
             Text(
                 text = "Extra Zextra Earnings",
-                style = MaterialTheme.typography.bodyCompactSemiBold,
+                style = MaterialTheme.typography.bodyCompactSemiBold.copy(
+                    fontSize = earningsLabelSize
+                ),
                 color = AppColors.White,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis,
+                onTextLayout = { result ->
+                    if (result.didOverflowWidth && earningsLabelSize.value > 9f) {
+                        earningsLabelSize = (earningsLabelSize.value - 0.5f).sp
+                    }
+                },
                 modifier = Modifier.weight(1f)
             )
 
             Text(
                 text = "₹${MotorQuote.formatIndianCurrency(extraZextraEarnings)} ↑",
-                style = MaterialTheme.typography.labelMediumBold,
-                color = AppColors.White
+                style = MaterialTheme.typography.labelMediumBold.copy(fontSize = 11.sp),
+                color = AppColors.White,
+                maxLines = 1,
+                softWrap = false
             )
         }
     }
@@ -611,17 +647,16 @@ private fun QuoteAddOnsCard(
     quote: MotorQuote,
     selectedFilterAddOnIds: Set<String>,
     isAddOnsExpanded: Boolean,
-    showDualHeaderIcons: Boolean,
     onToggleAddOnsExpanded: () -> Unit,
     onToggleAddOn: (String) -> Unit,
+    onExtraAddOnsClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val selectedFilterAddOns = if (selectedFilterAddOnIds.isNotEmpty()) {
-        MotorQuoteFilterData.addOnItems.filter { it.id in selectedFilterAddOnIds }
-    } else {
-        emptyList()
-    }
-    val displayAddOnCount = if (selectedFilterAddOns.isNotEmpty()) selectedFilterAddOns.size else quote.addOns.size
+    // Add-ons follow the applied filter only. The insurer's add-on price list
+    // (Addon_List / Plan_Addon_Breakup) is not what the agent asked for, so it is never shown alone.
+    val selectedFilterAddOns = MotorQuoteFilterData.addOnItems.filter { it.id in selectedFilterAddOnIds }
+    val displayAddOnCount = selectedFilterAddOns.size
+    if (displayAddOnCount == 0) return
 
     Column(
         modifier = modifier
@@ -637,57 +672,45 @@ private fun QuoteAddOnsCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            val headerTitle = if (showDualHeaderIcons) {
-                if (displayAddOnCount > 0) "Add-ons ($displayAddOnCount)" else "Add-ons"
-            } else {
-                if (isAddOnsExpanded && displayAddOnCount > 0) "Add-ons ($displayAddOnCount)" else "Add-ons"
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "Add-ons ($displayAddOnCount)",
+                    style = MaterialTheme.typography.labelMediumSemiBold,
+                    color = AppColors.Slate800
+                )
+                val extraCount = quote.buffetSelection?.extraAddOns?.size ?: 0
+                if (extraCount > 0) {
+                    ExtraAddOnsChip(count = extraCount, onClick = onExtraAddOnsClick)
+                }
             }
 
-            Text(
-                text = headerTitle,
-                style = MaterialTheme.typography.labelMediumSemiBold,
-                color = AppColors.Slate800
-            )
-
-            if (showDualHeaderIcons) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_plus_fill),
-                        contentDescription = "Expand Add-ons",
-                        tint = AppColors.Slate700,
-                        modifier = Modifier.size(19.dp)
-                    )
-                    Icon(
-                        imageVector = Icons.Outlined.Edit,
-                        contentDescription = "Edit Add-ons",
-                        tint = AppColors.Slate700,
-                        modifier = Modifier.size(17.dp)
-                    )
-                }
-            } else if (isAddOnsExpanded) {
+            AnimatedContent(
+                targetState = isAddOnsExpanded,
+                transitionSpec = {
+                    (fadeIn(tween(180)) + scaleIn(initialScale = 0.8f, animationSpec = tween(180)))
+                        .togetherWith(
+                            fadeOut(tween(140)) + scaleOut(targetScale = 0.8f, animationSpec = tween(140))
+                        )
+                },
+                label = "addOnsToggleIcon"
+            ) { expanded ->
                 Icon(
-                    imageVector = Icons.Outlined.Edit,
-                    contentDescription = "Edit Add-ons",
+                    painter = painterResource(if (expanded) R.drawable.ic_minus_fill else R.drawable.ic_plus_fill),
+                    contentDescription = if (expanded) "Collapse Add-ons" else "Expand Add-ons",
                     tint = AppColors.Slate700,
-                    modifier = Modifier.size(17.dp)
-                )
-            } else {
-                Icon(
-                    painter = painterResource(R.drawable.ic_plus_fill),
-                    contentDescription = "Expand Add-ons",
-                    tint = AppColors.Slate700,
-                    modifier = Modifier.size(19.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
 
         AnimatedVisibility(
-            visible = isAddOnsExpanded && displayAddOnCount > 0,
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically()
+            visible = isAddOnsExpanded,
+            enter = fadeIn(tween(220)) + expandVertically(
+                animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing)
+            ),
+            exit = fadeOut(tween(180)) + shrinkVertically(
+                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+            )
         ) {
             Column(
                 modifier = Modifier
@@ -695,32 +718,55 @@ private fun QuoteAddOnsCard(
                     .padding(top = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (selectedFilterAddOns.isNotEmpty()) {
-                    selectedFilterAddOns.forEach { item ->
-                        val price = quote.addonPrices[item.id]
-                        val priceText = if (price != null && price > 0) {
-                            "₹${MotorQuote.formatIndianCurrency(price)}"
-                        } else {
-                            "N/A"
-                        }
-                        AddOnPriceRow(
-                            title = item.title,
-                            priceText = priceText,
-                            isSelected = true,
-                            isInteractive = false,
-                            onClick = {}
-                        )
+                selectedFilterAddOns.forEach { item ->
+                    val price = quote.addonPrices[item.id]
+                    val priceText = if (price != null && price > 0) {
+                        "₹${MotorQuote.formatIndianCurrency(price)}"
+                    } else {
+                        "N/A"
                     }
-                } else {
-                    quote.addOns.forEach { addOn ->
-                        AddOnItemRow(
-                            addOn = addOn,
-                            onClick = { onToggleAddOn(addOn.id) }
-                        )
-                    }
+                    AddOnPriceRow(
+                        title = item.title,
+                        priceText = priceText,
+                        isSelected = true,
+                        isInteractive = false,
+                        onClick = {}
+                    )
                 }
             }
         }
+    }
+}
+
+/** "+N": opens the list of extra add-ons. 48dp to touch, without making the header row taller. */
+@Composable
+private fun ExtraAddOnsChip(count: Int, onClick: () -> Unit) {
+    val currentOnClick by rememberUpdatedState(onClick)
+    val description = "$count extra add-${if (count == 1) "on" else "ons"} included"
+    Box(
+        modifier = Modifier
+            .height(20.dp)
+            .wrapContentHeight(unbounded = true)
+            .height(48.dp)
+            .widthIn(min = 48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .clearAndSetSemantics {
+                contentDescription = description
+                role = Role.Button
+                onClick { currentOnClick(); true }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "+$count",
+            style = MaterialTheme.typography.labelMediumBold,
+            color = AppColors.PrimaryBlue,
+            modifier = Modifier
+                .clip(RoundedCornerShape(6.dp))
+                .background(AppColors.BlueTintBackground)
+                .padding(horizontal = 8.dp, vertical = 2.dp)
+        )
     }
 }
 
@@ -837,7 +883,7 @@ private fun QuoteIdvAndZextraCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(IntrinsicSize.Min)
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                    .padding(horizontal = 8.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(
@@ -846,8 +892,10 @@ private fun QuoteIdvAndZextraCard(
                 ) {
                     Text(
                         text = "Car Value (IDV)",
-                        style = MaterialTheme.typography.bodyCompactMedium,
+                        style = MaterialTheme.typography.bodyCompactMedium.copy(fontSize = 11.5.sp),
                         color = AppColors.Slate600,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(4.dp))
@@ -867,7 +915,7 @@ private fun QuoteIdvAndZextraCard(
                     VerticalDivider(
                         modifier = Modifier
                             .fillMaxHeight()
-                            .padding(horizontal = 10.dp),
+                            .padding(horizontal = 6.dp),
                         thickness = 1.dp,
                         color = AppColors.Slate200
                     )
@@ -885,8 +933,10 @@ private fun QuoteIdvAndZextraCard(
                     ) {
                         Text(
                             text = "Zextra Switch Cover",
-                            style = MaterialTheme.typography.bodyCompactMedium,
+                            style = MaterialTheme.typography.bodyCompactMedium.copy(fontSize = 11.5.sp),
                             color = AppColors.Slate600,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(4.dp))

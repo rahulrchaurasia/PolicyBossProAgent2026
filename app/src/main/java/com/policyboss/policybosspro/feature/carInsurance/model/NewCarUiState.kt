@@ -8,6 +8,7 @@ import com.policyboss.policybosspro.core.AppConfig
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.FilterCategory
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.QuoteFilterState
 import com.policyboss.policybosspro.ui.components.dialog.InfoBadgeStyle
+import com.policyboss.policybosspro.ui.components.dialog.InfoPopupRow
 import com.policyboss.policybosspro.ui.components.dropDown.DropdownOption
 
 enum class OwnershipType(val displayName: String) {
@@ -110,7 +111,9 @@ data class QuoteValidationAlert(
 data class QuoteControlInfo(
     val message: String,
     val title: String? = null,
-    val badge: InfoBadgeStyle = InfoBadgeStyle.Neutral
+    val badge: InfoBadgeStyle = InfoBadgeStyle.Neutral,
+    /** Name / price rows under the message (extra add-ons of a BUFFET plan). */
+    val rows: List<InfoPopupRow> = emptyList()
 )
 
 /** CPA choice on the quote results card; [infoTitle]/[infoMessage] feed the option's ⓘ popup. */
@@ -303,7 +306,12 @@ data class NewCarUiState(
     /** Insurer quotes from premium_list_db; [quotes] holds the same plans for the list UI. */
     val premiumQuoteList: PremiumQuoteList? = null,
     /** premium_list_db polling state; null before the first answer or when polling was cancelled. */
-    val premiumPollStatus: PremiumPollStatus? = null
+    val premiumPollStatus: PremiumPollStatus? = null,
+    /**
+     * Recommended quote the agent started using (expand, add-ons, compare, details, buy, share)
+     * while insurers were still answering: it stays on top until polling ends. Null otherwise.
+     */
+    val heldRecommendedQuoteId: String? = null
 ) {
     /** More insurers may still answer; the results list keeps growing. */
     val isFetchingMoreQuotes: Boolean
@@ -428,6 +436,21 @@ data class NewCarUiState(
 
     val shouldShowClaimAndNcb: Boolean
         get() = shouldShowExistingPolicySection && hasExistingPolicy && (policyType == PolicyType.OD_ONLY || policyType == PolicyType.COMPREHENSIVE)
+
+    /**
+     * NCB the new policy earns ([selectedNcb] is the previous policy's): a claim forfeits it ("N/A"),
+     * otherwise it moves up one level. "0%" when there is no previous policy to carry NCB from.
+     */
+    val newNcbText: String
+        get() {
+            if (!shouldShowClaimAndNcb) return "0%"
+            if (hasClaim) return "N/A"
+            val previous = selectedNcb?.value.orEmpty().ifBlank { "0" }
+            val levels = CarInsuranceData.ncbOptions
+            val index = levels.indexOfFirst { it.value == previous }
+            if (index < 0) return "$previous%"
+            return levels[(index + 1).coerceAtMost(levels.lastIndex)].label
+        }
 
     val shouldShowClaimAndNcbSection: Boolean
         get() = shouldShowClaimAndNcb
@@ -655,8 +678,24 @@ data class NewCarUiState(
         get() = quotes.maxOfOrNull { it.effectiveEarnings(isZextraBundleEnabled) }
             ?: if (premiumInitiate != null) 0 else 1403
 
+    /**
+     * Cheapest price shown on the cards (Zextra-aware), re-picked on every premium_list_db hit.
+     * While polling, a recommended quote the agent is using stays put ([heldRecommendedQuoteId]).
+     */
     val recommendedQuote: MotorQuote?
-        get() = sortedQuotes.firstOrNull { it.isRecommended } ?: sortedQuotes.firstOrNull()
+        get() = pickRecommendedQuote(
+            quotes = displayQuotes,
+            isZextraBundleEnabled = isZextraBundleEnabled,
+            heldQuoteId = heldRecommendedQuoteId.takeIf { isFetchingMoreQuotes }
+        )
+
+    /** Quotes on screen: API quotes, or debug demo quotes when there are none. */
+    private val displayQuotes: List<MotorQuote>
+        get() = if (quotes.isEmpty() && AppConfig.USE_DUMMY_DATA) {
+            MotorQuoteDefaults.generateDefaultQuotes()
+        } else {
+            quotes
+        }
 
     val otherQuotes: List<MotorQuote>
         get() {
@@ -670,16 +709,15 @@ data class NewCarUiState(
 
     val sortedQuotes: List<MotorQuote>
         get() {
-            val effectiveList = if (quotes.isEmpty() && AppConfig.USE_DUMMY_DATA) {
-                MotorQuoteDefaults.generateDefaultQuotes()
-            } else {
-                quotes
-            }
+            val effectiveList = displayQuotes
             return when (selectedSortOption) {
-                MotorQuoteSortOption.RECOMMENDED -> effectiveList.sortedWith(
-                    compareByDescending<MotorQuote> { it.isRecommended }
-                        .thenBy { it.effectivePremium(isZextraBundleEnabled) }
-                )
+                MotorQuoteSortOption.RECOMMENDED -> {
+                    val recommendedId = recommendedQuote?.id
+                    effectiveList.sortedWith(
+                        compareByDescending<MotorQuote> { it.id == recommendedId }
+                            .thenBy { it.effectivePremium(isZextraBundleEnabled) }
+                    )
+                }
                 MotorQuoteSortOption.LOWEST_PREMIUM -> effectiveList.sortedBy {
                     it.effectivePremium(isZextraBundleEnabled)
                 }
