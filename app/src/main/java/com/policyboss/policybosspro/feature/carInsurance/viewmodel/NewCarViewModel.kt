@@ -36,6 +36,7 @@ import com.policyboss.policybosspro.feature.carInsurance.data.mapper.buildCarDet
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.orderBrandModels
 import com.policyboss.policybosspro.feature.carInsurance.model.FuelVariantState
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.RtoAutoBindResult
+import com.policyboss.policybosspro.feature.carInsurance.data.mapper.resolveLockedRtoCode
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.resolveRtoAutoBind
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toNewCarUiState
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toRtoOption
@@ -183,6 +184,7 @@ class NewCarViewModel @Inject constructor(
                 rtoSearchQuery = "",
                 selectedRtoItem = null,
                 rtoError = null,
+                lockedRtoCode = null,
                 ownershipType = OwnershipType.INDIVIDUAL,
                 cpaCoverageOption = CpaCoverageOption.ZEXTRA_SWITCH,
                 isZextraBundleEnabled = true,
@@ -2419,6 +2421,16 @@ class NewCarViewModel @Inject constructor(
     }
 
     private fun applyRtoResolutionIfReady(
+        state: NewCarUiState,
+        vehicle: VehicleInfoDomain,
+        rtoList: List<RtoItem>
+    ): NewCarUiState {
+        // The sheet lock follows the lookup's RTO code even after the user picks a city
+        val lockedState = state.copy(lockedRtoCode = resolveLockedRtoCode(vehicle, rtoList))
+        return resolveRtoSelection(lockedState, vehicle, rtoList)
+    }
+
+    private fun resolveRtoSelection(
         state: NewCarUiState,
         vehicle: VehicleInfoDomain,
         rtoList: List<RtoItem>

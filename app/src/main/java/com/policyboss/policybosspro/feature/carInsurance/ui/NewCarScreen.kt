@@ -427,25 +427,30 @@ fun NewCarScreen(
         CarInsuranceBottomSheet.NONE -> Unit
 
         CarInsuranceBottomSheet.RTO -> {
-            val rtoSheetItems = remember(uiState.rtoList, uiState.rtoOptions) {
+            // Renew flow: the list is locked to the lookup's RTO code (e.g. only MH05 rows)
+            val lockedRtoCode = uiState.lockedRtoCode?.takeIf { uiState.rtoList.isNotEmpty() }
+            val rtoSheetItems = remember(uiState.rtoList, uiState.rtoOptions, lockedRtoCode) {
                 if (uiState.rtoList.isNotEmpty()) {
-                    uiState.rtoList.map { DropdownOption(it.vehicleCityId.toString(), it.displayText) }
+                    uiState.lockedRtoItems.map { DropdownOption(it.vehicleCityId.toString(), it.displayText) }
                 } else {
                     uiState.rtoOptions
                 }
             }
-            val prefillQuery = if (uiState.selectedRtoItem == null && uiState.rtoSearchQuery.isNotBlank()) {
+            val prefillQuery = if (lockedRtoCode != null) {
+                ""
+            } else if (uiState.selectedRtoItem == null && uiState.rtoSearchQuery.isNotBlank()) {
                 uiState.rtoSearchQuery
             } else {
                 ""
             }
             AppSearchableBottomSheet(
                 title = "Registration details",
-                searchPlaceholder = "Search RTO code or city...",
+                searchPlaceholder = if (lockedRtoCode != null) "Search city..." else "Search RTO code or city...",
                 items = rtoSheetItems,
                 selectedItem = uiState.selectedRto,
                 showSearch = true,
                 initialSearchQuery = prefillQuery,
+                lockedSearchPrefix = lockedRtoCode,
                 onItemSelected = { option ->
                     val matched = uiState.rtoList.firstOrNull {
                         it.vehicleCityId.toString() == option.value

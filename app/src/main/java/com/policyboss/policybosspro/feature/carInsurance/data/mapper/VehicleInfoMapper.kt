@@ -355,6 +355,19 @@ private fun combineStateAndRto(stateCd: String?, rtoCd: String?): String {
     return "$state$padded"
 }
 
+/**
+ * The RTO code the "Registration details" sheet is locked to after a vehicle lookup: the
+ * lookup's RTO code as spelled in [rtoList] (`VehicleCity_RTOCode`), or null when the lookup
+ * has no code or no RTO in the list has it (locking then would leave nothing to pick).
+ */
+fun resolveLockedRtoCode(vehicle: VehicleInfoDomain, rtoList: List<RtoItem>): String? {
+    val code = normalizeRtoCode(vehicle.derivedRtoCode)
+    if (code.isBlank()) return null
+    return rtoList.firstOrNull { normalizeRtoCode(it.vehicleCityRtoCode).equals(code, ignoreCase = true) }
+        ?.vehicleCityRtoCode
+        ?.trim()
+}
+
 internal fun normalizeRtoCode(raw: String): String =
     raw.trim().replace("-", "").replace(Regex("\\s+"), "").uppercase(Locale.ENGLISH)
 

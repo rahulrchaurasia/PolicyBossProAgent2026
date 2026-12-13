@@ -5,6 +5,7 @@ import com.policyboss.policybosspro.core.network.ErrorKind
 
 import androidx.compose.runtime.Immutable
 import com.policyboss.policybosspro.core.AppConfig
+import com.policyboss.policybosspro.feature.carInsurance.data.mapper.normalizeRtoCode
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.FilterCategory
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.QuoteFilterState
 import com.policyboss.policybosspro.ui.components.dialog.InfoBadgeStyle
@@ -167,6 +168,12 @@ data class NewCarUiState(
     val rtoSearchQuery: String = "",
     val selectedRtoItem: RtoItem? = null,
     val rtoError: String? = null,
+    /**
+     * RTO code from the vehicle lookup (e.g. "MH05") that the "Registration details" sheet is
+     * locked to in the renew flow. Null when there is no lock (new car, no registration number,
+     * or the lookup returned no code that exists in [rtoList]).
+     */
+    val lockedRtoCode: String? = null,
 
     // Ownership
     val ownershipType: OwnershipType = OwnershipType.INDIVIDUAL,
@@ -640,11 +647,20 @@ data class NewCarUiState(
             return match?.let { DropdownOption(it.variantId, it.displayLabel) }
         }
 
+    /** [rtoList] limited to [lockedRtoCode] when a lock is set; otherwise the full list. */
+    val lockedRtoItems: List<RtoItem>
+        get() {
+            val lock = lockedRtoCode?.let(::normalizeRtoCode).orEmpty()
+            if (lock.isBlank()) return rtoList
+            return rtoList.filter { normalizeRtoCode(it.vehicleCityRtoCode) == lock }
+        }
+
     val filteredRtoItems: List<RtoItem>
         get() {
+            val base = lockedRtoItems
             val q = rtoSearchQuery.trim().lowercase(java.util.Locale.ENGLISH)
-            if (q.isBlank()) return rtoList
-            return rtoList.filter { item ->
+            if (q.isBlank()) return base
+            return base.filter { item ->
                 item.vehicleCityRtoCode.lowercase(java.util.Locale.ENGLISH).contains(q) ||
                     item.rtoCity.lowercase(java.util.Locale.ENGLISH).contains(q) ||
                     item.displayText.lowercase(java.util.Locale.ENGLISH).contains(q)

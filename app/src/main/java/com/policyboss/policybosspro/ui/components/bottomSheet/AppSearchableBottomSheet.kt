@@ -75,6 +75,12 @@ fun <T> AppSearchableBottomSheet(
     selectedItem: DropdownOption<T>? = null,
     showSearch: Boolean = true,
     initialSearchQuery: String = "",
+    /**
+     * Fixed text shown at the start of the search field that the user cannot edit or delete
+     * (e.g. the RTO code "MH05"). The caller passes [items] already limited to it; the typed
+     * text then narrows that list further. Null for a normal search field.
+     */
+    lockedSearchPrefix: String? = null,
     /** Optional row between the search bar and the list, e.g. a loading or retry message. */
     headerContent: (@Composable () -> Unit)? = null
 ) {
@@ -165,6 +171,24 @@ fun <T> AppSearchableBottomSheet(
                         )
 
                         Spacer(modifier = Modifier.width(10.dp))
+
+                        if (!lockedSearchPrefix.isNullOrBlank()) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = Color(0xFFEFF6FF),
+                                border = BorderStroke(1.dp, AppColors.PrimaryBlue.copy(alpha = 0.4f))
+                            ) {
+                                Text(
+                                    text = lockedSearchPrefix,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = AppColors.PrimaryBlue,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
 
                         Box(
                             modifier = Modifier.weight(1f),
