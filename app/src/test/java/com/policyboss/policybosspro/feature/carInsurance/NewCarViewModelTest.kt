@@ -541,7 +541,7 @@ class NewCarViewModelTest {
     }
 
     @Test
-    fun `with car number mode guards customer name, rto, mfg date, and reg date from changes`() {
+    fun `with car number mode guards customer name, mfg date, and reg date while keeping rto searchable`() {
         val vm = NewCarViewModel(fakeRepository())
         vm.initForMode(entryMode = CarEntryMode.WITH_CAR_NUMBER, carNumber = "RJ14-1234")
         testDispatcher.scheduler.advanceUntilIdle()
@@ -549,7 +549,6 @@ class NewCarViewModelTest {
         val initialState = vm.uiState.value
         assertTrue(initialState.isContinueWithCarNumber)
         val originalCustomerName = initialState.customerName
-        val originalRto = initialState.selectedRto
         val originalMfgMonth = initialState.manufacturingMonth
         val originalMfgYear = initialState.manufacturingYear
         val originalRegDate = initialState.registrationDate
@@ -558,9 +557,20 @@ class NewCarViewModelTest {
         vm.onAction(NewCarAction.OnCustomerNameChange("Hacker Name"))
         assertEquals(originalCustomerName, vm.uiState.value.customerName)
 
-        // Try changing RTO
-        vm.onAction(NewCarAction.OnRtoSelected(DropdownOption("MH-01", "MH01 - Mumbai")))
-        assertEquals(originalRto, vm.uiState.value.selectedRto)
+        // Registered on is editable/searchable even in WITH_CAR_NUMBER
+        val rtoKalyan = com.policyboss.policybosspro.feature.carInsurance.model.RtoItem(
+            vehicleCityId = 583,
+            vehicleCityRtoCode = "MH05",
+            rtoCity = "Kalyan",
+            vehicleTariffZone = "B"
+        )
+        vm.onAction(NewCarAction.OnRtoQueryChange("MH05"))
+        assertNull(vm.uiState.value.selectedRtoItem)
+        assertNull(vm.uiState.value.selectedRto)
+        vm.onAction(NewCarAction.OnRtoItemSelected(rtoKalyan))
+        assertEquals(rtoKalyan, vm.uiState.value.selectedRtoItem)
+        assertEquals("583", vm.uiState.value.selectedRto?.value)
+        assertEquals("MH05 - Kalyan", vm.uiState.value.rtoSearchQuery)
 
         // Try changing manufacturing month & year
         vm.onAction(NewCarAction.UpdateManufacturingMonth("Dec"))

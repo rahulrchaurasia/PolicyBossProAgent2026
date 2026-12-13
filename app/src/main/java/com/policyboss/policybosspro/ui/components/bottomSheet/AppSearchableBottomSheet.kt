@@ -74,11 +74,12 @@ fun <T> AppSearchableBottomSheet(
     searchPlaceholder: String = "Search...",
     selectedItem: DropdownOption<T>? = null,
     showSearch: Boolean = true,
+    initialSearchQuery: String = "",
     /** Optional row between the search bar and the list, e.g. a loading or retry message. */
     headerContent: (@Composable () -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var searchQuery by remember { mutableStateOf("") }
+    var searchQuery by remember(initialSearchQuery) { mutableStateOf(initialSearchQuery) }
 
     val filteredItems = remember(items, searchQuery) {
         if (searchQuery.isBlank()) {

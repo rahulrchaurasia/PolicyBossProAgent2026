@@ -77,6 +77,12 @@ data class VehicleInfoResponseDto(
     @SerialName("RTO_Name")
     @Serializable(with = LenientNullableStringSerializer::class)
     val rtoName: String? = null,
+    @SerialName("PD_VehicleCity_Id")
+    @Serializable(with = LenientNullableStringSerializer::class)
+    val pdVehicleCityId: String? = null,
+    @SerialName("VehicleCity_Id")
+    @Serializable(with = LenientNullableStringSerializer::class)
+    val vehicleCityId: String? = null,
     @SerialName("Owner_Name")
     @Serializable(with = LenientNullableStringSerializer::class)
     val ownerName: String? = null,
@@ -169,8 +175,56 @@ data class FastlaneResponseObjDto(
     val insuranceUpto: String? = null,
     @SerialName("rc_number")
     @Serializable(with = LenientNullableStringSerializer::class)
-    val rcNumber: String? = null
+    val rcNumber: String? = null,
+    @SerialName("rto_code")
+    @Serializable(with = LenientNullableStringSerializer::class)
+    val rtoCode: String? = null,
+    @SerialName("state_cd")
+    @Serializable(with = LenientNullableStringSerializer::class)
+    val stateCd: String? = null,
+    @SerialName("rto_cd")
+    @Serializable(with = LenientNullableStringSerializer::class)
+    val rtoCd: String? = null,
+    @SerialName("vehicle")
+    @Serializable(with = LenientFastlaneVehicleSerializer::class)
+    val vehicle: FastlaneVehicleDto? = null
 )
+
+@Serializable
+data class FastlaneVehicleDto(
+    @SerialName("fla_rto_geo")
+    @Serializable(with = LenientNullableStringSerializer::class)
+    val flaRtoGeo: String? = null,
+    @SerialName("state_cd")
+    @Serializable(with = LenientNullableStringSerializer::class)
+    val stateCd: String? = null,
+    @SerialName("rto_cd")
+    @Serializable(with = LenientNullableStringSerializer::class)
+    val rtoCd: String? = null
+)
+
+object LenientFastlaneVehicleSerializer : KSerializer<FastlaneVehicleDto?> {
+
+    override val descriptor: SerialDescriptor = FastlaneVehicleDto.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): FastlaneVehicleDto? {
+        val jsonDecoder = decoder as? JsonDecoder
+            ?: return FastlaneVehicleDto.serializer().deserialize(decoder)
+        val element = jsonDecoder.decodeJsonElement()
+        if (element !is JsonObject) return null
+        return runCatching {
+            jsonDecoder.json.decodeFromJsonElement(FastlaneVehicleDto.serializer(), element)
+        }.getOrNull()
+    }
+
+    override fun serialize(encoder: Encoder, value: FastlaneVehicleDto?) {
+        val jsonEncoder = encoder as? JsonEncoder
+        when {
+            value == null && jsonEncoder != null -> jsonEncoder.encodeJsonElement(JsonNull)
+            value != null -> FastlaneVehicleDto.serializer().serialize(encoder, value)
+        }
+    }
+}
 
 /**
  * Decodes `FastlaneResponse_Obj` only when it is a JSON object; a string, array, blank

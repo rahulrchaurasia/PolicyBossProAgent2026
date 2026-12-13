@@ -82,6 +82,13 @@ interface CarInsuranceApi {
     ): Response<JsonElement>
 
     /**
+     * Master list of states and nested RTO entries.
+     * GET https://api.policyboss.com:5443/vehicles/getrto/
+     */
+    @GET(RTO_LIST_URL)
+    suspend fun getRtoList(): Response<JsonElement>
+
+    /**
      * Starts premium calculation for a looked-up vehicle.
      * POST https://api.policyboss.com:5443/quote/premium_initiate
      */
@@ -127,5 +134,6 @@ interface CarInsuranceApi {
         const val FUEL_VARIANT_URL = NetworkConstants.QUOTE_API_BASE_URL + "vehicles/beta_GetFuelVariant/{modelId}/{productId}/{makeName}"
         const val VEHICLE_INFO_URL = NetworkConstants.QUOTE_API_BASE_URL + "quote/vehicle_info_user"
         const val MODEL_LIST_URL = NetworkConstants.QUOTE_API_BASE_URL + "vehicles/model_list"
+        const val RTO_LIST_URL = NetworkConstants.QUOTE_API_BASE_URL + "vehicles/getrto/"
     }
 }

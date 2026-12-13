@@ -20,9 +20,12 @@ sealed interface NewCarAction {
     // Previous / TP insurer sheet opened: (re)load the getPrevInsurer list if it is empty
     data object OnInsurerSheetOpened : NewCarAction
 
-    // Customer Name
+    // Customer Name & RTO
     data class OnCustomerNameChange(val name: String) : NewCarAction
     data class OnRtoSelected(val option: DropdownOption<String>) : NewCarAction
+    data class OnRtoQueryChange(val query: String) : NewCarAction
+    data class OnRtoItemSelected(val item: RtoItem) : NewCarAction
+    data object OnRtoDropdownOpened : NewCarAction
     data class OnOwnershipSelected(val type: OwnershipType) : NewCarAction
     data class OnPolicyTypeSelected(val policyType: String) : NewCarAction
     data class SelectPolicyType(val policyType: PolicyType) : NewCarAction

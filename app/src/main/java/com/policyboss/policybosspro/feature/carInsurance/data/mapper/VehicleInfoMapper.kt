@@ -1,7 +1,9 @@
 package com.policyboss.policybosspro.feature.carInsurance.data.mapper
 
+import com.policyboss.policybosspro.feature.carInsurance.data.model.FastlaneResponseObjDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.FuelVariantResponseDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PreferredMakeModelDto
+import com.policyboss.policybosspro.feature.carInsurance.data.model.RtoStateDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.VehicleInfoResponseDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.VehicleModelItemDto
 import com.policyboss.policybosspro.feature.carInsurance.model.CarBrandModelItem
@@ -10,6 +12,7 @@ import com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode
 import com.policyboss.policybosspro.feature.carInsurance.model.CarVariantItem
 import com.policyboss.policybosspro.feature.carInsurance.model.FuelVariantCatalog
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiState
+import com.policyboss.policybosspro.feature.carInsurance.model.RtoItem
 import com.policyboss.policybosspro.feature.carInsurance.model.VehicleInfoDomain
 import com.policyboss.policybosspro.feature.carInsurance.model.VehicleModel
 import com.policyboss.policybosspro.feature.carInsurance.model.VehiclePremiumData
@@ -66,9 +69,20 @@ fun VehicleInfoResponseDto.toDomain(enteredRegistrationNumber: String): VehicleI
     val insurerName = pypInsurerName.orBlank()
     val expiry = if (insurerName.isBlank()) "" else VehicleDateFormatter.toDisplayDate(pypPolicyExpiryDate)
 
+    val compactRegNo = registrationNumber.orBlank().ifBlank { enteredRegistrationNumber }
+        .compactRegistration()
+    val resolvedPdCityId = pdVehicleCityId.orBlank().toIntOrNull()?.takeIf { it > 0 }
+        ?: vehicleCityId.orBlank().toIntOrNull()?.takeIf { it > 0 }
+        ?: rtoCode.orBlank().toIntOrNull()?.takeIf { it > 0 }
+        ?: 0
+    val resolvedRtoGeo = resolveDerivedRtoCode(
+        fastlane = fastlane,
+        topLevelRtoCode = rtoCode,
+        compactRegistrationNumber = compactRegNo
+    )
+
     return VehicleInfoDomain(
-        registrationNumber = registrationNumber.orBlank().ifBlank { enteredRegistrationNumber }
-            .compactRegistration(),
+        registrationNumber = compactRegNo,
         vahanSummary = vahanSummary,
         ownerName = fastlane?.ownerName.orBlank().ifBlank { ownerName.orBlank() },
         makeName = makeName.orBlank(),
@@ -81,6 +95,8 @@ fun VehicleInfoResponseDto.toDomain(enteredRegistrationNumber: String): VehicleI
         cubicCapacity = normalizeCubicCapacity(cubicCapacity.orBlank().ifBlank { vahanCubicCapacity.orBlank() }),
         rtoCode = rtoCode.orBlank(),
         rtoName = rtoName.orBlank(),
+        pdVehicleCityId = resolvedPdCityId,
+        derivedRtoCode = resolvedRtoGeo,
         registrationDate = VehicleDateFormatter.toDisplayDate(registrationDate)
             .ifBlank { VehicleDateFormatter.toDisplayDate(fastlane?.registrationDate) },
         manufacturingMonth = mfgMonth,
@@ -233,6 +249,114 @@ internal fun VehicleInfoDomain.toRtoOption(): DropdownOption<String>? {
     val label = listOf(registrationNumber, rtoName).filter { it.isNotBlank() }.joinToString("-")
     return DropdownOption(value = rtoCode.ifBlank { rtoName }, label = label)
 }
+
+sealed interface RtoAutoBindResult {
+    data class Matched(val item: RtoItem) : RtoAutoBindResult
+    data class PrefillCode(val rtoCode: String) : RtoAutoBindResult
+    data object None : RtoAutoBindResult
+}
+
+/**
+ * Matches a vahan-fetched [VehicleInfoDomain] against the flattened `/vehicles/getrto/` list:
+ * 1. Exact `VehicleCity_Id == pdVehicleCityId` (with `VehicleCity_Id` / `RTO_Code` fallback).
+ * 2. Fallback: derive RTO code (from `fla_rto_geo`, `state_cd + rto_cd`, or reg prefix), filter
+ *    by `VehicleCity_RTOCode`, and match `RTO_Name` (case-insensitive) if available; otherwise
+ *    prefill the RTO code so the user can pick a city from the dropdown.
+ */
+fun resolveRtoAutoBind(
+    vehicle: VehicleInfoDomain,
+    rtoList: List<RtoItem>
+): RtoAutoBindResult {
+    if (rtoList.isEmpty()) return RtoAutoBindResult.None
+
+    if (vehicle.pdVehicleCityId > 0) {
+        rtoList.firstOrNull { it.vehicleCityId == vehicle.pdVehicleCityId }?.let { matched ->
+            return RtoAutoBindResult.Matched(matched)
+        }
+    }
+
+    val normalizedCode = normalizeRtoCode(vehicle.derivedRtoCode)
+    if (normalizedCode.isNotBlank()) {
+        val candidates = rtoList.filter {
+            normalizeRtoCode(it.vehicleCityRtoCode).equals(normalizedCode, ignoreCase = true)
+        }
+        val cleanRtoName = vehicle.rtoName.trim()
+        if (candidates.isNotEmpty() && cleanRtoName.isNotBlank()) {
+            val cityMatch = candidates.firstOrNull { it.rtoCity.equals(cleanRtoName, ignoreCase = true) }
+                ?: candidates.firstOrNull {
+                    it.rtoCity.contains(cleanRtoName, ignoreCase = true) ||
+                        cleanRtoName.contains(it.rtoCity, ignoreCase = true)
+                }
+            if (cityMatch != null) {
+                return RtoAutoBindResult.Matched(cityMatch)
+            }
+        }
+        val displayCode = candidates.firstOrNull()?.vehicleCityRtoCode ?: normalizedCode
+        return RtoAutoBindResult.PrefillCode(displayCode)
+    }
+
+    return RtoAutoBindResult.None
+}
+
+fun RtoStateDto.toRtoItems(): List<RtoItem> {
+    val fallbackCode = vehicleCityRtoCode.orBlank().trim()
+    return rtoList.mapNotNull { entry ->
+        val cityId = entry.vehicleCityId.orBlank().trim().toIntOrNull()?.takeIf { it > 0 }
+            ?: return@mapNotNull null
+        val code = entry.vehicleCityRtoCode.orBlank().trim().ifBlank { fallbackCode }
+        val city = entry.rtoCity.orBlank().trim()
+        if (code.isBlank() && city.isBlank()) return@mapNotNull null
+        RtoItem(
+            vehicleCityId = cityId,
+            vehicleCityRtoCode = code,
+            rtoCity = city,
+            vehicleTariffZone = entry.vehicleTariffZone.orBlank().trim()
+        )
+    }
+}
+
+private fun resolveDerivedRtoCode(
+    fastlane: FastlaneResponseObjDto?,
+    topLevelRtoCode: String?,
+    compactRegistrationNumber: String
+): String {
+    val fromVehicleGeo = normalizeRtoCode(fastlane?.vehicle?.flaRtoGeo.orBlank())
+    if (fromVehicleGeo.isNotBlank()) return fromVehicleGeo
+
+    val fromVehicleParts = combineStateAndRto(fastlane?.vehicle?.stateCd, fastlane?.vehicle?.rtoCd)
+    if (fromVehicleParts.isNotBlank()) return fromVehicleParts
+
+    val fromFastlaneParts = combineStateAndRto(fastlane?.stateCd, fastlane?.rtoCd)
+    if (fromFastlaneParts.isNotBlank()) return fromFastlaneParts
+
+    val fromFastlaneCode = normalizeRtoCode(fastlane?.rtoCode.orBlank())
+    if (fromFastlaneCode.isNotBlank() && fromFastlaneCode.any { it.isLetter() }) return fromFastlaneCode
+
+    val fromTopLevel = normalizeRtoCode(topLevelRtoCode.orBlank())
+    if (fromTopLevel.isNotBlank() && fromTopLevel.any { it.isLetter() }) return fromTopLevel
+
+    val reg = compactRegistrationNumber.uppercase(Locale.ENGLISH)
+    if (reg.length >= 4 && reg.take(2).all { it.isLetter() } && reg.substring(2, 4).all { it.isDigit() }) {
+        return reg.substring(0, 4)
+    }
+    return ""
+}
+
+private fun combineStateAndRto(stateCd: String?, rtoCd: String?): String {
+    val state = stateCd.orBlank().trim().uppercase(Locale.ENGLISH)
+    val rtoRaw = rtoCd.orBlank().trim()
+    if (state.isBlank() || rtoRaw.isBlank()) return ""
+    val digits = rtoRaw.filter { it.isDigit() }
+    val padded = when {
+        digits.length == 1 -> "0$digits"
+        digits.isNotEmpty() -> digits
+        else -> rtoRaw.uppercase(Locale.ENGLISH)
+    }
+    return "$state$padded"
+}
+
+internal fun normalizeRtoCode(raw: String): String =
+    raw.trim().replace("-", "").replace(Regex("\\s+"), "").uppercase(Locale.ENGLISH)
 
 /**
  * `DropdownOption("17", "SBI GENERAL INS CO LTD")`: Pyp_Insurer_Id as the value (so the
