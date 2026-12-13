@@ -19,7 +19,8 @@ data class CompareQuoteColumn(
     val finalPremium: Int,
     val formattedFinalPremium: String,
     val idv: Int?,
-    val formattedIdv: String
+    val formattedIdv: String,
+    val insurerLogoBackupUrl: String? = null
 )
 
 @Immutable
@@ -85,15 +86,19 @@ data class CompareQuotesUiState(
     val expandedSectionIds: Set<String> = emptySet(),
     val vehicleInfo: ComparePdfVehicleInfo = ComparePdfVehicleInfo(),
     val pospInfo: ComparePdfPospInfo = ComparePdfPospInfo(),
-    val isPdfGenerating: Boolean = false,
+    val activePdfAction: ComparePdfAction? = null,
     val pdfErrorMessage: String? = null
 ) {
+    val isPdfGenerating: Boolean get() = activePdfAction != null
+
     companion object {
         const val SECTION_OD = "od"
         const val SECTION_TP = "tp"
         const val SECTION_ADDONS = "addons"
     }
 }
+
+enum class ComparePdfAction { DOWNLOAD, SHARE }
 
 sealed interface CompareQuotesUiEvent {
     data object NavigateBack : CompareQuotesUiEvent
@@ -129,7 +134,8 @@ object CompareQuotesMapper {
                 finalPremium = breakup.finalPremium,
                 formattedFinalPremium = formatCurrencyOrNa(breakup.finalPremium),
                 idv = idv,
-                formattedIdv = idv?.let { "₹${MotorQuote.formatIndianCurrency(it)}" } ?: "N/A"
+                formattedIdv = idv?.let { "₹${MotorQuote.formatIndianCurrency(it)}" } ?: "N/A",
+                insurerLogoBackupUrl = quote.insurerLogoBackupUrl
             )
         }
 

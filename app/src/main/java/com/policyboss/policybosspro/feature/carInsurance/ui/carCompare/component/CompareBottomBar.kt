@@ -34,17 +34,21 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.policyboss.policybosspro.R
+import com.policyboss.policybosspro.feature.carInsurance.ui.carCompare.model.ComparePdfAction
 import com.policyboss.policybosspro.ui.theme.AppColors
 import com.policyboss.policybosspro.ui.theme.PolicyBossTheme
 import com.policyboss.policybosspro.ui.theme.bodyMediumBold
 
 @Composable
 fun CompareBottomBar(
-    isPdfGenerating: Boolean,
+    activePdfAction: ComparePdfAction?,
     onDownloadClick: () -> Unit,
     onShareClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isPdfGenerating = activePdfAction != null
+    val isDownloading = activePdfAction == ComparePdfAction.DOWNLOAD
+    val isSharing = activePdfAction == ComparePdfAction.SHARE
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = Color.White,
@@ -73,7 +77,7 @@ fun CompareBottomBar(
                     .height(46.dp)
                     .shadow(elevation = 2.dp, shape = RoundedCornerShape(999.dp))
             ) {
-                if (isPdfGenerating) {
+                if (isDownloading) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(16.dp),
                         strokeWidth = 2.dp,
@@ -104,6 +108,14 @@ fun CompareBottomBar(
                     .weight(1f)
                     .height(46.dp)
             ) {
+                if (isSharing) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = Color.White
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
                 Text(
                     text = "Share",
                     style = MaterialTheme.typography.bodyMediumBold.copy(
@@ -112,19 +124,21 @@ fun CompareBottomBar(
                     ),
                     color = Color.White
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                Box(
-                    modifier = Modifier
-                        .size(22.dp)
-                        .background(Color.White, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_whatsapp),
-                        contentDescription = null,
-                        tint = Color.Unspecified,
-                        modifier = Modifier.size(18.dp)
-                    )
+                if (!isSharing) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .background(Color.White, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_whatsapp),
+                            contentDescription = null,
+                            tint = Color.Unspecified,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
         }
@@ -136,7 +150,7 @@ fun CompareBottomBar(
 private fun CompareBottomBarPreview() {
     PolicyBossTheme {
         CompareBottomBar(
-            isPdfGenerating = false,
+            activePdfAction = null,
             onDownloadClick = {},
             onShareClick = {}
         )

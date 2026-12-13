@@ -61,6 +61,7 @@ fun MotorPolicyDetailScreen(
                 crnNumber = breakupDetails.vehicleInfo.crn,
                 insurerName = breakupDetails.insurerName,
                 insurerLogoUrl = breakupDetails.insurerLogoUrl,
+                insurerLogoBackupUrl = breakupDetails.insurerLogoBackupUrl,
                 isInfoExpanded = isInfoExpanded,
                 onToggleInfo = { isInfoExpanded = !isInfoExpanded },
                 onCloseClick = onBackClick

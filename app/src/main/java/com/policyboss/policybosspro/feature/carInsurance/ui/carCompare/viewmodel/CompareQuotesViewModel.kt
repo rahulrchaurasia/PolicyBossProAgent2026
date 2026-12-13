@@ -6,13 +6,13 @@ import androidx.lifecycle.viewModelScope
 import com.policyboss.policybosspro.core.datastore.AppDataManager
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuote
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiState
+import com.policyboss.policybosspro.feature.carInsurance.ui.carCompare.model.ComparePdfAction
 import com.policyboss.policybosspro.feature.carInsurance.ui.carCompare.model.ComparePdfPospInfo
 import com.policyboss.policybosspro.feature.carInsurance.ui.carCompare.model.CompareQuotesMapper
 import com.policyboss.policybosspro.feature.carInsurance.ui.carCompare.model.CompareQuotesUiEvent
 import com.policyboss.policybosspro.feature.carInsurance.ui.carCompare.model.CompareQuotesUiState
 import com.policyboss.policybosspro.feature.carInsurance.ui.carCompare.pdf.CompareQuotePdfGenerator
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -21,7 +21,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @HiltViewModel
@@ -60,7 +59,7 @@ class CompareQuotesViewModel @Inject constructor(
         _uiState.update { current ->
             mapped.copy(
                 expandedSectionIds = current.expandedSectionIds,
-                isPdfGenerating = current.isPdfGenerating,
+                activePdfAction = current.activePdfAction,
                 pdfErrorMessage = null
             )
         }
@@ -85,13 +84,11 @@ class CompareQuotesViewModel @Inject constructor(
         val appContext = context.applicationContext
         val snapshotState = _uiState.value
         viewModelScope.launch {
-            _uiState.update { it.copy(isPdfGenerating = true, pdfErrorMessage = null) }
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    CompareQuotePdfGenerator.generateAndSaveToDownloads(appContext, snapshotState)
-                }
+            _uiState.update { it.copy(activePdfAction = ComparePdfAction.DOWNLOAD, pdfErrorMessage = null) }
+            val result = runCatching {
+                CompareQuotePdfGenerator.generateAndSaveToDownloads(appContext, snapshotState)
             }
-            _uiState.update { it.copy(isPdfGenerating = false) }
+            _uiState.update { it.copy(activePdfAction = null) }
             result.onSuccess { generated ->
                 _uiEvent.tryEmit(
                     CompareQuotesUiEvent.PdfDownloaded(
@@ -112,13 +109,11 @@ class CompareQuotesViewModel @Inject constructor(
         val appContext = context.applicationContext
         val snapshotState = _uiState.value
         viewModelScope.launch {
-            _uiState.update { it.copy(isPdfGenerating = true, pdfErrorMessage = null) }
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    CompareQuotePdfGenerator.generateToCache(appContext, snapshotState)
-                }
+            _uiState.update { it.copy(activePdfAction = ComparePdfAction.SHARE, pdfErrorMessage = null) }
+            val result = runCatching {
+                CompareQuotePdfGenerator.generateToCache(appContext, snapshotState)
             }
-            _uiState.update { it.copy(isPdfGenerating = false) }
+            _uiState.update { it.copy(activePdfAction = null) }
             result.onSuccess { generated ->
                 _uiEvent.tryEmit(
                     CompareQuotesUiEvent.SharePdfReady(uriString = generated.uri.toString())

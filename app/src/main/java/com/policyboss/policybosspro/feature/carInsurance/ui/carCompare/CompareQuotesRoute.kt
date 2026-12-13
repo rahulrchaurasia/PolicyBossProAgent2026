@@ -85,7 +85,11 @@ fun CompareQuotesRoute(
             }
 
             is CompareQuotesUiEvent.SharePdfReady -> {
-                sharePdfToWhatsAppOrChooser(context, Uri.parse(event.uriString))
+                shareComparePdfToWhatsAppOrChooser(
+                    context = context,
+                    uri = Uri.parse(event.uriString),
+                    crnNumber = compareUiState.crnNumber
+                )
             }
 
             is CompareQuotesUiEvent.ShowMessage -> {
@@ -118,10 +122,17 @@ private fun openPdfUri(context: Context, uri: Uri) {
     }
 }
 
-private fun sharePdfToWhatsAppOrChooser(context: Context, uri: Uri) {
+internal fun shareComparePdfToWhatsAppOrChooser(context: Context, uri: Uri, crnNumber: String) {
+    val subject = if (crnNumber.isNotBlank()) {
+        "Car Insurance Comparison - CRN $crnNumber"
+    } else {
+        "Car Insurance Comparison"
+    }
     val baseIntent = Intent(Intent.ACTION_SEND).apply {
         type = "application/pdf"
         putExtra(Intent.EXTRA_STREAM, uri)
+        putExtra(Intent.EXTRA_SUBJECT, subject)
+        putExtra(Intent.EXTRA_TEXT, subject)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 

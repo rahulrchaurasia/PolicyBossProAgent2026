@@ -10,10 +10,12 @@ import com.policyboss.policybosspro.feature.carInsurance.model.QuotePopup
 import com.policyboss.policybosspro.feature.carInsurance.data.repository.PremiumQuoteBundle
 import com.policyboss.policybosspro.feature.carInsurance.data.repository.PremiumQuoteBundleEvent
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumPollStatus
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.policyboss.policybosspro.core.AppConfig
 import com.policyboss.policybosspro.core.Resource
+import com.policyboss.policybosspro.core.datastore.AppDataManager
 import com.policyboss.policybosspro.core.network.AppError
 import com.policyboss.policybosspro.core.network.ErrorMessages
 import com.policyboss.policybosspro.core.toResourceError
@@ -47,12 +49,16 @@ import com.policyboss.policybosspro.feature.carInsurance.model.toPremiumInitiate
 import com.policyboss.policybosspro.feature.carInsurance.model.QuoteFetchState
 import com.policyboss.policybosspro.feature.carInsurance.model.QuoteLoadingUiEvent
 import com.policyboss.policybosspro.feature.carInsurance.model.QuoteValidationAlert
+import com.policyboss.policybosspro.feature.carInsurance.ui.carCompare.model.ComparePdfPospInfo
+import com.policyboss.policybosspro.feature.carInsurance.ui.carCompare.model.CompareQuotesMapper
+import com.policyboss.policybosspro.feature.carInsurance.ui.carCompare.pdf.CompareQuotePdfGenerator
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.MotorQuoteFilterData
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.QuoteFilterState
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.ZeroDepClaimLimit
 import com.policyboss.policybosspro.ui.components.dropDown.DropdownOption
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -62,15 +68,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @HiltViewModel
 class NewCarViewModel @Inject constructor(
     private val repository: CarInsuranceRepository,
-    private val apiCallFileLogger: ApiCallFileLogger
+    private val apiCallFileLogger: ApiCallFileLogger,
+    private val appDataManager: AppDataManager?
 ) : ViewModel() {
 
-    constructor(repository: CarInsuranceRepository) : this(repository, ApiCallFileLogger.noOp())
+    constructor(repository: CarInsuranceRepository) : this(repository, ApiCallFileLogger.noOp(), null)
 
     private val _uiState = MutableStateFlow(NewCarUiState())
     val uiState = _uiState.asStateFlow()
@@ -1019,16 +1027,27 @@ class NewCarViewModel @Inject constructor(
 
             is NewCarAction.OnShareQuoteClick -> {
                 holdRecommendedIfUsed(action.quote.id)
-                val quote = action.quote
-                val premium = quote.effectivePremium(_uiState.value.isZextraBundleEnabled)
-                val shareText = "Motor Insurance Quote for ${_uiState.value.customerName}: ${quote.insurerName} at ₹$premium/yr. Check details at ${quote.buyNowUrl ?: "https://www.policyboss.com"}"
-                sendFormEvent(NewCarUiEvent.ShareText(shareText))
+                val state = _uiState.value
+                if (!state.isSharingComparePdf && state.sharingQuoteId == null) {
+                    sendFormEvent(NewCarUiEvent.RequestShareSingleQuotePdf(action.quote))
+                }
             }
 
             is NewCarAction.OnShareAllQuotesClick -> {
                 val state = _uiState.value
-                val summary = "Compare Motor Quotes for ${state.customerName} - Min Premium: ₹${state.minPremium}, Total: ${state.totalQuotesCount} quotes available."
-                sendFormEvent(NewCarUiEvent.ShareText(summary))
+                val selectedQuotes = state.quotes.filter { it.id in state.selectedQuotesForComparison }
+                if (selectedQuotes.isEmpty()) {
+                    _uiState.update {
+                        it.copy(
+                            validationAlert = QuoteValidationAlert(
+                                title = "Compare Plans",
+                                message = "Select atleast 1 Insurer"
+                            )
+                        )
+                    }
+                } else if (!state.isSharingComparePdf) {
+                    sendFormEvent(NewCarUiEvent.RequestShareComparePdf)
+                }
             }
 
             is NewCarAction.OnPolicyDetailsClick -> {
@@ -2393,6 +2412,102 @@ class NewCarViewModel @Inject constructor(
                 expandedAddOnQuoteIds = expandedIds,
                 isZextraBundleEnabled = current.cpaCoverageOption == CpaCoverageOption.ZEXTRA_SWITCH
             )
+        }
+    }
+
+    /**
+     * Generates and shares the comparison PDF for all currently checked Compare quotes
+     * using the exact same [CompareQuotesMapper] + [CompareQuotePdfGenerator] pipeline
+     * as the Compare screen.
+     */
+    fun generateAndShareComparePdf(context: Context) {
+        val snapshotState = _uiState.value
+        if (snapshotState.isSharingComparePdf || snapshotState.sharingQuoteId != null) return
+        val selectedQuotes = snapshotState.quotes.filter { it.id in snapshotState.selectedQuotesForComparison }
+        if (selectedQuotes.isEmpty()) {
+            _uiState.update {
+                it.copy(
+                    validationAlert = QuoteValidationAlert(
+                        title = "Compare Plans",
+                        message = "Select atleast 1 Insurer"
+                    )
+                )
+            }
+            return
+        }
+
+        launchComparePdfShare(
+            context = context,
+            selectedQuotes = selectedQuotes,
+            snapshotState = snapshotState,
+            setLoading = { loading -> _uiState.update { it.copy(isSharingComparePdf = loading) } }
+        )
+    }
+
+    /**
+     * Generates and shares a 1-column comparison PDF for a single quote card
+     * using the same [CompareQuotesMapper] + [CompareQuotePdfGenerator] pipeline.
+     */
+    fun generateAndShareSingleQuotePdf(
+        context: Context,
+        quote: com.policyboss.policybosspro.feature.carInsurance.model.MotorQuote
+    ) {
+        val snapshotState = _uiState.value
+        if (snapshotState.isSharingComparePdf || snapshotState.sharingQuoteId != null) return
+
+        launchComparePdfShare(
+            context = context,
+            selectedQuotes = listOf(quote),
+            snapshotState = snapshotState,
+            setLoading = { loading ->
+                _uiState.update { it.copy(sharingQuoteId = if (loading) quote.id else null) }
+            }
+        )
+    }
+
+    private fun launchComparePdfShare(
+        context: Context,
+        selectedQuotes: List<com.policyboss.policybosspro.feature.carInsurance.model.MotorQuote>,
+        snapshotState: NewCarUiState,
+        setLoading: (Boolean) -> Unit
+    ) {
+        val appContext = context.applicationContext
+        viewModelScope.launch {
+            setLoading(true)
+            val result = runCatching {
+                val pospInfo = if (appDataManager != null) {
+                    runCatching {
+                        ComparePdfPospInfo(
+                            name = appDataManager.getUserName().trim(),
+                            email = appDataManager.getUserEmail().trim(),
+                            mobile = appDataManager.getUserMobile().trim()
+                        )
+                    }.getOrDefault(ComparePdfPospInfo())
+                } else {
+                    ComparePdfPospInfo()
+                }
+                val compareState = CompareQuotesMapper.map(
+                    selectedQuotes = selectedQuotes,
+                    uiState = snapshotState,
+                    pospInfo = pospInfo
+                )
+                CompareQuotePdfGenerator.generateToCache(appContext, compareState)
+            }
+            setLoading(false)
+            result.onSuccess { generated ->
+                sendFormEvent(
+                    NewCarUiEvent.ShareComparePdfReady(
+                        uriString = generated.uri.toString(),
+                        crnNumber = snapshotState.crnNumber
+                    )
+                )
+            }.onFailure { err ->
+                sendFormEvent(
+                    NewCarUiEvent.ShowSnackbar(
+                        err.message ?: "Unable to generate comparison PDF for sharing."
+                    )
+                )
+            }
         }
     }
 

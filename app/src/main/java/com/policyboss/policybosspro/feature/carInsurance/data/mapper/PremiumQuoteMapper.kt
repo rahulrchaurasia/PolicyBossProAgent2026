@@ -14,13 +14,14 @@ import com.policyboss.policybosspro.feature.carInsurance.model.PolicyBreakupSnap
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumProgress
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumQuoteList
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.MotorQuoteFilterData
+import com.policyboss.policybosspro.ui.components.image.insurerWebpLogoUrl
+import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
-import java.util.Locale
-import kotlin.math.roundToInt
 
 fun PremiumSummaryDto?.toPremiumProgress(): PremiumProgress = PremiumProgress(
     status = this?.status.orEmpty(),
@@ -101,7 +102,8 @@ private fun InsurerPremiumDto.toMotorQuote(minIdv: Int, maxIdv: Int): MotorQuote
             .ifBlank { "INS-$insurerId" },
         insurerName = displayName(),
         insurerLogoType = insurer?.code.orEmpty(),
-        insurerLogoUrl = insurer?.logoUrl,
+        insurerLogoUrl = logoUrl(),
+        insurerLogoBackupUrl = insurerWebpLogoUrl(insurer?.logoName),
         planName = plan?.planName ?: "TP",
         insurerId = insurerId,
         isRecommended = false,
@@ -142,11 +144,16 @@ private fun InsurerPremiumDto.toDeclinedInsurer(errorMaster: Map<String, String>
     return DeclinedInsurer(
         insurerId = insurerId ?: insurer?.insurerId ?: 0,
         insurerName = displayName(),
-        logoUrl = insurer?.logoUrl,
+        logoUrl = logoUrl(),
         errorCode = code,
-        reason = reason
+        reason = reason,
+        logoBackupUrl = insurerWebpLogoUrl(insurer?.logoName)
     )
 }
+
+/** The sharp jpg; the smaller webp only when the API sends no jpg. */
+private fun InsurerPremiumDto.logoUrl(): String? =
+    insurer?.logoUrl?.takeIf { it.isNotBlank() } ?: insurerWebpLogoUrl(insurer?.logoName)
 
 private fun InsurerPremiumDto.displayName(): String =
     insurer?.code?.takeIf { it.isNotBlank() }

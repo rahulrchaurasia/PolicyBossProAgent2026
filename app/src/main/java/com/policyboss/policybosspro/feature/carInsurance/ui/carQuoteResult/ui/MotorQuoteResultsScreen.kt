@@ -176,6 +176,7 @@ fun MotorQuoteResultsScreen(
             QuoteResultsBottomBar(
                 vehicleSummary = uiState.vehicleSummaryText,
                 activeFilterCount = uiState.appliedFilterCount,
+                isSharingPdf = uiState.isSharingComparePdf,
                 onEditVehicleClick = { onAction(NewCarAction.OnEditVehicleClick) },
                 onFiltersClick = { onNavigateToFilters(FilterCategory.SET_IDV) },
                 onSortClick = { onAction(NewCarAction.OnShowSortSheet(true)) },
@@ -385,14 +386,12 @@ fun MotorQuoteResultsScreen(
                                     selectedAdditionalCoverKeys = selectedAdditionalCoverKeys,
                                     isAddOnsExpanded = uiState.expandedAddOnQuoteIds.contains(recommended.id),
                                     isCompared = uiState.selectedQuotesForComparison.contains(recommended.id),
+                                    isSharing = uiState.sharingQuoteId == recommended.id,
                                     onToggleAddOnsExpanded = {
                                         onAction(NewCarAction.ToggleAddOnsExpanded(recommended.id))
                                     },
                                     onToggleAddOn = { addOnId ->
                                         onAction(NewCarAction.ToggleAddOnSelected(recommended.id, addOnId))
-                                    },
-                                    onExtraAddOnsClick = {
-                                        onAction(NewCarAction.OnShowQuoteControlInfo(recommended.extraAddOnsInfo()))
                                     },
                                     onToggleCompare = {
                                         onAction(NewCarAction.ToggleCompareQuote(recommended.id))
@@ -441,14 +440,12 @@ fun MotorQuoteResultsScreen(
                             selectedAdditionalCoverKeys = selectedAdditionalCoverKeys,
                             isAddOnsExpanded = uiState.expandedAddOnQuoteIds.contains(quote.id),
                             isCompared = uiState.selectedQuotesForComparison.contains(quote.id),
+                            isSharing = uiState.sharingQuoteId == quote.id,
                             onToggleAddOnsExpanded = {
                                 onAction(NewCarAction.ToggleAddOnsExpanded(quote.id))
                             },
                             onToggleAddOn = { addOnId ->
                                 onAction(NewCarAction.ToggleAddOnSelected(quote.id, addOnId))
-                            },
-                            onExtraAddOnsClick = {
-                                onAction(NewCarAction.OnShowQuoteControlInfo(quote.extraAddOnsInfo()))
                             },
                             onToggleCompare = {
                                 onAction(NewCarAction.ToggleCompareQuote(quote.id))
@@ -654,15 +651,6 @@ fun MotorQuoteResultsScreen(
         }
     }
 }
-
-/** "+N" chip popup: what the insurer's plan includes beyond the selected add-ons. */
-private fun MotorQuote.extraAddOnsInfo() = QuoteControlInfo(
-    title = "Extra Add-ons Included",
-    message = "This plan also includes the add-ons below. Their price is part of the premium.",
-    rows = buffetSelection?.extraAddOns.orEmpty().map {
-        InfoPopupRow(label = it.name, value = "₹${MotorQuote.formatIndianCurrency(it.price)}")
-    }
-)
 
 /** Smoothly animates the variant sheet's loading / retry header so collapsing feels seamless. */
 @Composable

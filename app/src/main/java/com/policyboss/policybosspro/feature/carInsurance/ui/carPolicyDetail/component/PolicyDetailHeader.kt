@@ -53,7 +53,8 @@ fun PolicyDetailHeader(
     isInfoExpanded: Boolean,
     onToggleInfo: () -> Unit,
     onCloseClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    insurerLogoBackupUrl: String? = null
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -107,8 +108,8 @@ fun PolicyDetailHeader(
                     contentAlignment = Alignment.Center
                 ) {
                     if (logoUrl != null && !logoFailed) {
-                        val imageRequest = remember(logoUrl, context) {
-                            buildTrimmedLogoRequest(context, logoUrl)
+                        val imageRequest = remember(logoUrl, insurerLogoBackupUrl, context) {
+                            buildTrimmedLogoRequest(context, logoUrl, insurerLogoBackupUrl)
                         }
                         AsyncImage(
                             model = imageRequest,

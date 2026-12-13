@@ -298,6 +298,8 @@ data class NewCarUiState(
     /** True when returning from the filter screen so the list snaps immediately to top instead of crawling slowly. */
     val scrollToTopImmediate: Boolean = false,
     val selectedPolicyDetailQuote: MotorQuote? = null,
+    val isSharingComparePdf: Boolean = false,
+    val sharingQuoteId: String? = null,
 
     // premium_initiate -> premium_summary -> premium_list_db (registration-number journey)
     val premiumInitiate: PremiumInitiateResult? = null,

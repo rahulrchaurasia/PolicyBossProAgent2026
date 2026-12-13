@@ -1,6 +1,7 @@
 package com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.ui
 
 import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
@@ -10,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiEvent
+import com.policyboss.policybosspro.feature.carInsurance.ui.carCompare.shareComparePdfToWhatsAppOrChooser
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.FilterCategory
 import com.policyboss.policybosspro.feature.carInsurance.viewmodel.NewCarViewModel
 import com.policyboss.policybosspro.ui.ObserveAsEvents
@@ -71,6 +73,22 @@ fun MotorQuoteResultsRoute(
                 }
                 val shareIntent = Intent.createChooser(sendIntent, "Share Motor Quotes")
                 context.startActivity(shareIntent)
+            }
+
+            is NewCarUiEvent.RequestShareComparePdf -> {
+                viewModel.generateAndShareComparePdf(context)
+            }
+
+            is NewCarUiEvent.RequestShareSingleQuotePdf -> {
+                viewModel.generateAndShareSingleQuotePdf(context, event.quote)
+            }
+
+            is NewCarUiEvent.ShareComparePdfReady -> {
+                shareComparePdfToWhatsAppOrChooser(
+                    context = context,
+                    uri = Uri.parse(event.uriString),
+                    crnNumber = event.crnNumber
+                )
             }
 
             is NewCarUiEvent.ShowSnackbar -> {

@@ -10,6 +10,9 @@ sealed interface NewCarUiEvent {
     data class ShowSnackbar(val message: String) : NewCarUiEvent
     data class OpenUrl(val url: String) : NewCarUiEvent
     data class ShareText(val text: String) : NewCarUiEvent
+    data object RequestShareComparePdf : NewCarUiEvent
+    data class RequestShareSingleQuotePdf(val quote: MotorQuote) : NewCarUiEvent
+    data class ShareComparePdfReady(val uriString: String, val crnNumber: String) : NewCarUiEvent
 }
 
 sealed interface QuoteLoadingUiEvent {

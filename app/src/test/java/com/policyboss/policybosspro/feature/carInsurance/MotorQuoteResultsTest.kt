@@ -195,7 +195,7 @@ class MotorQuoteResultsTest {
         // Share Quote
         vm.onAction(NewCarAction.OnShareQuoteClick(quote))
         advanceUntilIdle()
-        assertTrue(events.any { it is NewCarUiEvent.ShareText && it.text.contains(quote.insurerName) })
+        assertTrue(events.contains(NewCarUiEvent.RequestShareSingleQuotePdf(quote)))
 
         // Edit Vehicle Details
         vm.onAction(NewCarAction.OnEditVehicleClick)
@@ -458,6 +458,55 @@ class MotorQuoteResultsTest {
 
         assertFalse(firstId in vm.uiState.value.expandedAddOnQuoteIds)
         assertEquals(allQuoteIds - firstId, vm.uiState.value.expandedAddOnQuoteIds)
+    }
+
+    @Test
+    fun `bottom Share requires at least 1 compare insurer and emits PDF request when selected`() = runTest(testDispatcher) {
+        val vm = NewCarViewModel(fakeRepository())
+        vm.initForMode(com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode.WITHOUT_CAR_NUMBER)
+        advanceUntilIdle()
+        vm.ensureQuotesLoaded()
+
+        val events = mutableListOf<NewCarUiEvent>()
+        val job = launch { vm.uiEvent.collect { events.add(it) } }
+
+        // 0 selected -> shows validationAlert "Select atleast 1 Insurer"
+        vm.onAction(NewCarAction.OnShareAllQuotesClick)
+        advanceUntilIdle()
+        assertEquals("Select atleast 1 Insurer", vm.uiState.value.validationAlert?.message)
+        assertFalse(events.contains(NewCarUiEvent.RequestShareComparePdf))
+
+        // Dismiss alert and select 1 quote for Compare -> emits RequestShareComparePdf
+        vm.onAction(NewCarAction.OnDismissValidationAlert)
+        val firstQuoteId = vm.uiState.value.quotes.first().id
+        vm.onAction(NewCarAction.ToggleCompareQuote(firstQuoteId))
+        vm.onAction(NewCarAction.OnShareAllQuotesClick)
+        advanceUntilIdle()
+
+        assertEquals(null, vm.uiState.value.validationAlert)
+        assertTrue(events.contains(NewCarUiEvent.RequestShareComparePdf))
+
+        job.cancel()
+    }
+
+    @Test
+    fun `card Share emits single quote PDF request without requiring compare selection`() = runTest(testDispatcher) {
+        val vm = NewCarViewModel(fakeRepository())
+        vm.initForMode(com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode.WITHOUT_CAR_NUMBER)
+        advanceUntilIdle()
+        vm.ensureQuotesLoaded()
+
+        val events = mutableListOf<NewCarUiEvent>()
+        val job = launch { vm.uiEvent.collect { events.add(it) } }
+
+        val targetQuote = vm.uiState.value.quotes.last()
+        vm.onAction(NewCarAction.OnShareQuoteClick(targetQuote))
+        advanceUntilIdle()
+
+        assertEquals(null, vm.uiState.value.validationAlert)
+        assertTrue(events.contains(NewCarUiEvent.RequestShareSingleQuotePdf(targetQuote)))
+
+        job.cancel()
     }
 }
 

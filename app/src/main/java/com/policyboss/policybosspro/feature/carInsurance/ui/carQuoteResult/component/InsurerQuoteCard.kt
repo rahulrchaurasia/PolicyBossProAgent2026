@@ -38,11 +38,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +54,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -62,21 +65,23 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -125,7 +130,9 @@ fun InsurerQuoteCard(
     /** Whether to show the Additional Cover breakdown (with ₹ price or N/A). */
     showAdditionalCoverBreakdown: Boolean = false,
     /** Selected Additional Cover row keys to display on the card. */
-    selectedAdditionalCoverKeys: Set<String> = emptySet()
+    selectedAdditionalCoverKeys: Set<String> = emptySet(),
+    /** True while this card's 1-insurer PDF is being generated for sharing. */
+    isSharing: Boolean = false
 ) {
     Surface(
         modifier = modifier
@@ -156,6 +163,7 @@ fun InsurerQuoteCard(
                 selectedFilterAddOnIds = selectedFilterAddOnIds,
                 showAdditionalCoverBreakdown = showAdditionalCoverBreakdown,
                 selectedAdditionalCoverKeys = selectedAdditionalCoverKeys,
+                isSharing = isSharing,
                 onToggleAddOnsExpanded = onToggleAddOnsExpanded,
                 onToggleAddOn = onToggleAddOn,
                 onExtraAddOnsClick = onExtraAddOnsClick,
@@ -174,6 +182,7 @@ fun InsurerQuoteCard(
                 selectedFilterAddOnIds = selectedFilterAddOnIds,
                 showAdditionalCoverBreakdown = showAdditionalCoverBreakdown,
                 selectedAdditionalCoverKeys = selectedAdditionalCoverKeys,
+                isSharing = isSharing,
                 onToggleAddOnsExpanded = onToggleAddOnsExpanded,
                 onToggleAddOn = onToggleAddOn,
                 onExtraAddOnsClick = onExtraAddOnsClick,
@@ -197,6 +206,7 @@ private fun ZextraInsurerQuoteContent(
     selectedFilterAddOnIds: Set<String>,
     showAdditionalCoverBreakdown: Boolean,
     selectedAdditionalCoverKeys: Set<String>,
+    isSharing: Boolean,
     onToggleAddOnsExpanded: () -> Unit,
     onToggleAddOn: (String) -> Unit,
     onExtraAddOnsClick: () -> Unit,
@@ -214,9 +224,9 @@ private fun ZextraInsurerQuoteContent(
         ) {
             InsurerHeaderSection(
                 logoUrl = quote.insurerLogoUrl,
+                logoBackupUrl = quote.insurerLogoBackupUrl,
                 insurerName = quote.insurerName,
-                isCompared = isCompared,
-                onToggleCompare = onToggleCompare
+                planName = quote.planName
             )
 
             QuotePremiumCard(
@@ -259,11 +269,17 @@ private fun ZextraInsurerQuoteContent(
             }
 
             QuoteActionsSection(
+                isSharing = isSharing,
                 onShareClick = onShareClick,
                 onPolicyDetailsClick = onPolicyDetailsClick,
                 onBuyNowClick = onBuyNowClick
             )
         }
+
+        CompareFooterStrip(
+            isCompared = isCompared,
+            onToggleCompare = onToggleCompare
+        )
     }
 }
 
@@ -279,6 +295,7 @@ private fun LegacyInsurerQuoteContent(
     selectedFilterAddOnIds: Set<String>,
     showAdditionalCoverBreakdown: Boolean,
     selectedAdditionalCoverKeys: Set<String>,
+    isSharing: Boolean,
     onToggleAddOnsExpanded: () -> Unit,
     onToggleAddOn: (String) -> Unit,
     onExtraAddOnsClick: () -> Unit,
@@ -287,74 +304,82 @@ private fun LegacyInsurerQuoteContent(
     onShareClick: () -> Unit,
     onPolicyDetailsClick: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(14.dp)
-    ) {
-        InsurerHeaderSection(
-            logoUrl = quote.insurerLogoUrl,
-            insurerName = quote.insurerName,
-            isCompared = isCompared,
-            onToggleCompare = onToggleCompare
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        QuotePremiumCard(
-            quote = quote,
-            isZextraBundleEnabled = false
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        if (showAddOns) {
-            QuoteAddOnsCard(
-                quote = quote,
-                selectedFilterAddOnIds = selectedFilterAddOnIds,
-                isAddOnsExpanded = isAddOnsExpanded,
-                onToggleAddOnsExpanded = onToggleAddOnsExpanded,
-                onToggleAddOn = onToggleAddOn,
-                onExtraAddOnsClick = onExtraAddOnsClick
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp)
+        ) {
+            InsurerHeaderSection(
+                logoUrl = quote.insurerLogoUrl,
+                logoBackupUrl = quote.insurerLogoBackupUrl,
+                insurerName = quote.insurerName,
+                planName = quote.planName
             )
-            Spacer(modifier = Modifier.height(10.dp))
-        }
 
-        if (quote.benefits.isNotEmpty()) {
-            FlowRow(
+            Spacer(modifier = Modifier.height(10.dp))
+
+            QuotePremiumCard(
+                quote = quote,
+                isZextraBundleEnabled = false
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            if (showAddOns) {
+                QuoteAddOnsCard(
+                    quote = quote,
+                    selectedFilterAddOnIds = selectedFilterAddOnIds,
+                    isAddOnsExpanded = isAddOnsExpanded,
+                    onToggleAddOnsExpanded = onToggleAddOnsExpanded,
+                    onToggleAddOn = onToggleAddOn,
+                    onExtraAddOnsClick = onExtraAddOnsClick
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+
+            if (quote.benefits.isNotEmpty()) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    quote.benefits.forEach { benefit ->
+                        BenefitBadgeChip(text = benefit)
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                quote.benefits.forEach { benefit ->
-                    BenefitBadgeChip(text = benefit)
+                if (showIdv) {
+                    LegacyIdvCard(quote = quote)
+                }
+
+                if (showAdditionalCoverBreakdown) {
+                    AdditionalCoverBreakdownSection(
+                        additionalCoverPrices = quote.additionalCoverPrices,
+                        selectedAdditionalCoverKeys = selectedAdditionalCoverKeys
+                    )
                 }
             }
-            Spacer(modifier = Modifier.height(10.dp))
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            QuoteActionsSection(
+                isSharing = isSharing,
+                onShareClick = onShareClick,
+                onPolicyDetailsClick = onPolicyDetailsClick,
+                onBuyNowClick = onBuyNowClick
+            )
         }
 
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            if (showIdv) {
-                LegacyIdvCard(quote = quote)
-            }
-
-            if (showAdditionalCoverBreakdown) {
-                AdditionalCoverBreakdownSection(
-                    additionalCoverPrices = quote.additionalCoverPrices,
-                    selectedAdditionalCoverKeys = selectedAdditionalCoverKeys
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        QuoteActionsSection(
-            onShareClick = onShareClick,
-            onPolicyDetailsClick = onPolicyDetailsClick,
-            onBuyNowClick = onBuyNowClick
+        CompareFooterStrip(
+            isCompared = isCompared,
+            onToggleCompare = onToggleCompare
         )
     }
 }
@@ -417,45 +442,92 @@ private fun LegacyIdvCard(
 @Composable
 private fun InsurerHeaderSection(
     logoUrl: String?,
+    logoBackupUrl: String?,
     insurerName: String,
-    isCompared: Boolean,
-    onToggleCompare: () -> Unit,
+    planName: String? = null,
     modifier: Modifier = Modifier
 ) {
+    val cleanPlanName = planName?.trim()?.takeIf {
+        it.isNotEmpty() && !it.equals(insurerName.trim(), ignoreCase = true)
+    }
+
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
         InsurerLogo(
             logoUrl = logoUrl,
+            logoBackupUrl = logoBackupUrl,
             insurerName = insurerName
         )
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        Text(
-            text = insurerName,
-            style = MaterialTheme.typography.bodyMediumSemiBold.copy(
-                fontSize = 15.sp,
-                lineHeight = 20.sp
-            ),
-            color = AppColors.Slate800,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = insurerName,
+                style = MaterialTheme.typography.bodyMediumSemiBold.copy(
+                    fontSize = 15.sp,
+                    lineHeight = 20.sp
+                ),
+                color = AppColors.Slate800,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
 
-        Spacer(modifier = Modifier.width(8.dp))
+            if (cleanPlanName != null) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = cleanPlanName,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = AppColors.Slate400,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
 
+/** Full-width strip at the bottom of the card; tapping anywhere on it toggles compare. */
+@Composable
+private fun CompareFooterStrip(
+    isCompared: Boolean,
+    onToggleCompare: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(AppColors.Slate100)
+            .toggleable(
+                value = isCompared,
+                role = Role.Checkbox,
+                onValueChange = { onToggleCompare() }
+            )
+            .padding(vertical = 14.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Checkbox(
             checked = isCompared,
-            onCheckedChange = { onToggleCompare() },
+            onCheckedChange = null,
             colors = CheckboxDefaults.colors(
                 checkedColor = AppColors.PrimaryBlue,
                 uncheckedColor = AppColors.Slate400,
                 checkmarkColor = AppColors.White
+            )
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(
+            text = "Compare",
+            style = MaterialTheme.typography.bodyMediumSemiBold.copy(
+                fontSize = 15.sp,
+                lineHeight = 20.sp
             ),
-            modifier = Modifier.size(24.dp)
+            color = AppColors.TextPrimary
         )
     }
 }
@@ -684,9 +756,30 @@ private fun QuoteAddOnsCard(
                     style = MaterialTheme.typography.labelMediumSemiBold,
                     color = AppColors.Slate800
                 )
-                val extraCount = quote.buffetSelection?.extraAddOns?.size ?: 0
-                if (extraCount > 0) {
-                    ExtraAddOnsChip(count = extraCount, onClick = onExtraAddOnsClick)
+                val extraAddOns = quote.buffetSelection?.extraAddOns.orEmpty()
+                if (extraAddOns.isNotEmpty()) {
+                    var showExtraAddOnsPopover by remember { mutableStateOf(false) }
+                    var anchorCenterXPx by remember { mutableFloatStateOf(0f) }
+                    Box(
+                        modifier = Modifier.onGloballyPositioned { coordinates ->
+                            anchorCenterXPx = coordinates.boundsInWindow().center.x
+                        }
+                    ) {
+                        ExtraAddOnsChip(
+                            count = extraAddOns.size,
+                            onClick = {
+                                showExtraAddOnsPopover = true
+                                onExtraAddOnsClick()
+                            }
+                        )
+                        if (showExtraAddOnsPopover) {
+                            ExtraAddOnsPopover(
+                                extraAddOns = extraAddOns,
+                                anchorCenterXPx = anchorCenterXPx,
+                                onDismiss = { showExtraAddOnsPopover = false }
+                            )
+                        }
+                    }
                 }
             }
 
@@ -1021,6 +1114,7 @@ private fun QuoteIdvAndZextraCard(
 
 @Composable
 private fun QuoteActionsSection(
+    isSharing: Boolean = false,
     onShareClick: () -> Unit,
     onPolicyDetailsClick: () -> Unit,
     onBuyNowClick: () -> Unit,
@@ -1036,6 +1130,7 @@ private fun QuoteActionsSection(
         ) {
             OutlinedButton(
                 onClick = onShareClick,
+                enabled = !isSharing,
                 shape = RoundedCornerShape(999.dp),
                 border = BorderStroke(1.dp, AppColors.Slate300),
                 modifier = Modifier
@@ -1047,18 +1142,28 @@ private fun QuoteActionsSection(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
+                    if (isSharing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(14.dp),
+                            strokeWidth = 2.dp,
+                            color = AppColors.PrimaryBlue
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
                     Text(
                         text = "Share",
                         style = MaterialTheme.typography.bodyCompactSemiBold,
                         color = AppColors.Slate700
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Icon(
-                        imageVector = Icons.Filled.Share,
-                        contentDescription = "Share",
-                        tint = AppColors.Slate700,
-                        modifier = Modifier.size(15.dp)
-                    )
+                    if (!isSharing) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Icon(
+                            imageVector = Icons.Filled.Share,
+                            contentDescription = "Share",
+                            tint = AppColors.Slate700,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
                 }
             }
 
@@ -1122,6 +1227,7 @@ private fun insurerInitials(name: String): String =
 @Composable
 private fun InsurerLogo(
     logoUrl: String?,
+    logoBackupUrl: String?,
     insurerName: String,
     modifier: Modifier = Modifier
 ) {
@@ -1158,8 +1264,8 @@ private fun InsurerLogo(
         }
 
         if (url != null && !urlFailed && !isPreview) {
-            val imageRequest = remember(url, context) {
-                buildTrimmedLogoRequest(context, url)
+            val imageRequest = remember(url, logoBackupUrl, context) {
+                buildTrimmedLogoRequest(context, url, logoBackupUrl)
             }
             AsyncImage(
                 model = imageRequest,

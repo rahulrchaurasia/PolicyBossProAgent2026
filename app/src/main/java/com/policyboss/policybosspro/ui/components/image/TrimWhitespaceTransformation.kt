@@ -143,12 +143,14 @@ private val LogoTrimTransformation = TrimWhitespaceTransformation()
 /**
  * Builds a Coil [ImageRequest] configured for remote insurer logos so built-in white
  * canvas padding from `Insurer_Logo_Name_Whatsapp` assets is automatically trimmed and cached.
+ * [backupUrl] is loaded instead if [url] fails (see [LogoBackupInterceptor]).
  */
-fun buildTrimmedLogoRequest(context: Context, url: String): ImageRequest =
+fun buildTrimmedLogoRequest(context: Context, url: String, backupUrl: String? = null): ImageRequest =
     ImageRequest.Builder(context)
         .data(url)
         .size(Size(400, 400))
         .allowHardware(false)
         .transformations(LogoTrimTransformation)
         .crossfade(true)
+        .apply { extras[BackupLogoUrlKey] = backupUrl }
         .build()

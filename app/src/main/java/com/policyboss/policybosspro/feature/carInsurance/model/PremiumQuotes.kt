@@ -31,7 +31,9 @@ data class DeclinedInsurer(
     val insurerName: String,
     val logoUrl: String?,
     val errorCode: String,
-    val reason: String
+    val reason: String,
+    /** Loaded only when [logoUrl] fails. */
+    val logoBackupUrl: String? = null
 )
 
 /** Where the premium_list_db polling stands. */

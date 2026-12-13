@@ -54,8 +54,8 @@ fun DeclinedInsurersCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val trimmedUrl = insurer.logoUrl?.trim()?.replace(" ", "%20")?.takeIf { it.isNotEmpty() }
                     if (trimmedUrl != null) {
-                        val imageRequest = remember(trimmedUrl, context) {
-                            buildTrimmedLogoRequest(context, trimmedUrl)
+                        val imageRequest = remember(trimmedUrl, insurer.logoBackupUrl, context) {
+                            buildTrimmedLogoRequest(context, trimmedUrl, insurer.logoBackupUrl)
                         }
                         AsyncImage(
                             model = imageRequest,

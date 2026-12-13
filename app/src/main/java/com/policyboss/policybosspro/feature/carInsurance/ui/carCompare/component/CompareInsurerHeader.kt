@@ -1,15 +1,12 @@
 package com.policyboss.policybosspro.feature.carInsurance.ui.carCompare.component
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -55,32 +52,52 @@ fun CompareInsurerHeader(
 ) {
     if (columns.isEmpty()) return
 
-    Row(
+    if (columns.size == 1) {
+        SingleInsurerCompareHeader(
+            column = columns.first(),
+            onBuyNowClick = onBuyNowClick,
+            modifier = modifier
+        )
+        return
+    }
+
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .background(Color.White)
-            .height(IntrinsicSize.Min)
     ) {
-        columns.forEachIndexed { index, column ->
-            if (index > 0) {
-                VerticalDivider(
-                    color = AppColors.Slate200,
-                    thickness = 1.dp,
-                    modifier = Modifier.fillMaxHeight()
-                )
+        Row(modifier = Modifier.matchParentSize()) {
+            columns.forEachIndexed { index, _ ->
+                if (index > 0) VerticalDivider(color = AppColors.Slate200, thickness = 1.dp)
+                Spacer(modifier = Modifier.weight(1f))
             }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 8.dp, vertical = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+        }
+        // One row per line of content, so columns stay aligned when a name wraps
+        Column(
+            modifier = Modifier.padding(vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            ColumnsRow(columns) { column ->
                 CompareInsurerLogo(
                     logoUrl = column.insurerLogoUrl,
+                    logoBackupUrl = column.insurerLogoBackupUrl,
                     insurerName = column.insurerName
                 )
-
+            }
+            ColumnsRow(columns) { column ->
+                Text(
+                    text = column.insurerName,
+                    style = MaterialTheme.typography.bodyCompactSemiBold.copy(
+                        fontSize = 13.sp,
+                        lineHeight = 17.sp
+                    ),
+                    color = AppColors.Slate800,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            ColumnsRow(columns) { column ->
                 Button(
                     onClick = { onBuyNowClick(column.quote) },
                     shape = RoundedCornerShape(999.dp),
@@ -100,7 +117,8 @@ fun CompareInsurerHeader(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-
+            }
+            ColumnsRow(columns) { column ->
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.fillMaxWidth()
@@ -128,18 +146,106 @@ fun CompareInsurerHeader(
     }
 }
 
+/** Balanced horizontal header for a single insurer: logo + name on the left, Buy pill + IDV on the right. */
+@Composable
+private fun SingleInsurerCompareHeader(
+    column: CompareQuoteColumn,
+    onBuyNowClick: (MotorQuote) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(Color.White)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        CompareInsurerLogo(
+            logoUrl = column.insurerLogoUrl,
+            logoBackupUrl = column.insurerLogoBackupUrl,
+            insurerName = column.insurerName
+        )
+
+        Text(
+            text = column.insurerName,
+            style = MaterialTheme.typography.bodyMediumBold.copy(
+                fontSize = 15.sp,
+                lineHeight = 20.sp
+            ),
+            color = AppColors.Slate800,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+
+        Column(horizontalAlignment = Alignment.End) {
+            Button(
+                onClick = { onBuyNowClick(column.quote) },
+                shape = RoundedCornerShape(999.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AppColors.PrimaryBlue,
+                    contentColor = Color.White
+                ),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp),
+                modifier = Modifier.height(36.dp)
+            ) {
+                Text(
+                    text = column.formattedFinalPremium,
+                    style = MaterialTheme.typography.bodyMediumBold.copy(fontSize = 14.sp),
+                    maxLines = 1
+                )
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                text = "IDV: ${column.formattedIdv}",
+                style = MaterialTheme.typography.bodyCompactSemiBold.copy(
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                color = AppColors.TextSecondary,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+/** One equal-width cell per insurer. */
+@Composable
+private fun ColumnsRow(
+    columns: List<CompareQuoteColumn>,
+    cell: @Composable (CompareQuoteColumn) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        columns.forEach { column ->
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                cell(column)
+            }
+        }
+    }
+}
+
+/** Shows a plain light-blue box when the logo is missing or fails to load; the name is below it. */
 @Composable
 private fun CompareInsurerLogo(
     logoUrl: String?,
+    logoBackupUrl: String?,
     insurerName: String,
     modifier: Modifier = Modifier
 ) {
     val cleanUrl = logoUrl?.trim()?.replace(" ", "%20")?.takeIf { it.isNotEmpty() }
-    val isPreview = LocalInspectionMode.current
     val context = LocalContext.current
     var failed by remember(cleanUrl) { mutableStateOf(false) }
-    var loading by remember(cleanUrl) { mutableStateOf(cleanUrl != null && !isPreview) }
-    val showFallback = cleanUrl == null || failed || loading || isPreview
 
     Box(
         modifier = modifier
@@ -147,43 +253,23 @@ private fun CompareInsurerLogo(
             .fillMaxWidth(),
         contentAlignment = Alignment.Center
     ) {
-        if (showFallback) {
+        if (cleanUrl == null || failed || LocalInspectionMode.current) {
             Box(
                 modifier = Modifier
-                    .width(84.dp)
+                    .width(76.dp)
                     .height(36.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(AppColors.Slate50)
-                    .border(1.dp, AppColors.Slate200, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 6.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = insurerName,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp
-                    ),
-                    color = AppColors.Slate800,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
-        if (cleanUrl != null && !failed && !isPreview) {
-            val request = remember(cleanUrl, context) {
-                buildTrimmedLogoRequest(context, cleanUrl)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(AppColors.lightBlue)
+            )
+        } else {
+            val request = remember(cleanUrl, logoBackupUrl, context) {
+                buildTrimmedLogoRequest(context, cleanUrl, logoBackupUrl)
             }
             AsyncImage(
                 model = request,
                 contentDescription = "$insurerName Logo",
                 contentScale = ContentScale.Fit,
-                onSuccess = { loading = false },
-                onError = {
-                    loading = false
-                    failed = true
-                },
+                onError = { failed = true },
                 modifier = Modifier
                     .height(36.dp)
                     .fillMaxWidth()

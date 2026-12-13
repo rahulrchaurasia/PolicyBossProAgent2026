@@ -26,6 +26,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.ResponseBody.Companion.toResponseBody
+import com.policyboss.policybosspro.ui.components.image.insurerWebpLogoUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -172,6 +173,7 @@ class PremiumQuoteListTest {
         assertEquals(0, bajaj.totalEarnings)
         assertEquals("https://www.policyboss.com/car-insurance/proposal?ClientID=2&ARN=ARN-DYS1BARO", bajaj.buyNowUrl)
         assertTrue(bajaj.insurerLogoUrl!!.endsWith("BajajAllianzGeneral.jpg"))
+        assertEquals(insurerWebpLogoUrl("BajajAllianzGeneral.png"), bajaj.insurerLogoBackupUrl)
     }
 
     @Test

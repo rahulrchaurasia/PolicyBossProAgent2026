@@ -1,7 +1,9 @@
 package com.policyboss.policybosspro.feature.carInsurance.ui.carCompare
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,11 +13,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -59,7 +63,7 @@ fun CompareQuotesScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = Color.White,
+        containerColor = AppColors.ProfileCardBackground,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             CompareHeaderBar(
@@ -69,7 +73,7 @@ fun CompareQuotesScreen(
         },
         bottomBar = {
             CompareBottomBar(
-                isPdfGenerating = uiState.isPdfGenerating,
+                activePdfAction = uiState.activePdfAction,
                 onDownloadClick = onDownloadClick,
                 onShareClick = onShareClick
             )
@@ -79,7 +83,7 @@ fun CompareQuotesScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .background(Color.White),
+                .background(AppColors.ProfileCardBackground),
             contentPadding = PaddingValues(bottom = 24.dp)
         ) {
             item(key = "insurer_header") {
@@ -87,6 +91,8 @@ fun CompareQuotesScreen(
                     columns = uiState.columns,
                     onBuyNowClick = onBuyNowClick
                 )
+                HorizontalDivider(color = AppColors.Slate200, thickness = 1.dp)
+                Spacer(modifier = Modifier.height(12.dp))
             }
 
             item(key = "od_section") {
@@ -95,7 +101,7 @@ fun CompareQuotesScreen(
                     isExpanded = uiState.expandedSectionIds.contains(uiState.odSection.id),
                     onToggleExpand = { onToggleSection(uiState.odSection.id) }
                 )
-                HorizontalDivider(color = Color.White, thickness = 2.dp)
+                Spacer(modifier = Modifier.height(12.dp))
             }
 
             item(key = "tp_section") {
@@ -104,7 +110,7 @@ fun CompareQuotesScreen(
                     isExpanded = uiState.expandedSectionIds.contains(uiState.tpSection.id),
                     onToggleExpand = { onToggleSection(uiState.tpSection.id) }
                 )
-                HorizontalDivider(color = Color.White, thickness = 2.dp)
+                Spacer(modifier = Modifier.height(12.dp))
             }
 
             uiState.addonSection?.let { addonSection ->
@@ -114,7 +120,7 @@ fun CompareQuotesScreen(
                         isExpanded = uiState.expandedSectionIds.contains(addonSection.id),
                         onToggleExpand = { onToggleSection(addonSection.id) }
                     )
-                    HorizontalDivider(color = Color.White, thickness = 2.dp)
+                    Spacer(modifier = Modifier.height(12.dp))
                 }
             }
 
@@ -130,41 +136,80 @@ private fun CompareGstSummaryRow(
     row: CompareGridRowModel,
     modifier: Modifier = Modifier
 ) {
-    Column(
+    Surface(
         modifier = modifier
             .fillMaxWidth()
-            .background(Color.White)
-            .padding(horizontal = 12.dp, vertical = 14.dp)
+            .padding(horizontal = 12.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = AppColors.White,
+        border = BorderStroke(1.dp, AppColors.Slate200),
+        shadowElevation = 2.dp
     ) {
-        Text(
-            text = row.label,
-            style = MaterialTheme.typography.bodyMediumBold.copy(
-                fontSize = 14.5.sp,
-                fontWeight = FontWeight.Bold
-            ),
-            color = AppColors.TextPrimary
-        )
-
-        if (row.values.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                row.values.forEach { value ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 14.dp)
+        ) {
+            if (row.values.size == 1) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        text = value,
+                        text = row.label,
                         style = MaterialTheme.typography.bodyMediumBold.copy(
-                            fontSize = 14.sp,
+                            fontSize = 14.5.sp,
                             fontWeight = FontWeight.Bold
                         ),
                         color = AppColors.TextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 4.dp)
+                        modifier = Modifier.weight(1f)
                     )
+                    Text(
+                        text = row.values.first(),
+                        style = MaterialTheme.typography.bodyMediumBold.copy(
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = AppColors.TextPrimary,
+                        maxLines = 1
+                    )
+                }
+                return@Column
+            }
+            Text(
+                text = row.label,
+                style = MaterialTheme.typography.bodyMediumBold.copy(
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = AppColors.TextPrimary,
+                modifier = Modifier.padding(horizontal = 12.dp)
+            )
+
+            if (row.values.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    row.values.forEach { value ->
+                        Text(
+                            text = value,
+                            style = MaterialTheme.typography.bodyMediumBold.copy(
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = AppColors.TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 12.dp)
+                        )
+                    }
                 }
             }
         }

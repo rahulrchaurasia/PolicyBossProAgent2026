@@ -11,6 +11,8 @@ data class MotorQuote(
     val insurerLogoType: String = "acko", // "acko", "tata", "hdfc", "icici", "bajaj"
     /** Remote logo from the quote API; takes priority over [insurerLogoType]. */
     val insurerLogoUrl: String? = null,
+    /** Loaded only when [insurerLogoUrl] fails. */
+    val insurerLogoBackupUrl: String? = null,
     /** Insurer plan name from the quote API, e.g. `TP`, `Basic`. */
     val planName: String? = null,
     /** Insurer id from the quote API; one quote per insurer. */

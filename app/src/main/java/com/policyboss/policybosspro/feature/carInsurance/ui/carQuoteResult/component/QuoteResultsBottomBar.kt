@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,7 +62,8 @@ fun QuoteResultsBottomBar(
     onSortClick: () -> Unit,
     onShareClick: () -> Unit,
     modifier: Modifier = Modifier,
-    activeFilterCount: Int = 0
+    activeFilterCount: Int = 0,
+    isSharingPdf: Boolean = false
 ) {
     Surface(
         modifier = modifier
@@ -226,17 +228,25 @@ fun QuoteResultsBottomBar(
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .clickable { onShareClick() }
+                        .clickable(enabled = !isSharingPdf) { onShareClick() }
                         .padding(vertical = 12.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Share,
-                        contentDescription = "Share",
-                        tint = AppColors.Slate700,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    if (isSharingPdf) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(15.dp),
+                            strokeWidth = 2.dp,
+                            color = AppColors.PrimaryBlue
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Filled.Share,
+                            contentDescription = "Share",
+                            tint = AppColors.Slate700,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "Share",
