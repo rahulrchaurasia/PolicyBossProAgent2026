@@ -1091,6 +1091,13 @@ class NewCarViewModel @Inject constructor(
                 }
             }
 
+            is NewCarAction.OnSharePolicyDetailClick -> {
+                val state = _uiState.value
+                if (!state.isSharingComparePdf && state.sharingQuoteId == null) {
+                    sendFormEvent(NewCarUiEvent.RequestSharePolicyDetailPdf(action.quote))
+                }
+            }
+
             is NewCarAction.OnShareAllQuotesClick -> {
                 val state = _uiState.value
                 val selectedQuotes = state.quotes.filter { it.id in state.selectedQuotesForComparison }
@@ -2603,6 +2610,29 @@ class NewCarViewModel @Inject constructor(
             context = context,
             selectedQuotes = listOf(quote),
             snapshotState = snapshotState,
+            isPolicyDetailPdf = false,
+            setLoading = { loading ->
+                _uiState.update { it.copy(sharingQuoteId = if (loading) quote.id else null) }
+            }
+        )
+    }
+
+    /**
+     * Generates and shares the Policy Detail PDF (`Quote Details_<CRN>.pdf`)
+     * specifically from `MotorPolicyDetailScreen`.
+     */
+    fun generateAndSharePolicyDetailPdf(
+        context: Context,
+        quote: com.policyboss.policybosspro.feature.carInsurance.model.MotorQuote
+    ) {
+        val snapshotState = _uiState.value
+        if (snapshotState.isSharingComparePdf || snapshotState.sharingQuoteId != null) return
+
+        launchComparePdfShare(
+            context = context,
+            selectedQuotes = listOf(quote),
+            snapshotState = snapshotState,
+            isPolicyDetailPdf = true,
             setLoading = { loading ->
                 _uiState.update { it.copy(sharingQuoteId = if (loading) quote.id else null) }
             }
@@ -2613,6 +2643,7 @@ class NewCarViewModel @Inject constructor(
         context: Context,
         selectedQuotes: List<com.policyboss.policybosspro.feature.carInsurance.model.MotorQuote>,
         snapshotState: NewCarUiState,
+        isPolicyDetailPdf: Boolean = false,
         setLoading: (Boolean) -> Unit
     ) {
         val appContext = context.applicationContext
@@ -2634,7 +2665,7 @@ class NewCarViewModel @Inject constructor(
                     selectedQuotes = selectedQuotes,
                     uiState = snapshotState,
                     pospInfo = pospInfo
-                )
+                ).copy(isPolicyDetailPdf = isPolicyDetailPdf)
                 CompareQuotePdfGenerator.generateToCache(appContext, compareState)
             }
             setLoading(false)

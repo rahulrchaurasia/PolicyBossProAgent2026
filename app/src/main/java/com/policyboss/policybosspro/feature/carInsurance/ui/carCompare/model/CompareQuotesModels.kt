@@ -87,7 +87,8 @@ data class CompareQuotesUiState(
     val vehicleInfo: ComparePdfVehicleInfo = ComparePdfVehicleInfo(),
     val pospInfo: ComparePdfPospInfo = ComparePdfPospInfo(),
     val activePdfAction: ComparePdfAction? = null,
-    val pdfErrorMessage: String? = null
+    val pdfErrorMessage: String? = null,
+    val isPolicyDetailPdf: Boolean = false
 ) {
     val isPdfGenerating: Boolean get() = activePdfAction != null
 

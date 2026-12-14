@@ -12,6 +12,7 @@ sealed interface NewCarUiEvent {
     data class ShareText(val text: String) : NewCarUiEvent
     data object RequestShareComparePdf : NewCarUiEvent
     data class RequestShareSingleQuotePdf(val quote: MotorQuote) : NewCarUiEvent
+    data class RequestSharePolicyDetailPdf(val quote: MotorQuote) : NewCarUiEvent
     data class ShareComparePdfReady(val uriString: String, val crnNumber: String) : NewCarUiEvent
 }
 

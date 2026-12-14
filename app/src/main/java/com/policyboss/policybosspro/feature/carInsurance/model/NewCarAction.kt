@@ -98,6 +98,7 @@ sealed interface NewCarAction {
     data object OnCpaEditClick : NewCarAction
     data class OnBuyNowClick(val quote: MotorQuote) : NewCarAction
     data class OnShareQuoteClick(val quote: MotorQuote) : NewCarAction
+    data class OnSharePolicyDetailClick(val quote: MotorQuote) : NewCarAction
     data object OnShareAllQuotesClick : NewCarAction
     data class OnPolicyDetailsClick(val quote: MotorQuote) : NewCarAction
     data object OnEditVehicleClick : NewCarAction

@@ -63,16 +63,17 @@ object CompareQuotePdfGenerator {
     private const val REPEATED_LOGO_HEIGHT = 32f
     private const val LOGO_TIMEOUT_MS = 5_000L
 
-    fun fileNameFor(crn: String): String {
+    fun fileNameFor(crn: String, isPolicyDetailPdf: Boolean = false): String {
         val cleanCrn = crn.trim().ifBlank { "Quote" }.replace(Regex("[^A-Za-z0-9_-]"), "_")
-        return "Compare_Quote_$cleanCrn.pdf"
+        val prefix = if (isPolicyDetailPdf) "Quote Details" else "Compare_Quote"
+        return "${prefix}_$cleanCrn.pdf"
     }
 
     suspend fun generateAndSaveToDownloads(
         context: Context,
         state: CompareQuotesUiState
     ): GeneratedPdfResult = withContext(Dispatchers.IO) {
-        val fileName = fileNameFor(state.crnNumber)
+        val fileName = fileNameFor(state.crnNumber, isPolicyDetailPdf = state.isPolicyDetailPdf)
         val document = buildPdfDocument(context, state)
         try {
             val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -116,7 +117,7 @@ object CompareQuotePdfGenerator {
         context: Context,
         state: CompareQuotesUiState
     ): GeneratedPdfResult = withContext(Dispatchers.IO) {
-        val fileName = fileNameFor(state.crnNumber)
+        val fileName = fileNameFor(state.crnNumber, isPolicyDetailPdf = state.isPolicyDetailPdf)
         val dir = File(context.cacheDir, "compare_pdfs")
         if (!dir.exists()) dir.mkdirs()
         val outFile = File(dir, fileName)
@@ -200,11 +201,19 @@ object CompareQuotePdfGenerator {
             drawSection(ctx, state.tpSection)
             state.addonSection?.let { drawSection(ctx, it) }
 
-            // GST stays with the footer, so the footer is never alone on a page
+            // GST + Final Premium (only for Policy Detail PDF) stay with the footer, so the footer is never alone on a page
             val footer = footerLayouts(ctx, state)
             val gst = bandLayouts(ctx, state.gstRow.label, state.gstRow.values)
-            ctx.ensureSpace(gst.height + footerHeight(footer))
+            val finalPremiumBand = if (state.isPolicyDetailPdf && ctx.isSingleColumn) {
+                state.columns.firstOrNull()?.let { col ->
+                    bandLayouts(ctx, "Final Premium", listOf(col.formattedFinalPremium))
+                }
+            } else {
+                null
+            }
+            ctx.ensureSpace(gst.height + (finalPremiumBand?.height ?: 0f) + footerHeight(footer))
             drawBand(ctx, gst, isFilled = false)
+            finalPremiumBand?.let { drawBand(ctx, it, isFilled = true) }
             drawFooter(ctx, footer)
         } finally {
             ctx.finishCurrentPage()
@@ -226,8 +235,13 @@ object CompareQuotePdfGenerator {
         val logoHeight = 28f
         val crn = layout(crnText, p.crn, CONTENT_WIDTH, Layout.Alignment.ALIGN_CENTER)
         ctx.drawLayout(crn, MARGIN_H, topY + (logoHeight - crn.height) / 2f)
+        val dateText = if (state.isPolicyDetailPdf) {
+            "Date : ${v.pdfDate.ifBlank { v.quoteDate }}"
+        } else {
+            "Quote Date : ${v.quoteDate}\nPDF Date : ${v.pdfDate}"
+        }
         val dates = layout(
-            "Quote Date : ${v.quoteDate}\nPDF Date : ${v.pdfDate}",
+            dateText,
             p.muted,
             CONTENT_WIDTH,
             Layout.Alignment.ALIGN_OPPOSITE
@@ -384,7 +398,11 @@ object CompareQuotePdfGenerator {
         val rightBlockW = if (isRepeated) 0f else 142f
         val nameX = leftX + logoBoxW + 12f
         val nameW = (rightX - rightBlockW - nameX - 10f).coerceAtLeast(100f)
-        val nameLayout = layout(col.insurerName, p.singleInsurerName, nameW, maxLines = 2)
+        val cleanPlanName = col.quote.planName?.trim()?.takeIf {
+            it.isNotEmpty() && !it.equals(col.insurerName.trim(), ignoreCase = true)
+        }
+        val nameDisplay = if (cleanPlanName != null) "${col.insurerName}\n$cleanPlanName" else col.insurerName
+        val nameLayout = layout(nameDisplay, p.singleInsurerName, nameW, maxLines = 3)
 
         val pillHeight = 28f
         val idvLayout = if (isRepeated) {

@@ -1,11 +1,16 @@
 package com.policyboss.policybosspro.feature.carInsurance.ui.carPolicyDetail.component
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,23 +22,23 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -114,8 +119,7 @@ fun PremiumBreakupSection(
                     expandedStates["base_cover"] = !(expandedStates["base_cover"] ?: false)
                 }
             )
-
-            HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp, modifier = Modifier.padding(vertical = 10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
         }
 
         // ==========================================
@@ -128,8 +132,7 @@ fun PremiumBreakupSection(
                 expandedStates["third_party"] = !(expandedStates["third_party"] ?: false)
             }
         )
-
-        HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp, modifier = Modifier.padding(vertical = 10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         // ==========================================
         // 4. Bundle Details Group
@@ -142,8 +145,7 @@ fun PremiumBreakupSection(
                     expandedStates["bundle"] = !(expandedStates["bundle"] ?: false)
                 }
             )
-
-            HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp, modifier = Modifier.padding(vertical = 10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
         }
 
         // ==========================================
@@ -158,68 +160,88 @@ fun PremiumBreakupSection(
                     expandedStates["addons"] = !(expandedStates["addons"] ?: false)
                 }
             )
-
-            HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp, modifier = Modifier.padding(vertical = 10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
         }
 
         // ==========================================
-        // 6. Taxes Group
+        // 6. Taxes Group Card
         // ==========================================
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = breakupDetails.taxesGroup.categoryCaption,
-                fontSize = 12.sp,
-                color = AppColors.TextSecondary
-            )
-            Spacer(modifier = Modifier.height(4.dp))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            color = Color.White,
+            border = BorderStroke(1.dp, AppColors.Slate200),
+            shadowElevation = 2.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
+            ) {
+                Text(
+                    text = breakupDetails.taxesGroup.categoryCaption,
+                    fontSize = 12.sp,
+                    color = AppColors.TextSecondary
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = breakupDetails.taxesGroup.title,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AppColors.TextPrimary
+                    )
+                    Text(
+                        text = breakupDetails.taxesGroup.formattedTotalAmount,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AppColors.TextPrimary
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // ==========================================
+        // 7. Final Premium Summary Card
+        // ==========================================
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            color = Color.White,
+            border = BorderStroke(1.dp, AppColors.PrimaryBlue.copy(alpha = 0.35f)),
+            shadowElevation = 2.dp
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(AppColors.BlueTintBackground.copy(alpha = 0.5f))
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = breakupDetails.taxesGroup.title,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    text = "Final Premium",
+                    fontSize = 15.5.sp,
+                    fontWeight = FontWeight.Bold,
                     color = AppColors.TextPrimary
                 )
                 Text(
-                    text = breakupDetails.taxesGroup.formattedTotalAmount,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Normal,
-                    color = AppColors.TextPrimary
+                    text = breakupDetails.formattedFinalPremium,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AppColors.PrimaryBlue
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
-        HorizontalDivider(color = Color(0xFFE2E8F0), thickness = 1.dp)
-
-        // ==========================================
-        // 7. Final Premium Row
-        // ==========================================
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Final Premium",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = AppColors.TextPrimary
-            )
-            Text(
-                text = breakupDetails.formattedFinalPremium,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = AppColors.TextPrimary
-            )
-        }
-
         if (breakupDetails.showNoPaDisclaimer) {
+            Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = "*By not choosing PA, you agree to either already having a PA cover of 15 Lakhs, or not a valid driving license.",
                 fontSize = 12.sp,
@@ -239,127 +261,160 @@ private fun BreakupAccordionGroup(
     onToggleExpand: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        // Group Category Caption
-        Text(
-            text = group.categoryCaption,
-            fontSize = 12.sp,
-            color = AppColors.TextSecondary
-        )
+    val canExpand = group.isExpandable && group.items.isNotEmpty()
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (isExpanded) 180f else 0f,
+        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+        label = "breakupAccordionChevron"
+    )
 
-        Spacer(modifier = Modifier.height(4.dp))
-
-        // Header Row (Clickable)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(6.dp))
-                .clickable(enabled = group.isExpandable) { onToggleExpand() }
-                .padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = group.title,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Normal,
-                color = AppColors.TextPrimary,
-                modifier = Modifier.weight(1f)
-            )
-
-            if (group.isExpandable) {
-                Icon(
-                    imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = if (isExpanded) "Collapse" else "Expand",
-                    tint = AppColors.TextPrimary,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(16.dp))
-            }
-
-            Text(
-                text = group.formattedTotalAmount,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = AppColors.TextPrimary
-            )
-        }
-
-        // Expanded Children
-        AnimatedVisibility(
-            visible = isExpanded && group.items.isNotEmpty(),
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut()
-        ) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, AppColors.Slate200),
+        shadowElevation = 2.dp
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // Card Header (Soft Slate50 tint)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 4.dp, bottom = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                    .background(AppColors.Slate50)
+                    .clickable(enabled = canExpand) { onToggleExpand() }
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
             ) {
-                group.items.forEach { item ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val displayLabel = buildAnnotatedString {
-                            append(item.label)
-                            item.inlineLabel?.takeIf { it.isNotBlank() }?.let { note ->
-                                append("   ")
-                                withStyle(
-                                    SpanStyle(
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Normal,
-                                        color = AppColors.Slate500
-                                    )
-                                ) {
-                                    append(note)
-                                }
-                            }
-                        }
-                        Text(
-                            text = displayLabel,
-                            fontSize = 13.5.sp,
-                            color = AppColors.TextSecondary,
+                Text(
+                    text = group.categoryCaption,
+                    fontSize = 11.5.sp,
+                    color = AppColors.TextSecondary
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = group.title,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AppColors.TextPrimary,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    Text(
+                        text = group.formattedTotalAmount,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AppColors.TextPrimary,
+                        modifier = Modifier.padding(end = if (canExpand) 10.dp else 0.dp)
+                    )
+
+                    if (canExpand) {
+                        Box(
                             modifier = Modifier
-                                .weight(1f)
-                                .padding(end = 12.dp)
-                        )
-                        Text(
-                            text = item.formattedAmount,
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = AppColors.TextSecondary
-                        )
+                                .size(26.dp)
+                                .clip(CircleShape)
+                                .background(Color.White)
+                                .border(1.dp, AppColors.Slate200, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.KeyboardArrowDown,
+                                contentDescription = if (isExpanded) "Collapse ${group.title}" else "Expand ${group.title}",
+                                tint = AppColors.Slate600,
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .graphicsLayer { rotationZ = chevronRotation }
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        // Standalone Item (e.g. No Claim Bonus under Base Cover)
-        group.standaloneItem?.let { standalone ->
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 2.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            // Expanded Children
+            AnimatedVisibility(
+                visible = isExpanded && group.items.isNotEmpty(),
+                enter = expandVertically(
+                    animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
+                ) + fadeIn(animationSpec = tween(durationMillis = 200)),
+                exit = shrinkVertically(
+                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+                ) + fadeOut(animationSpec = tween(durationMillis = 150))
             ) {
-                Text(
-                    text = standalone.label,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Normal,
-                    color = AppColors.TextPrimary
-                )
-                Text(
-                    text = standalone.formattedAmount,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = AppColors.TextPrimary
-                )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    HorizontalDivider(color = AppColors.Slate200, thickness = 0.8.dp)
+                    group.items.forEachIndexed { index, item ->
+                        if (index > 0) {
+                            HorizontalDivider(color = AppColors.Slate100, thickness = 0.8.dp)
+                        }
+                        val isNa = item.formattedAmount.equals("N/A", ignoreCase = true)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val displayLabel = buildAnnotatedString {
+                                append(item.label)
+                                item.inlineLabel?.takeIf { it.isNotBlank() }?.let { note ->
+                                    append("  ")
+                                    withStyle(
+                                        SpanStyle(
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Normal,
+                                            color = AppColors.Slate400
+                                        )
+                                    ) {
+                                        append(note)
+                                    }
+                                }
+                            }
+                            Text(
+                                text = displayLabel,
+                                fontSize = 13.5.sp,
+                                color = AppColors.TextSecondary,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 12.dp)
+                            )
+                            Text(
+                                text = item.formattedAmount,
+                                fontSize = 13.5.sp,
+                                fontWeight = if (isNa) FontWeight.Normal else FontWeight.SemiBold,
+                                color = if (isNa) AppColors.Slate400 else AppColors.TextPrimary
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Standalone Item (e.g. No Claim Bonus under Base Cover)
+            group.standaloneItem?.let { standalone ->
+                HorizontalDivider(color = AppColors.Slate100, thickness = 0.8.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = standalone.label,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = AppColors.TextPrimary
+                    )
+                    Text(
+                        text = standalone.formattedAmount,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AppColors.TextPrimary
+                    )
+                }
             }
         }
     }

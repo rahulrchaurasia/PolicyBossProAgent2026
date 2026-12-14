@@ -45,6 +45,11 @@ fun MotorPolicyDetailScreen(
     onBackClick: () -> Unit,
     onBuyNowClick: () -> Unit,
     modifier: Modifier = Modifier,
+    bannerTitle: String = breakupDetails.vehicleInfo.carModel,
+    registrationNumber: String = "",
+    isSharingPdf: Boolean = false,
+    isZextraTheme: Boolean = false,
+    onShareClick: () -> Unit = {},
     initialInfoExpanded: Boolean = false
 ) {
     var isInfoExpanded by remember { mutableStateOf(initialInfoExpanded) }
@@ -55,15 +60,17 @@ fun MotorPolicyDetailScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = Color.White,
+        containerColor = AppColors.ProfileCardBackground,
         topBar = {
             PolicyDetailHeader(
                 crnNumber = breakupDetails.vehicleInfo.crn,
                 insurerName = breakupDetails.insurerName,
+                planName = breakupDetails.vehicleInfo.planName,
                 insurerLogoUrl = breakupDetails.insurerLogoUrl,
                 insurerLogoBackupUrl = breakupDetails.insurerLogoBackupUrl,
-                isInfoExpanded = isInfoExpanded,
-                onToggleInfo = { isInfoExpanded = !isInfoExpanded },
+                isSharingPdf = isSharingPdf,
+                isZextraTheme = isZextraTheme,
+                onShareClick = onShareClick,
                 onCloseClick = onBackClick
             )
         },
@@ -108,11 +115,15 @@ fun MotorPolicyDetailScreen(
                 .padding(innerPadding),
             contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)
         ) {
-            // Expandable Vehicle & Policy Summary Card
+            // Blue Gradient Vehicle Hero Banner + Expandable Policy Info Card
             item(key = "vehicle_info_card") {
                 PolicyVehicleInfoCard(
                     vehicleInfo = breakupDetails.vehicleInfo,
-                    isVisible = isInfoExpanded
+                    bannerTitle = bannerTitle,
+                    registrationNumber = registrationNumber,
+                    isZextraTheme = isZextraTheme,
+                    isExpanded = isInfoExpanded,
+                    onToggleExpand = { isInfoExpanded = !isInfoExpanded }
                 )
             }
 

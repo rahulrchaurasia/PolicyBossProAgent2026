@@ -122,7 +122,12 @@ private fun openPdfUri(context: Context, uri: Uri) {
     }
 }
 
-internal fun shareComparePdfToWhatsAppOrChooser(context: Context, uri: Uri, crnNumber: String) {
+internal fun shareComparePdfToWhatsAppOrChooser(
+    context: Context,
+    uri: Uri,
+    crnNumber: String,
+    preferWhatsApp: Boolean = true
+) {
     val subject = if (crnNumber.isNotBlank()) {
         "Car Insurance Comparison - CRN $crnNumber"
     } else {
@@ -136,15 +141,17 @@ internal fun shareComparePdfToWhatsAppOrChooser(context: Context, uri: Uri, crnN
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
-    for (pkg in listOf("com.whatsapp", "com.whatsapp.w4b")) {
-        val targeted = Intent(baseIntent).setPackage(pkg)
-        try {
-            context.startActivity(targeted)
-            return
-        } catch (_: ActivityNotFoundException) {
-            // Try next WhatsApp package or fall back to system chooser
+    if (preferWhatsApp) {
+        for (pkg in listOf("com.whatsapp", "com.whatsapp.w4b")) {
+            val targeted = Intent(baseIntent).setPackage(pkg)
+            try {
+                context.startActivity(targeted)
+                return
+            } catch (_: ActivityNotFoundException) {
+                // Try next WhatsApp package or fall back to system chooser
+            }
         }
     }
 
-    context.startActivity(Intent.createChooser(baseIntent, "Share Comparison PDF"))
+    context.startActivity(Intent.createChooser(baseIntent, "Share Quote PDF"))
 }
