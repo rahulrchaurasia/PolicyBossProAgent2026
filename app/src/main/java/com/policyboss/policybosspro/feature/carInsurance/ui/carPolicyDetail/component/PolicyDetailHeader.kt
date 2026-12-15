@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -48,6 +49,8 @@ import coil3.compose.AsyncImage
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.zextraThemedGradientBackground
 import com.policyboss.policybosspro.ui.components.image.buildTrimmedLogoRequest
 import com.policyboss.policybosspro.ui.theme.AppColors
+import com.policyboss.policybosspro.ui.theme.insurerPlanSubtitle
+import com.policyboss.policybosspro.ui.theme.insurerTitle
 
 @Composable
 fun PolicyDetailHeader(
@@ -148,87 +151,91 @@ fun PolicyDetailHeader(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    if (logoUrl != null && !logoFailed) {
-                        val imageRequest = remember(logoUrl, insurerLogoBackupUrl, context) {
-                            buildTrimmedLogoRequest(context, logoUrl, insurerLogoBackupUrl)
-                        }
-                        AsyncImage(
-                            model = imageRequest,
-                            contentDescription = "$insurerName Logo",
-                            contentScale = ContentScale.Fit,
-                            onError = { logoFailed = true },
-                            modifier = Modifier
-                                .height(52.dp)
-                                .widthIn(min = 64.dp, max = 116.dp)
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
+                if (logoUrl != null && !logoFailed) {
+                    val imageRequest = remember(logoUrl, insurerLogoBackupUrl, context) {
+                        buildTrimmedLogoRequest(context, logoUrl, insurerLogoBackupUrl)
                     }
-
-                    Column(
+                    AsyncImage(
+                        model = imageRequest,
+                        contentDescription = "$insurerName Logo",
+                        contentScale = ContentScale.Fit,
+                        onError = { logoFailed = true },
                         modifier = Modifier
-                            .weight(1f)
-                            .padding(top = 4.dp)
-                    ) {
-                        Text(
-                            text = insurerName.ifBlank { "Tata AIG" },
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = AppColors.TextPrimary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (cleanPlanName != null) {
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = cleanPlanName,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Normal,
-                                color = AppColors.Slate400,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
+                            .height(52.dp)
+                            .widthIn(min = 64.dp, max = 116.dp)
+//
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
                 }
 
-                Spacer(modifier = Modifier.width(10.dp))
-
-                OutlinedButton(
-                    onClick = onShareClick,
-                    enabled = !isSharingPdf,
-                    shape = RoundedCornerShape(999.dp),
-                    border = BorderStroke(1.dp, AppColors.Slate200),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                    modifier = Modifier.height(34.dp)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(top = 2.dp)
                 ) {
-                    if (isSharingPdf) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(14.dp),
-                            strokeWidth = 2.dp,
-                            color = AppColors.PrimaryBlue
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                    }
                     Text(
-                        text = "Share",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = AppColors.TextPrimary
+                        text = insurerName.ifBlank { "Tata AIG" },
+                        style = MaterialTheme.typography.insurerTitle,
+                        color = AppColors.TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    if (!isSharingPdf) {
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Icon(
-                            imageVector = Icons.Filled.Share,
-                            contentDescription = "Share Quote PDF",
-                            tint = AppColors.PrimaryBlue,
-                            modifier = Modifier.size(18.dp)
-                        )
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        if (cleanPlanName != null) {
+                            Text(
+                                text = cleanPlanName,
+                                style = MaterialTheme.typography.insurerPlanSubtitle,
+                                color = AppColors.Slate400,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                        } else {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        OutlinedButton(
+                            onClick = onShareClick,
+                            enabled = !isSharingPdf,
+                            shape = RoundedCornerShape(999.dp),
+                            border = BorderStroke(1.dp, AppColors.Slate200),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                            modifier = Modifier.height(32.dp)
+                        ) {
+                            if (isSharingPdf) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(14.dp),
+                                    strokeWidth = 2.dp,
+                                    color = AppColors.PrimaryBlue
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                            }
+                            Text(
+                                text = "Share",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = AppColors.TextPrimary
+                            )
+                            if (!isSharingPdf) {
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Icon(
+                                    imageVector = Icons.Filled.Share,
+                                    contentDescription = "Share Quote PDF",
+                                    tint = AppColors.PrimaryBlue,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -249,7 +256,8 @@ private fun PolicyDetailHeaderPreview() {
             crnNumber = "12682505",
             insurerName = "Tata AIG",
             planName = "Gold",
-            insurerLogoUrl = null,
+            insurerLogoUrl = "https://origin-cdnh.policyboss.com/website/UI22/images/insurer_logo/chola.webp",
+
             onShareClick = {},
             onCloseClick = {}
         )
@@ -257,7 +265,7 @@ private fun PolicyDetailHeaderPreview() {
             crnNumber = "12682505",
             insurerName = "Tata AIG",
             planName = "Basic",
-            insurerLogoUrl = null,
+            insurerLogoUrl = "https://origin-cdnh.policyboss.com/website/UI22/images/insurer_logo/chola.webp",
             isSharingPdf = true,
             onShareClick = {},
             onCloseClick = {}

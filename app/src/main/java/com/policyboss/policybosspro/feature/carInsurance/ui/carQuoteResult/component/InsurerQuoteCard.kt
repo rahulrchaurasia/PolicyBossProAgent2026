@@ -100,6 +100,8 @@ import com.policyboss.policybosspro.ui.theme.bodyCompactMedium
 import com.policyboss.policybosspro.ui.theme.bodyCompactSemiBold
 import com.policyboss.policybosspro.ui.theme.bodyMediumBold
 import com.policyboss.policybosspro.ui.theme.bodyMediumSemiBold
+import com.policyboss.policybosspro.ui.theme.insurerPlanSubtitle
+import com.policyboss.policybosspro.ui.theme.insurerTitle
 import com.policyboss.policybosspro.ui.theme.labelMediumBold
 import com.policyboss.policybosspro.ui.theme.labelMediumSemiBold
 import com.policyboss.policybosspro.ui.theme.quoteMetricValue
@@ -466,22 +468,16 @@ private fun InsurerHeaderSection(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = insurerName,
-                style = MaterialTheme.typography.bodyMediumSemiBold.copy(
-                    fontSize = 15.sp,
-                    lineHeight = 20.sp
-                ),
+                style = MaterialTheme.typography.insurerTitle,
                 color = AppColors.Slate800,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
 
             if (cleanPlanName != null) {
-                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = cleanPlanName,
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
-                    fontWeight = FontWeight.Normal,
+                    style = MaterialTheme.typography.insurerPlanSubtitle,
                     color = AppColors.Slate400,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

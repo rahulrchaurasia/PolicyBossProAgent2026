@@ -514,5 +514,16 @@ class MotorQuoteResultsTest {
 
         job.cancel()
     }
+
+    @Test
+    fun `empty quotes state always reports zero for totalQuotesCount, minPremium, and maxEarnings`() {
+        val emptyState = com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiState(
+            quotes = emptyList(),
+            isOnline = false
+        )
+        assertEquals(0, emptyState.totalQuotesCount)
+        assertEquals(0, emptyState.minPremium)
+        assertEquals(0, emptyState.maxEarnings)
+    }
 }
 

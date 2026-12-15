@@ -716,17 +716,13 @@ data class NewCarUiState(
         }
 
     val totalQuotesCount: Int
-        get() = quotes.size.takeIf { it > 0 }
-            ?: (quoteState as? QuoteFetchState.Success)?.quotesCount
-            ?: if (premiumInitiate != null) 0 else 8
+        get() = quotes.size
 
     val minPremium: Int
-        get() = quotes.minOfOrNull { it.effectivePremium(isZextraBundleEnabled) }
-            ?: if (premiumInitiate != null) 0 else 6403
+        get() = quotes.minOfOrNull { it.effectivePremium(isZextraBundleEnabled) } ?: 0
 
     val maxEarnings: Int
-        get() = quotes.maxOfOrNull { it.effectiveEarnings(isZextraBundleEnabled) }
-            ?: if (premiumInitiate != null) 0 else 1403
+        get() = quotes.maxOfOrNull { it.effectiveEarnings(isZextraBundleEnabled) } ?: 0
 
     /**
      * Cheapest price shown on the cards (Zextra-aware), re-picked on every premium_list_db hit.

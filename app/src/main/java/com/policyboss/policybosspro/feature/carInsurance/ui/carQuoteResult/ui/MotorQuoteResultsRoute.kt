@@ -2,14 +2,18 @@ package com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.ui
 
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiEvent
 import com.policyboss.policybosspro.feature.carInsurance.ui.carCompare.shareComparePdfToWhatsAppOrChooser
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.FilterCategory
@@ -30,9 +34,18 @@ fun MotorQuoteResultsRoute(
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         viewModel.ensureQuotesLoaded()
+    }
+
+    // Dismiss any lingering offline/retry snackbar as soon as connectivity returns
+    LaunchedEffect(uiState.isOnline) {
+        if (uiState.isOnline) {
+            snackbarHostState.currentSnackbarData?.dismiss()
+        }
     }
 
     BackHandler {
@@ -92,7 +105,14 @@ fun MotorQuoteResultsRoute(
             }
 
             is NewCarUiEvent.ShowSnackbar -> {
-                Toast.makeText(context, event.message, Toast.LENGTH_SHORT).show()
+                coroutineScope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(
+                        message = event.message,
+                        actionLabel = "OK",
+                        duration = SnackbarDuration.Short
+                    )
+                }
             }
 
             else -> Unit
@@ -104,6 +124,7 @@ fun MotorQuoteResultsRoute(
         onAction = viewModel::onAction,
         onBackClick = onNavigateBack,
         onNavigateToFilters = onNavigateToFilters,
+        snackbarHostState = snackbarHostState,
         modifier = modifier
     )
 }

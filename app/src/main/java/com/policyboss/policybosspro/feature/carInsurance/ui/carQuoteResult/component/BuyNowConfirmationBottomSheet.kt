@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -60,6 +61,8 @@ import com.policyboss.policybosspro.ui.components.button.PrimaryCTAButton
 import com.policyboss.policybosspro.ui.components.image.buildTrimmedLogoRequest
 import com.policyboss.policybosspro.ui.theme.AppColors
 import com.policyboss.policybosspro.ui.theme.PolicyBossTheme
+import com.policyboss.policybosspro.ui.theme.insurerPlanSubtitle
+import com.policyboss.policybosspro.ui.theme.insurerTitle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -151,18 +154,15 @@ private fun BuyNowConfirmationContent(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = breakupDetails.insurerName,
-                            fontSize = 15.5.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.insurerTitle,
                             color = AppColors.TextPrimary,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                         if (cleanPlanName != null) {
-                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = cleanPlanName,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Normal,
+                                style = MaterialTheme.typography.insurerPlanSubtitle,
                                 color = AppColors.Slate400,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis

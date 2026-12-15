@@ -47,6 +47,9 @@ import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -56,6 +59,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -117,6 +121,7 @@ fun MotorQuoteResultsScreen(
     onAction: (NewCarAction) -> Unit,
     onBackClick: () -> Unit,
     onNavigateToFilters: (FilterCategory) -> Unit = {},
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     modifier: Modifier = Modifier
 ) {
     val listState = rememberLazyListState()
@@ -183,6 +188,33 @@ fun MotorQuoteResultsScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = AppColors.ScreenBackground,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = {
+            SnackbarHost(hostState = snackbarHostState) { data ->
+                Snackbar(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    containerColor = AppColors.Slate800,
+                    contentColor = Color.White,
+                    action = data.visuals.actionLabel?.let { label ->
+                        {
+                            TextButton(onClick = { data.dismiss() }) {
+                                Text(
+                                    text = label,
+                                    color = AppColors.BlueTintBackground,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                ) {
+                    Text(
+                        text = data.visuals.message,
+                        fontSize = 13.5.sp,
+                        color = Color.White
+                    )
+                }
+            }
+        },
         bottomBar = {
             QuoteResultsBottomBar(
                 vehicleSummary = uiState.vehicleSummaryText,

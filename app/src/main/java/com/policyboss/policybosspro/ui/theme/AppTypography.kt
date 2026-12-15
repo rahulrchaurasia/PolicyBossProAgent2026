@@ -1,6 +1,7 @@
 package com.policyboss.policybosspro.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -446,6 +447,24 @@ val Typography.quotePremiumValue: TextStyle
         fontSize = 20.sp,
         fontWeight = FontWeight.Bold,
         fontFamily = GeistFontFamily
+    )
+
+val Typography.insurerTitle: TextStyle
+    get() = TextStyle(
+        fontSize = 16.sp,
+        lineHeight = 18.sp,
+        fontWeight = FontWeight.Bold,
+        fontFamily = GeistFontFamily,
+        platformStyle = PlatformTextStyle(includeFontPadding = false)
+    )
+
+val Typography.insurerPlanSubtitle: TextStyle
+    get() = TextStyle(
+        fontSize = 11.5.sp,
+        lineHeight = 14.sp,
+        fontWeight = FontWeight.Normal,
+        fontFamily = GeistFontFamily,
+        platformStyle = PlatformTextStyle(includeFontPadding = false)
     )
 
 

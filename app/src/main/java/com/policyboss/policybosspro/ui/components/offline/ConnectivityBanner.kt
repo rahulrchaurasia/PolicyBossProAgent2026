@@ -102,8 +102,12 @@ fun ConnectivityBanner(
     val isOffline = lastVisible == ConnectivityBannerState.OFFLINE
 
     val background by animateColorAsState(
-        targetValue = if (isOffline) AppColors.ErrorRed else AppColors.SuccessGreen,
+        targetValue = if (isOffline) AppColors.Slate800 else AppColors.SuccessGreen,
         label = "connectivityBannerColor"
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (isOffline) androidx.compose.ui.graphics.Color(0xFFFCA5A5) else AppColors.White,
+        label = "connectivityBannerIconTint"
     )
 
     AnimatedVisibility(
@@ -129,7 +133,7 @@ fun ConnectivityBanner(
                 Icon(
                     imageVector = if (isOffline) Icons.Outlined.WifiOff else Icons.Outlined.Wifi,
                     contentDescription = null,
-                    tint = AppColors.White,
+                    tint = iconTint,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
