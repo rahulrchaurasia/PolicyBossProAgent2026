@@ -1,5 +1,6 @@
 package com.policyboss.policybosspro.feature.home.ui_home
 
+import com.policyboss.policybosspro.ui.components.offline.statusBarTopPadding
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -56,7 +57,7 @@ fun HomeLoaderScreen(
     contentPadding: PaddingValues = PaddingValues(0.dp)
 ) {
     // Edge-to-edge safe area handling for status bar & display cutout
-    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val statusBarTop = statusBarTopPadding()
     val displayCutoutTop = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
     val topSafeArea = max(contentPadding.calculateTopPadding(), max(statusBarTop, displayCutoutTop))
 

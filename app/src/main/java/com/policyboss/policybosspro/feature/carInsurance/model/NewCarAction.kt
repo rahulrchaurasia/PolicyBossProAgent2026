@@ -73,6 +73,10 @@ sealed interface NewCarAction {
     data object OnRetryGetQuotes : NewCarAction
     /** Results-screen error card: re-run the in-place re-quote that failed, with the same filter values. */
     data object OnRetryQuoteRefresh : NewCarAction
+    /** Retry on the "some insurers didn't respond" card: resumes premium_list_db polling. */
+    data object OnRetryQuotePolling : NewCarAction
+    /** Pull down on the results list: retries a failed re-quote or stopped polling. */
+    data object OnPullToRefreshQuotes : NewCarAction
     data object OnCancelQuoteLoading : NewCarAction
     /** Results screen left (back / edit vehicle): stop premium_list_db polling. */
     data object OnLeaveQuoteResults : NewCarAction
@@ -97,6 +101,8 @@ sealed interface NewCarAction {
     data object OnSubmitFeedback : NewCarAction
     data object OnCpaEditClick : NewCarAction
     data class OnBuyNowClick(val quote: MotorQuote) : NewCarAction
+    data class OnConfirmBuyNow(val quote: MotorQuote) : NewCarAction
+    data object OnDismissBuyNowSheet : NewCarAction
     data class OnShareQuoteClick(val quote: MotorQuote) : NewCarAction
     data class OnSharePolicyDetailClick(val quote: MotorQuote) : NewCarAction
     data object OnShareAllQuotesClick : NewCarAction

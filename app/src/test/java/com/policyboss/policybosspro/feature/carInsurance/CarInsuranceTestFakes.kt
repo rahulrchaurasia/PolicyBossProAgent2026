@@ -281,3 +281,29 @@ open class FakeCarInsuranceRepository(
         return fuelVariants(modelId, makeName)
     }
 }
+
+/**
+ * Puts the sample quotes on the results screen, the way the app used to do on its own in debug
+ * builds. The app now shows real quotes only, so tests that need a list seed it here.
+ */
+@Suppress("UNCHECKED_CAST")
+internal fun com.policyboss.policybosspro.feature.carInsurance.viewmodel.NewCarViewModel.seedDemoQuotes() {
+    val field = com.policyboss.policybosspro.feature.carInsurance.viewmodel.NewCarViewModel::class.java
+        .getDeclaredField("_uiState")
+    field.isAccessible = true
+    val state = field.get(this) as kotlinx.coroutines.flow.MutableStateFlow<
+        com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiState>
+    val demoQuotes = com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteDefaults.generateDefaultQuotes()
+    state.value = state.value.let { current ->
+        current.copy(
+            quotes = demoQuotes,
+            expandedAddOnQuoteIds = if (current.appliedQuoteFilter.selectedAddOnIds.isNotEmpty()) {
+                demoQuotes.mapTo(mutableSetOf()) { it.id }
+            } else {
+                setOf("ACKO-01")
+            },
+            isZextraBundleEnabled = current.cpaCoverageOption ==
+                com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption.ZEXTRA_SWITCH
+        )
+    }
+}

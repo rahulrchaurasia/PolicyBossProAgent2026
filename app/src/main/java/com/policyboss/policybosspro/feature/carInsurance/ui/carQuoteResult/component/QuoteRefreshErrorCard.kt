@@ -35,9 +35,11 @@ import com.policyboss.policybosspro.ui.theme.PolicyBossTheme
 import com.policyboss.policybosspro.ui.theme.bodyMediumSemiBold
 
 /**
- * Shown in the quote list when an in-place re-quote (filter Apply, CPA or variant change) failed
- * before any plan came back. The filter values the agent applied stay as they are; Retry prices
- * them again.
+ * Placeholder shown in place of the quote list when a re-quote (filter Apply, CPA or variant
+ * change) failed before any plan came back. No sample quotes are ever shown behind it.
+ * - No internet: "You're offline"; quotes load on their own when the network returns (Retry too).
+ * - Server down / timeout: the server's title and message, Retry, and a pull-down hint.
+ * The filter values the agent applied stay as they are; Retry prices them again.
  */
 @Composable
 fun QuoteRefreshErrorCard(
@@ -48,8 +50,13 @@ fun QuoteRefreshErrorCard(
     title: String? = null,
     kind: ErrorKind = ErrorKind.UNKNOWN,
     /** HTTP status, shown as a small "Error code" line. */
-    code: Int? = null
+    code: Int? = null,
+    /** The list can be pulled down to retry: shows a small hint under the button. */
+    showPullToRetryHint: Boolean = true
 ) {
+    val isOffline = kind == ErrorKind.NO_INTERNET
+    val isServerSide = kind == ErrorKind.SERVER_UNAVAILABLE || kind == ErrorKind.TIMEOUT ||
+        kind == ErrorKind.BAD_RESPONSE
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -63,17 +70,18 @@ fun QuoteRefreshErrorCard(
         Icon(
             imageVector = kind.icon(),
             contentDescription = null,
-            tint = AppColors.ErrorRed,
+            // Offline is the device; server trouble is ours, so it reads as a warning, not an error
+            tint = if (isServerSide) AppColors.BadgeWarningText else AppColors.ErrorRed,
             modifier = Modifier.size(28.dp)
         )
         Text(
-            text = title ?: MotorQuoteMessages.TITLE_UPDATE_QUOTES,
+            text = if (isOffline) MotorQuoteMessages.TITLE_OFFLINE else title ?: MotorQuoteMessages.TITLE_UPDATE_QUOTES,
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
             color = AppColors.Slate800,
             textAlign = TextAlign.Center
         )
-        Text(
+        if (!isOffline) Text(
             text = message,
             style = MaterialTheme.typography.bodyMediumSemiBold,
             color = AppColors.TextSecondary,
@@ -88,7 +96,9 @@ fun QuoteRefreshErrorCard(
             )
         }
         Text(
-            text = if (kind.isRetryable) {
+            text = if (isOffline) {
+                MotorQuoteMessages.OFFLINE_AUTO_RETRY
+            } else if (kind.isRetryable) {
                 MotorQuoteMessages.SELECTIONS_SAVED_RETRY
             } else {
                 MotorQuoteMessages.CHANGE_SELECTIONS
@@ -111,10 +121,33 @@ fun QuoteRefreshErrorCard(
             Spacer(modifier = Modifier.width(6.dp))
             Text(text = "Retry", fontWeight = FontWeight.SemiBold)
         }
+        if (kind.isRetryable && showPullToRetryHint && !isOffline) {
+            Text(
+                text = MotorQuoteMessages.PULL_TO_RETRY_HINT,
+                fontSize = 12.sp,
+                color = AppColors.Slate400,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 
-@Preview(showBackground = true)
+@Preview(name = "Offline", showBackground = true)
+@Composable
+private fun QuoteRefreshErrorCardOfflinePreview() {
+    PolicyBossTheme {
+        val error = ErrorMessages.of(ErrorKind.NO_INTERNET)
+        QuoteRefreshErrorCard(
+            message = error.message,
+            title = error.title,
+            kind = error.kind,
+            onRetry = {},
+            modifier = Modifier.padding(16.dp)
+        )
+    }
+}
+
+@Preview(name = "Server down", showBackground = true)
 @Composable
 private fun QuoteRefreshErrorCardPreview() {
     PolicyBossTheme {

@@ -1,5 +1,6 @@
 package com.policyboss.policybosspro.feature.home.ui_home
 
+import com.policyboss.policybosspro.ui.components.offline.statusBarTopPadding
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -104,7 +105,7 @@ fun HomeScreen(
     }
 
     // 1. Safe area handling for edge-to-edge status bar & camera cutout
-    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val statusBarTop = statusBarTopPadding()
     val displayCutoutTop = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
     val topSafeArea = max(contentPadding.calculateTopPadding(), max(statusBarTop, displayCutoutTop))
 

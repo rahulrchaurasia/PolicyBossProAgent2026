@@ -1,5 +1,7 @@
 package com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.ui
 
+import com.policyboss.policybosspro.ui.components.offline.LocalStatusBarCoveredByBanner
+import com.policyboss.policybosspro.ui.components.offline.statusBarTopPadding
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -38,7 +40,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -78,6 +84,7 @@ import com.policyboss.policybosspro.feature.carInsurance.model.QuoteControlInfo
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarAction
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiState
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.FilterCategory
+import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.BuyNowConfirmationBottomSheet
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.FeedbackDialog
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.FilterBottomSheet
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.QuoteFetchTimedOutNote
@@ -91,6 +98,7 @@ import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.compo
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.QuoteResultsBottomBar
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.QuoteSummaryCard
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.QuoteValidityBanner
+import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.QuotePollingStoppedCard
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.QuotesUpdatedPill
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.RemoveZextraBundleBottomSheet
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.SortBottomSheet
@@ -102,6 +110,7 @@ import com.policyboss.policybosspro.ui.components.dialog.AppWarningPopup
 import com.policyboss.policybosspro.ui.theme.AppColors
 import com.policyboss.policybosspro.utils.extension.findActivity
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MotorQuoteResultsScreen(
     uiState: NewCarUiState,
@@ -148,8 +157,10 @@ fun MotorQuoteResultsScreen(
         }
     }
 
-    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val displayCutoutTop = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
+    val statusBarTop = statusBarTopPadding()
+    // The offline banner already sits below the cutout; don't pad for it twice
+    val displayCutoutTop = if (LocalStatusBarCoveredByBanner.current) 0.dp
+        else WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
     val topSafeArea = max(statusBarTop, displayCutoutTop)
 
     val headerGradientStart by animateColorAsState(
@@ -218,10 +229,22 @@ fun MotorQuoteResultsScreen(
                     }
             )
 
+            // Pull down retries only what failed (a re-quote with no plans, or stopped polling);
+            // a healthy list of real quotes has nothing to refresh, so pulling is off then.
+            val canPullToRetry = uiState.isQuoteRefreshFailed || uiState.isQuotePollingStopped
+            val pullToRefreshState = rememberPullToRefreshState()
+
             // Scrollable Content
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pullToRefresh(
+                        isRefreshing = false,
+                        state = pullToRefreshState,
+                        enabled = canPullToRetry,
+                        onRefresh = { onAction(NewCarAction.OnPullToRefreshQuotes) }
+                    ),
                 contentPadding = PaddingValues(
                     bottom = if (uiState.selectedQuotesForComparison.isNotEmpty()) 84.dp else 24.dp
                 )
@@ -467,8 +490,21 @@ fun MotorQuoteResultsScreen(
                     }
                 }
 
-                // "Loading more" footer while insurers are still answering (premium_list_db polling)
-                if (uiState.isFetchingMoreQuotes) {
+                // Plans on screen but fetching paused (offline) or stopped (server): real plans stay
+                if (uiState.quotes.isNotEmpty() &&
+                    (uiState.isQuotePollingStopped || (uiState.isFetchingMoreQuotes && !uiState.isOnline))
+                ) {
+                    item(key = "quotes_polling_stopped") {
+                        QuotePollingStoppedCard(
+                            isOnline = uiState.isOnline,
+                            onRetry = { onAction(NewCarAction.OnRetryQuotePolling) },
+                            modifier = Modifier
+                                .animateItem()
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                        )
+                    }
+                } else if (uiState.isFetchingMoreQuotes) {
+                    // "Loading more" footer while insurers are still answering (premium_list_db polling)
                     item(key = "quotes_fetching_footer") {
                         QuoteFetchingFooter(
                             progressText = uiState.premiumProgressText,
@@ -490,6 +526,7 @@ fun MotorQuoteResultsScreen(
                             kind = error?.kind ?: ErrorKind.UNKNOWN,
                             code = error?.code,
                             onRetry = { onAction(NewCarAction.OnRetryQuoteRefresh) },
+                            showPullToRetryHint = true,
                             modifier = Modifier
                                 .animateItem()
                                 .padding(horizontal = 16.dp, vertical = 12.dp)
@@ -505,6 +542,14 @@ fun MotorQuoteResultsScreen(
                     }
                 }
             }
+
+            PullToRefreshDefaults.Indicator(
+                state = pullToRefreshState,
+                isRefreshing = false,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = topSafeArea + 8.dp)
+            )
 
             // "✓ Quotes updated" confirmation, floating above the bottom bar
             QuotesUpdatedPill(
@@ -606,6 +651,16 @@ fun MotorQuoteResultsScreen(
                     onRetry = { onAction(NewCarAction.OnRetryQuoteVariants) }
                 )
             }
+        )
+    }
+
+    // Buy Now Confirmation Bottom Sheet (essential premium summary before checkout)
+    uiState.buyNowConfirmQuote?.let { confirmQuote ->
+        BuyNowConfirmationBottomSheet(
+            quote = confirmQuote,
+            uiState = uiState,
+            onConfirmBuyNow = { onAction(NewCarAction.OnConfirmBuyNow(confirmQuote)) },
+            onDismiss = { onAction(NewCarAction.OnDismissBuyNowSheet) }
         )
     }
 

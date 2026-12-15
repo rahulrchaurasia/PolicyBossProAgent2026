@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
 
             val uiState by rootViewModel.uiState.collectAsStateWithLifecycle()
             val pendingHomeTour by rootViewModel.pendingHomeTour.collectAsStateWithLifecycle()
+            val isOnline by rootViewModel.isOnline.collectAsStateWithLifecycle()
 
             splashScreen.setKeepOnScreenCondition {
                 uiState.isLoading
@@ -63,7 +64,8 @@ class MainActivity : ComponentActivity() {
                             initialDestinationOverride = destinationOverride,
                             authStartDestination = uiState.authStartDestination,
                             showHomeTour = pendingHomeTour,
-                            onDismissHomeTour = rootViewModel::dismissHomeTour
+                            onDismissHomeTour = rootViewModel::dismissHomeTour,
+                            isOnline = isOnline
                         )
                     }
                 }

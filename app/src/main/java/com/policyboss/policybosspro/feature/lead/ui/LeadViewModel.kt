@@ -241,7 +241,7 @@ class LeadViewModel @Inject constructor(
         val isOnline = connectivityObserver.isCurrentlyConnected()
         _uiState.update { it.copy(isOnline = isOnline) }
 
-        if (!com.policyboss.policybosspro.core.AppConfig.USE_DUMMY_DATA && !isOnline) {
+        if (!isOnline) {
             if (!_uiState.value.hasCachedData) {
                 _uiState.update {
                     it.copy(

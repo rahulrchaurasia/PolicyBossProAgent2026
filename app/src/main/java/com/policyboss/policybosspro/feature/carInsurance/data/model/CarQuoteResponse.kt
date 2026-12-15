@@ -1,10 +1,8 @@
 package com.policyboss.policybosspro.feature.carInsurance.data.model
 
-import com.policyboss.policybosspro.core.AppConfig
 import com.policyboss.policybosspro.feature.carInsurance.model.EarningsBreakdown
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorAddOn
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuote
-import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteDefaults
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -34,8 +32,8 @@ data class CarQuoteResponse(
     fun toDomainQuotes(): List<MotorQuote> {
         val dtoList = quotes
         if (dtoList.isNullOrEmpty()) {
-            // Sample quotes are a dev-only aid; release builds must never show fake premiums.
-            return if (AppConfig.USE_DUMMY_DATA) MotorQuoteDefaults.generateDefaultQuotes() else emptyList()
+            // Real data only: no plans means an empty list, never sample premiums
+            return emptyList()
         }
         return dtoList.map { dto ->
             MotorQuote(

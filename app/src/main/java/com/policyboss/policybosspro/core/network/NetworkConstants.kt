@@ -40,7 +40,7 @@ object NetworkConstants {
      * Primary active SESSION_ID used across all quote request bodies.
      * Easily modify this value here whenever a new daily/session key is issued.
      */
-    const val SESSION_ID = "Zyyx4AiA3giu9dHAWWino7gyG4lfM1ES"
+    const val SESSION_ID = "t-439S529yjxfJfkMsk6LnJxTGmU0Ez5"
 
     // =========================================================================
     // Client identity sent on EVERY quote / vehicle API call (QUOTE_API_BASE_URL host).

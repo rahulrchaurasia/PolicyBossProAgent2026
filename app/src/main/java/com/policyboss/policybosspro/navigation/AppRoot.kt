@@ -4,6 +4,11 @@ package com.policyboss.policybosspro.navigation
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -37,6 +42,10 @@ import com.policyboss.policybosspro.ui.components.coachmark.HomeTourRegistry
 import com.policyboss.policybosspro.ui.components.coachmark.HomeTourSteps
 import com.policyboss.policybosspro.ui.components.coachmark.LocalHomeTourRegistry
 import com.policyboss.policybosspro.ui.components.coachmark.SpotlightCoachMarkOverlay
+import com.policyboss.policybosspro.ui.components.offline.ConnectivityBanner
+import com.policyboss.policybosspro.ui.components.offline.ConnectivityBannerState
+import com.policyboss.policybosspro.ui.components.offline.LocalStatusBarCoveredByBanner
+import com.policyboss.policybosspro.ui.components.offline.rememberConnectivityBannerState
 import com.policyboss.policybosspro.ui.components.snackBar.LocalAppSnackbar
 import com.policyboss.policybosspro.utils.extension.clearFocusOnTap
 import kotlin.system.exitProcess
@@ -99,7 +108,9 @@ fun AppRoot(
     initialDestinationOverride: String? = null,
     authStartDestination: Dest = Dest.Welcome,
     showHomeTour: Boolean = false,
-    onDismissHomeTour: () -> Unit = {}
+    onDismissHomeTour: () -> Unit = {},
+    /** App-wide connectivity; drives the offline banner above every screen. */
+    isOnline: Boolean = true
 ) {
     val appNavigator = remember(navController) { AppNavigator(navController) }
 
@@ -234,11 +245,28 @@ fun AppRoot(
         )
     }
 
+    val bannerState = rememberConnectivityBannerState(isOnline)
     CompositionLocalProvider(
         LocalAppSnackbar provides appSnackbarHostState,
-        LocalHomeTourRegistry provides tourRegistry
+        LocalHomeTourRegistry provides tourRegistry,
+        LocalStatusBarCoveredByBanner provides (bannerState != ConnectivityBannerState.HIDDEN)
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+        // App-wide offline strip: pushes the screens down and takes over the status-bar inset,
+        // so no screen needs its own "no internet" check to tell the agent they're offline
+        ConnectivityBanner(state = bannerState)
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .then(
+                    if (bannerState != ConnectivityBannerState.HIDDEN) {
+                        Modifier.consumeWindowInsets(WindowInsets.statusBars)
+                    } else {
+                        Modifier
+                    }
+                )
+        ) {
             Scaffold(
 
                 // 🚀 APPLIED GLOBALLY HERE: It covers the entire app's background
@@ -304,6 +332,7 @@ fun AppRoot(
                     onFinish = onDismissHomeTour
                 )
             }
+        }
         }
     }
 }

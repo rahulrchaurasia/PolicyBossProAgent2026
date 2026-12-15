@@ -1,5 +1,6 @@
 package com.policyboss.policybosspro.feature.home.ui_Menu
 
+import com.policyboss.policybosspro.ui.components.offline.statusBarTopPadding
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,7 +34,7 @@ fun MenuScreen(
     uiState: MenuUiState = MenuUiState(),
     onAction: (MenuAction) -> Unit = {}
 ) {
-    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val statusBarTop = statusBarTopPadding()
     val displayCutoutTop = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
     val topSafeArea = maxOf(contentPadding.calculateTopPadding(), statusBarTop, displayCutoutTop)
 

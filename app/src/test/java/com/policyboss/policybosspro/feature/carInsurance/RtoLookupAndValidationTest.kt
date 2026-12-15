@@ -249,7 +249,14 @@ class RtoLookupAndValidationTest {
                 request: com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteRequest
             ): Resource<com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteResponse> {
                 quoteRequests += request
-                return Resource.Success(com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteResponse())
+                // At least one real plan: an empty response now shows "no quotes", never sample data
+                return Resource.Success(
+                    com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteResponse(
+                        quotes = listOf(
+                            com.policyboss.policybosspro.feature.carInsurance.data.model.MotorQuoteDto(id = "ACKO-01")
+                        )
+                    )
+                )
             }
         }
         val vm = NewCarViewModel(repo)

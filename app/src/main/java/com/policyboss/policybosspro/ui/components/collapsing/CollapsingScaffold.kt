@@ -1,5 +1,6 @@
 package com.policyboss.policybosspro.ui.components.collapsing
 
+import com.policyboss.policybosspro.ui.components.offline.statusBarTopPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -59,7 +60,7 @@ fun CollapsingScaffold(
     val density = LocalDensity.current
 
     // 1. Calculate Status Bar Insets dynamically
-    val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val statusBarHeight = statusBarTopPadding()
     val actualExpandedHeight = expandedHeaderHeight + statusBarHeight
     val actualCollapsedHeight = collapsedHeaderHeight + statusBarHeight
 

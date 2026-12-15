@@ -25,6 +25,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -61,22 +62,22 @@ class MotorQuoteResultsTest {
     }
 
     @Test
-    fun `ensureQuotesLoaded initializes default quotes when state is empty`() {
+    fun `ensureQuotesLoaded never fabricates quotes when state is empty`() {
         val vm = NewCarViewModel(fakeRepository())
         assertTrue(vm.uiState.value.quotes.isEmpty())
 
         vm.ensureQuotesLoaded()
 
-        assertFalse(vm.uiState.value.quotes.isEmpty())
-        assertEquals(8, vm.uiState.value.quotes.size)
-        assertEquals("ACKO-01", vm.uiState.value.quotes.first().id)
-        assertTrue(vm.uiState.value.expandedAddOnQuoteIds.contains("ACKO-01"))
+        // Real data only: no sample quotes, sorted list and recommended card stay empty
+        assertTrue(vm.uiState.value.quotes.isEmpty())
+        assertTrue(vm.uiState.value.sortedQuotes.isEmpty())
+        assertNull(vm.uiState.value.recommendedQuote)
     }
 
     @Test
     fun `ToggleZextraBundle toggles discount and affects effective pricing`() {
         val vm = NewCarViewModel(fakeRepository())
-        vm.ensureQuotesLoaded()
+        vm.seedDemoQuotes()
 
         // Initially Zextra is ON
         assertTrue(vm.uiState.value.isZextraBundleEnabled)
@@ -98,7 +99,7 @@ class MotorQuoteResultsTest {
     @Test
     fun `ToggleAddOnsExpanded expands and collapses quote add-ons section`() {
         val vm = NewCarViewModel(fakeRepository())
-        vm.ensureQuotesLoaded()
+        vm.seedDemoQuotes()
 
         assertTrue(vm.uiState.value.expandedAddOnQuoteIds.contains("ACKO-01"))
 
@@ -114,7 +115,7 @@ class MotorQuoteResultsTest {
     @Test
     fun `ToggleCompareQuote limits maximum comparison to 3 quotes`() = runTest {
         val vm = NewCarViewModel(fakeRepository())
-        vm.ensureQuotesLoaded()
+        vm.seedDemoQuotes()
 
         val events = mutableListOf<NewCarUiEvent>()
         val job = launch { vm.uiEvent.collect { events.add(it) } }
@@ -142,7 +143,7 @@ class MotorQuoteResultsTest {
     @Test
     fun `sorting by lowest premium and highest earnings orders quotes correctly`() {
         val vm = NewCarViewModel(fakeRepository())
-        vm.ensureQuotesLoaded()
+        vm.seedDemoQuotes()
 
         // Sort by Lowest Premium
         vm.onAction(NewCarAction.OnSortOptionSelected(MotorQuoteSortOption.LOWEST_PREMIUM))
@@ -174,16 +175,21 @@ class MotorQuoteResultsTest {
     @Test
     fun `Buy Now, Policy Details, and Share actions emit appropriate UI events`() = runTest {
         val vm = NewCarViewModel(fakeRepository())
-        vm.ensureQuotesLoaded()
+        vm.seedDemoQuotes()
 
         val events = mutableListOf<NewCarUiEvent>()
         val job = launch { vm.uiEvent.collect { events.add(it) } }
 
         val quote = vm.uiState.value.quotes.first()
 
-        // Buy Now
+        // Buy Now -> opens confirmation sheet, Confirm -> emits OpenUrl
         vm.onAction(NewCarAction.OnBuyNowClick(quote))
         advanceUntilIdle()
+        assertEquals(quote, vm.uiState.value.buyNowConfirmQuote)
+
+        vm.onAction(NewCarAction.OnConfirmBuyNow(quote))
+        advanceUntilIdle()
+        assertEquals(null, vm.uiState.value.buyNowConfirmQuote)
         assertTrue(events.any { it is NewCarUiEvent.OpenUrl && it.url == quote.buyNowUrl })
 
         // Policy Details
@@ -373,7 +379,7 @@ class MotorQuoteResultsTest {
         val vm = NewCarViewModel(fakeRepository())
         vm.initForMode(com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode.WITHOUT_CAR_NUMBER)
         advanceUntilIdle()
-        vm.ensureQuotesLoaded()
+        vm.seedDemoQuotes()
 
         val initial = vm.uiState.value.scrollToTopTrigger
 
@@ -405,7 +411,7 @@ class MotorQuoteResultsTest {
         val vm = NewCarViewModel(fakeRepository())
         vm.initForMode(com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode.WITHOUT_CAR_NUMBER)
         advanceUntilIdle()
-        vm.ensureQuotesLoaded()
+        vm.seedDemoQuotes()
 
         val initialPolicyType = vm.uiState.value.selectedPolicyType
         val initialHasClaim = vm.uiState.value.hasClaim
@@ -441,7 +447,7 @@ class MotorQuoteResultsTest {
         val vm = NewCarViewModel(fakeRepository())
         vm.initForMode(com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode.WITHOUT_CAR_NUMBER)
         advanceUntilIdle()
-        vm.ensureQuotesLoaded()
+        vm.seedDemoQuotes()
 
         val allQuoteIds = vm.uiState.value.quotes.map { it.id }.toSet()
         assertTrue(allQuoteIds.size > 1)
@@ -465,7 +471,7 @@ class MotorQuoteResultsTest {
         val vm = NewCarViewModel(fakeRepository())
         vm.initForMode(com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode.WITHOUT_CAR_NUMBER)
         advanceUntilIdle()
-        vm.ensureQuotesLoaded()
+        vm.seedDemoQuotes()
 
         val events = mutableListOf<NewCarUiEvent>()
         val job = launch { vm.uiEvent.collect { events.add(it) } }
@@ -494,7 +500,7 @@ class MotorQuoteResultsTest {
         val vm = NewCarViewModel(fakeRepository())
         vm.initForMode(com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode.WITHOUT_CAR_NUMBER)
         advanceUntilIdle()
-        vm.ensureQuotesLoaded()
+        vm.seedDemoQuotes()
 
         val events = mutableListOf<NewCarUiEvent>()
         val job = launch { vm.uiEvent.collect { events.add(it) } }

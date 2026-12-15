@@ -4,7 +4,6 @@ import com.policyboss.policybosspro.core.network.AppError
 import com.policyboss.policybosspro.core.network.ErrorKind
 
 import androidx.compose.runtime.Immutable
-import com.policyboss.policybosspro.core.AppConfig
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.normalizeRtoCode
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.FilterCategory
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.QuoteFilterState
@@ -254,6 +253,8 @@ data class NewCarUiState(
     val activeDatePicker: DatePickerType? = null,
     val quoteState: QuoteFetchState = QuoteFetchState.Idle,
     val errorMessage: String? = null,
+    /** Live device connectivity (ConnectivityObserver); offline blocks Buy Now and pauses polling. */
+    val isOnline: Boolean = true,
     /** Backend business validation popup shown back on NewCarScreen (or in-place on results). */
     val validationAlert: QuoteValidationAlert? = null,
 
@@ -311,6 +312,7 @@ data class NewCarUiState(
     val selectedPolicyDetailQuote: MotorQuote? = null,
     val isSharingComparePdf: Boolean = false,
     val sharingQuoteId: String? = null,
+    val buyNowConfirmQuote: MotorQuote? = null,
 
     // premium_initiate -> premium_summary -> premium_list_db (registration-number journey)
     val premiumInitiate: PremiumInitiateResult? = null,
@@ -355,6 +357,14 @@ data class NewCarUiState(
         get() = premiumPollStatus == PremiumPollStatus.STOPPED_ON_ERROR &&
             quoteState is QuoteFetchState.Error &&
             quotes.isEmpty()
+
+    /**
+     * premium_list_db polling stopped on errors (lost network or server not responding) after
+     * plans were already shown: the real plans stay, and a card under them offers Retry. Comes
+     * back on its own when the network returns.
+     */
+    val isQuotePollingStopped: Boolean
+        get() = premiumPollStatus == PremiumPollStatus.STOPPED_ON_ERROR && quotes.isNotEmpty()
 
     val isLoading: Boolean
         get() = quoteState is QuoteFetchState.Loading
@@ -729,13 +739,12 @@ data class NewCarUiState(
             heldQuoteId = heldRecommendedQuoteId.takeIf { isFetchingMoreQuotes }
         )
 
-    /** Quotes on screen: API quotes, or debug demo quotes when there are none. */
+    /**
+     * Quotes on screen: only what the APIs returned. Sample quotes ([MotorQuoteDefaults]) are for
+     * @Preview and tests; an empty list shows the empty / error state instead.
+     */
     private val displayQuotes: List<MotorQuote>
-        get() = if (quotes.isEmpty() && AppConfig.USE_DUMMY_DATA) {
-            MotorQuoteDefaults.generateDefaultQuotes()
-        } else {
-            quotes
-        }
+        get() = quotes
 
     val otherQuotes: List<MotorQuote>
         get() {

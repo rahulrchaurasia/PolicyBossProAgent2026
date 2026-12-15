@@ -122,7 +122,7 @@ class HomeViewModel @Inject constructor(
         val isOnline = connectivityObserver.isCurrentlyConnected()
         _uiState.update { it.copy(isOnline = isOnline) }
 
-        if (!AppConfig.USE_DUMMY_DATA && !isOnline) {
+        if (!isOnline) {
             val hasCachedData = _uiState.value.hasCachedData
             _uiState.update {
                 it.copy(

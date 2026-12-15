@@ -1,5 +1,6 @@
 package com.policyboss.policybosspro.feature.carInsurance.ui
 
+import com.policyboss.policybosspro.ui.components.offline.statusBarTopPadding
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -92,7 +93,7 @@ fun NewCarScreen(
     onAction: (NewCarAction) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val statusBarPadding = statusBarTopPadding()
     val scrollState = rememberScrollState()
     var activeBottomSheet by remember { mutableStateOf(CarInsuranceBottomSheet.NONE) }
 

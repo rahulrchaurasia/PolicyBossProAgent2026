@@ -23,6 +23,14 @@ object MotorQuoteMessages {
     const val FEEDBACK_THANKS = "Thank you for your feedback!"
     const val CPA_SETTINGS_OPENED = "Personal Accident Cover settings opened"
 
+    // Offline / server down on the results screen (real quotes only, never sample data)
+    const val TITLE_OFFLINE = "You're offline"
+    const val OFFLINE_AUTO_RETRY = "Your selections are saved. Quotes load as soon as you're back online."
+    const val OFFLINE_ACTION_BLOCKED = "You're offline. Connect to the internet to continue."
+    const val PULL_TO_RETRY_HINT = "or pull down to retry"
+    const val POLLING_PAUSED_OFFLINE = "Paused while you're offline. More quotes load when you're back online."
+    const val POLLING_STOPPED_SERVER = "Some insurers didn't respond. Tap Retry to check again."
+
     // Form
     const val FILL_MANDATORY_FIELDS = "Please fill all mandatory fields and give consent"
     const val VALIDATION_FALLBACK = "Please review your details and try again."

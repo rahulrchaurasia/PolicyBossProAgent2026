@@ -37,6 +37,7 @@ import com.policyboss.policybosspro.feature.carInsurance.ui.carPolicyDetail.comp
 import com.policyboss.policybosspro.feature.carInsurance.ui.carPolicyDetail.component.PolicyVehicleInfoCard
 import com.policyboss.policybosspro.feature.carInsurance.ui.carPolicyDetail.component.PremiumBreakupSection
 import com.policyboss.policybosspro.feature.carInsurance.ui.carPolicyDetail.model.PolicyBreakupDetails
+import com.policyboss.policybosspro.ui.components.button.PrimaryCTAButton
 import com.policyboss.policybosspro.ui.theme.AppColors
 
 @Composable
@@ -88,23 +89,18 @@ fun MotorPolicyDetailScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
-                    Button(
+                    PrimaryCTAButton(
+                        text = "Buy Now",
                         onClick = onBuyNowClick,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AppColors.PrimaryBlue
-                        ),
+                        containerColor = AppColors.PrimaryBlue,
+                        contentColor = AppColors.White,
+                        arrowBackgroundColor = AppColors.White,
+                        arrowTint = AppColors.PrimaryBlue,
+                        shape = RoundedCornerShape(999.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
-                    ) {
-                        Text(
-                            text = "Buy Now",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                    }
+                    )
                 }
             }
         }

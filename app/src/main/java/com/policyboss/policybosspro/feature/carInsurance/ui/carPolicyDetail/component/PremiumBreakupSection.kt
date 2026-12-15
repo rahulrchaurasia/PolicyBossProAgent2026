@@ -72,31 +72,6 @@ fun PremiumBreakupSection(
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
     ) {
-        // ==========================================
-        // 1. Tab Indicator: "Premium Breakup"
-        // ==========================================
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = "Premium Breakup",
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = AppColors.PrimaryBlue,
-                modifier = Modifier.padding(bottom = 6.dp)
-            )
-            Box(
-                modifier = Modifier
-                    .width(110.dp)
-                    .height(2.5.dp)
-                    .background(AppColors.PrimaryBlue, RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp))
-            )
-            HorizontalDivider(
-                color = Color(0xFFE2E8F0),
-                thickness = 1.dp
-            )
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
         // Heading
         Text(
             text = "Premium Breakup",

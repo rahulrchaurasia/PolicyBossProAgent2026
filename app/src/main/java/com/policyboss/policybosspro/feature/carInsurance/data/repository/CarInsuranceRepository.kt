@@ -2,7 +2,6 @@ package com.policyboss.policybosspro.feature.carInsurance.data.repository
 
 import com.policyboss.policybosspro.BuildConfig
 import com.policyboss.policybosspro.utils.AppVersionProvider
-import com.policyboss.policybosspro.core.AppConfig
 import com.policyboss.policybosspro.core.Resource
 import com.policyboss.policybosspro.core.datastore.AppDataManager
 import com.policyboss.policybosspro.core.network.NetworkConstants
@@ -62,7 +61,6 @@ import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 @Singleton
@@ -102,24 +100,14 @@ open class CarInsuranceRepository @Inject constructor(
                 val response = carInsuranceApi.getCarQuotes(request)
                 if (response.isSuccessful && response.body() != null) {
                     Resource.Success(response.body()!!)
-                } else if (AppConfig.USE_DUMMY_DATA) {
-                    // Fallback to staging/dev mock quote generation when USE_DUMMY_DATA is enabled
-                    delay(1200.milliseconds)
-                    Resource.Success(buildDevFallbackResponse(request, "Quotes generated successfully"))
                 } else {
                     ErrorMessages.forHttpCode(response.code()).toResourceError()
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (AppConfig.USE_DUMMY_DATA) {
-                    delay(1000.milliseconds)
-                    Resource.Success(
-                        buildDevFallbackResponse(request, "Quotes generated successfully (Local Dev Mode)")
-                    )
-                } else {
-                    ErrorMessages.forThrowable(e).toResourceError()
-                }
+                // Real data only: a failure is shown as an error, never replaced with sample quotes
+                ErrorMessages.forThrowable(e).toResourceError()
             }
         }
     }
@@ -717,20 +705,6 @@ open class CarInsuranceRepository @Inject constructor(
                 .toInitiateValidationError()
         }.getOrNull()
     }
-
-    private fun buildDevFallbackResponse(
-        request: CarQuoteRequest,
-        message: String
-    ): CarQuoteResponse = CarQuoteResponse(
-        status = "SUCCESS",
-        message = message,
-        quoteId = "CAR-QUOTE-${System.currentTimeMillis() % 100000}",
-        quoteUrl = "https://www.policyboss.com/car-insurance?ss_id=${request.ssId}&fba_id=${request.fbaId}&product_id=1",
-        quotesCount = 8,
-        minPremium = 6403,
-        maxEarnings = 1403,
-        cpaDescription = "CPA: Don't have Personal Accident cover"
-    )
 }
 
 /**

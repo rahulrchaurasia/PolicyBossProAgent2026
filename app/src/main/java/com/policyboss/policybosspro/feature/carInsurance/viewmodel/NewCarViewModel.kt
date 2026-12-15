@@ -10,13 +10,15 @@ import com.policyboss.policybosspro.feature.carInsurance.model.QuotePopup
 import com.policyboss.policybosspro.feature.carInsurance.data.repository.PremiumQuoteBundle
 import com.policyboss.policybosspro.feature.carInsurance.data.repository.PremiumQuoteBundleEvent
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumPollStatus
+import com.policyboss.policybosspro.feature.carInsurance.model.PremiumQuotePollEvent
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.policyboss.policybosspro.core.AppConfig
 import com.policyboss.policybosspro.core.Resource
 import com.policyboss.policybosspro.core.datastore.AppDataManager
 import com.policyboss.policybosspro.core.network.AppError
+import com.policyboss.policybosspro.core.network.ConnectivityObserver
+import com.policyboss.policybosspro.core.network.ErrorKind
 import com.policyboss.policybosspro.core.network.ErrorMessages
 import com.policyboss.policybosspro.core.toResourceError
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteMessages
@@ -80,10 +82,16 @@ import javax.inject.Inject
 class NewCarViewModel @Inject constructor(
     private val repository: CarInsuranceRepository,
     private val apiCallFileLogger: ApiCallFileLogger,
-    private val appDataManager: AppDataManager?
+    private val appDataManager: AppDataManager?,
+    private val connectivityObserver: ConnectivityObserver?
 ) : ViewModel() {
 
-    constructor(repository: CarInsuranceRepository) : this(repository, ApiCallFileLogger.noOp(), null)
+    constructor(repository: CarInsuranceRepository) : this(repository, ApiCallFileLogger.noOp(), null, null)
+
+    constructor(
+        repository: CarInsuranceRepository,
+        connectivityObserver: ConnectivityObserver
+    ) : this(repository, ApiCallFileLogger.noOp(), null, connectivityObserver)
 
     private val _uiState = MutableStateFlow(NewCarUiState())
     val uiState = _uiState.asStateFlow()
@@ -926,7 +934,20 @@ class NewCarViewModel @Inject constructor(
             }
 
             is NewCarAction.OnRetryQuoteRefresh -> {
+                if (blockIfOffline()) return
                 retryQuoteRefresh()
+            }
+
+            is NewCarAction.OnRetryQuotePolling -> {
+                if (blockIfOffline()) return
+                resumePremiumPolling()
+            }
+
+            is NewCarAction.OnPullToRefreshQuotes -> {
+                val state = _uiState.value
+                if (!state.isQuoteRefreshFailed && !state.isQuotePollingStopped) return
+                if (blockIfOffline()) return
+                if (state.isQuoteRefreshFailed) retryQuoteRefresh() else resumePremiumPolling()
             }
 
             is NewCarAction.OnCancelQuoteLoading -> {
@@ -1077,6 +1098,19 @@ class NewCarViewModel @Inject constructor(
 
             is NewCarAction.OnBuyNowClick -> {
                 holdRecommendedIfUsed(action.quote.id)
+                // Buy Now opens the insurer's page: it can't load offline
+                if (blockIfOffline()) return
+                _uiState.update { it.copy(buyNowConfirmQuote = action.quote) }
+            }
+
+            is NewCarAction.OnDismissBuyNowSheet -> {
+                _uiState.update { it.copy(buyNowConfirmQuote = null) }
+            }
+
+            is NewCarAction.OnConfirmBuyNow -> {
+                holdRecommendedIfUsed(action.quote.id)
+                if (blockIfOffline()) return
+                _uiState.update { it.copy(buyNowConfirmQuote = null) }
                 val targetUrl = action.quote.buyNowUrl
                     ?: _uiState.value.quotes.firstOrNull()?.buyNowUrl
                     ?: "https://www.policyboss.com/buy"
@@ -2382,6 +2416,80 @@ class NewCarViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Connectivity changed. Going offline only updates [NewCarUiState.isOnline] (the app-wide
+     * banner tells the agent; the plans on screen stay). Coming back online re-runs what the lost
+     * network broke on the results screen:
+     * - an in-place re-quote that failed with no plans (no internet / timeout) is priced again;
+     * - polling that stopped on errors after plans were shown picks up where it left off.
+     * Server-side failures are not retried on their own; the agent taps Retry or pulls down.
+     */
+    private fun onConnectivityChanged(connected: Boolean) {
+        val wasOnline = _uiState.value.isOnline
+        if (wasOnline == connected) return
+        _uiState.update { it.copy(isOnline = connected) }
+        if (!connected) return
+
+        val state = _uiState.value
+        val refreshErrorKind = (state.quoteState as? QuoteFetchState.Error)?.kind
+        when {
+            state.isQuoteRefreshFailed &&
+                (refreshErrorKind == ErrorKind.NO_INTERNET || refreshErrorKind == ErrorKind.TIMEOUT) ->
+                retryQuoteRefresh()
+
+            state.isQuotePollingStopped -> resumePremiumPolling()
+        }
+    }
+
+    /** Offline: shows "connect to continue" and returns true so the caller stops. */
+    private fun blockIfOffline(): Boolean {
+        val online = connectivityObserver?.isCurrentlyConnected() ?: _uiState.value.isOnline
+        if (online) return false
+        _uiState.update { it.copy(isOnline = false) }
+        sendFormEvent(NewCarUiEvent.ShowSnackbar(MotorQuoteMessages.OFFLINE_ACTION_BLOCKED))
+        return true
+    }
+
+    /**
+     * Polling stopped on errors after plans were shown ([NewCarUiState.isQuotePollingStopped]):
+     * poll premium_list_db again for the same search reference. Plans already on screen stay;
+     * new answers merge into them. No new premium_initiate, so the CRN / search stay the same.
+     */
+    private fun resumePremiumPolling() {
+        val state = _uiState.value
+        if (!state.isQuotePollingStopped) return
+        val initiate = state.premiumInitiate ?: return
+        val searchReference = initiate.requestUniqueId.ifBlank { state.requestSearchReference }
+        if (searchReference.isBlank()) return
+
+        premiumPollJob?.cancel()
+        _uiState.update { it.copy(premiumPollStatus = PremiumPollStatus.POLLING) }
+        premiumPollJob = viewModelScope.launch {
+            try {
+                repository.pollPremiumQuotes(searchReference).collect { event ->
+                    when (event) {
+                        is PremiumQuotePollEvent.Update -> {
+                            val merged = _uiState.value.premiumQuoteList?.mergedWith(event.quotes) ?: event.quotes
+                            applyPremiumQuotes(initiate, merged, event.status, isFirst = false, openResults = false)
+                        }
+                        is PremiumQuotePollEvent.Failed -> stopResumedPolling(event.error)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                stopResumedPolling(ErrorMessages.forThrowable(e))
+            }
+        }
+    }
+
+    /** A resumed poll failed again: plans stay and the Retry card comes back. */
+    private fun stopResumedPolling(error: AppError) {
+        _uiState.update { it.copy(premiumPollStatus = PremiumPollStatus.STOPPED_ON_ERROR, premiumProgress = null) }
+        // Offline is already shown by the banner and the card; a toast would repeat it
+        if (_uiState.value.isOnline) sendFormEvent(NewCarUiEvent.ShowSnackbar(error.message))
+    }
+
     /** Stops premium_list_db polling (new search, loader closed, results left). */
     private fun cancelPremiumPolling() {
         premiumPollJob?.cancel()
@@ -2541,29 +2649,10 @@ class NewCarViewModel @Inject constructor(
             state.premiumPollStatus != null
         ) return
 
-        if (!AppConfig.USE_DUMMY_DATA) {
-            // No real quotes in memory (e.g. restored after process death): never fabricate
-            // premiums in release; send the user back to the form to fetch fresh quotes.
-            sendFormEvent(NewCarUiEvent.ShowSnackbar(MotorQuoteMessages.QUOTES_EXPIRED))
-            sendFormEvent(NewCarUiEvent.NavigateBackToForm)
-            return
-        }
-
-        // Debug demo quotes only. The CPA toggle is left as the agent set it: the default
-        // (Zextra Switch) is applied once per new search in handleGetQuotes, never here.
-        _uiState.update { current ->
-            val demoQuotes = com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteDefaults.generateDefaultQuotes()
-            val expandedIds = if (current.appliedQuoteFilter.selectedAddOnIds.isNotEmpty()) {
-                demoQuotes.mapTo(mutableSetOf()) { it.id }
-            } else {
-                setOf("ACKO-01")
-            }
-            current.copy(
-                quotes = demoQuotes,
-                expandedAddOnQuoteIds = expandedIds,
-                isZextraBundleEnabled = current.cpaCoverageOption == CpaCoverageOption.ZEXTRA_SWITCH
-            )
-        }
+        // No real quotes in memory (e.g. restored after process death): never fabricate
+        // premiums; send the user back to the form to fetch fresh quotes.
+        sendFormEvent(NewCarUiEvent.ShowSnackbar(MotorQuoteMessages.QUOTES_EXPIRED))
+        sendFormEvent(NewCarUiEvent.NavigateBackToForm)
     }
 
     /**
@@ -2689,6 +2778,17 @@ class NewCarViewModel @Inject constructor(
     private fun sendQuoteLoadingEvent(event: QuoteLoadingUiEvent) {
         viewModelScope.launch {
             _quoteLoadingEvent.send(event)
+        }
+    }
+
+    // Last in the class body: the first connectivity value is handled at once, so every
+    // property it touches must already be initialised.
+    init {
+        connectivityObserver?.let { observer ->
+            _uiState.update { it.copy(isOnline = observer.isCurrentlyConnected()) }
+            viewModelScope.launch {
+                observer.isConnected.collect { connected -> onConnectivityChanged(connected) }
+            }
         }
     }
 }
