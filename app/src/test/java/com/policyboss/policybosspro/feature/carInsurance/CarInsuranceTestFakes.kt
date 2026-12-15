@@ -17,6 +17,7 @@ import com.policyboss.policybosspro.feature.carInsurance.data.repository.CarInsu
 import com.policyboss.policybosspro.feature.carInsurance.data.repository.VehicleInfoSessionProvider
 import com.policyboss.policybosspro.feature.carInsurance.model.CarVariantItem
 import com.policyboss.policybosspro.feature.carInsurance.model.FuelVariantCatalog
+import com.policyboss.policybosspro.feature.carInsurance.model.NewCarPremiumInput
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumInitiateInput
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumInitiateResult
 import com.policyboss.policybosspro.feature.carInsurance.model.RtoItem
@@ -178,6 +179,9 @@ open class FakeCarInsuranceRepository(
     private val premium: suspend (PremiumInitiateInput) -> Resource<PremiumInitiateResult> = {
         Resource.Success(samplePremiumInitiateResult())
     },
+    private val premiumNewCar: suspend (NewCarPremiumInput) -> Resource<PremiumInitiateResult> = {
+        Resource.Success(samplePremiumInitiateResult())
+    },
     private val premiumQuotes: suspend (String) -> Resource<PremiumQuoteList> = { srn ->
         Resource.Success(samplePremiumQuoteList(srn))
     },
@@ -235,6 +239,15 @@ open class FakeCarInsuranceRepository(
         premiumInitiateInputs += input
         quoteApiCalls += "initiate"
         return premium(input)
+    }
+
+    /** New-car premium_initiate inputs (CarEntryMode.NEW_CAR); renewal goes to [premiumInitiateInputs]. */
+    val newCarPremiumInputs = mutableListOf<NewCarPremiumInput>()
+
+    override suspend fun premiumInitiateNewCar(input: NewCarPremiumInput): Resource<PremiumInitiateResult> {
+        newCarPremiumInputs += input
+        quoteApiCalls += "initiate"
+        return premiumNewCar(input)
     }
 
     /** Search references passed to premium_summary. */

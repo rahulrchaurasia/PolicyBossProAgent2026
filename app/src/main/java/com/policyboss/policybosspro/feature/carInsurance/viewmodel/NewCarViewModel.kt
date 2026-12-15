@@ -53,6 +53,7 @@ import com.policyboss.policybosspro.feature.carInsurance.model.RtoItem
 import com.policyboss.policybosspro.feature.carInsurance.model.VehicleInfoDomain
 import com.policyboss.policybosspro.feature.carInsurance.model.priceQuotes
 import com.policyboss.policybosspro.feature.carInsurance.model.toPremiumInitiateInput
+import com.policyboss.policybosspro.feature.carInsurance.model.toNewCarPremiumInput
 import com.policyboss.policybosspro.feature.carInsurance.model.QuoteFetchState
 import com.policyboss.policybosspro.feature.carInsurance.model.QuoteLoadingUiEvent
 import com.policyboss.policybosspro.feature.carInsurance.model.QuoteValidationAlert
@@ -645,6 +646,8 @@ class NewCarViewModel @Inject constructor(
             }
 
             is NewCarAction.SelectPolicyType -> {
+                // A new car is only TP (3 Yr) or OD (1 Yr) + TP (3 Yr): no standalone OD
+                if (_uiState.value.isNewCarQuote && action.policyType == com.policyboss.policybosspro.feature.carInsurance.model.PolicyType.OD_ONLY) return
                 val previousType = _uiState.value.policyType
                 val quotesOnScreen = _uiState.value.hasQuotesOnScreen()
                 _uiState.update {
@@ -1651,9 +1654,9 @@ class NewCarViewModel @Inject constructor(
             sendFormEvent(NewCarUiEvent.NavigateToQuoteLoading)
         }
 
-        // Registration-number journey: price through premium_initiate using the vahan data
-        val vehicle = vehicleInfo
-        if (vehicle != null) {
+        // Registration-number journey: price through premium_initiate using the vahan data.
+        // New car: the same three APIs, priced from the form (vehicle_insurance_type = new).
+        if (canRunPremiumQuotes(state)) {
             runPremiumQuoteBundle(QuoteBundleTrigger.GET_QUOTES)
             return
         }
@@ -1812,8 +1815,8 @@ class NewCarViewModel @Inject constructor(
         trigger: QuoteBundleTrigger,
         immediateScrollToTop: Boolean = false
     ) {
-        // Demo / manual flow has no vahan vehicle to price through premium_initiate
-        val vehicle = vehicleInfo ?: return
+        // Without car number (manual flow) has no vahan vehicle to price through premium_initiate
+        if (!canRunPremiumQuotes(_uiState.value)) return
         val openResults = trigger == QuoteBundleTrigger.GET_QUOTES
         if (trigger != QuoteBundleTrigger.CPA_CHANGE) {
             pendingCpaRollback = null
@@ -1851,7 +1854,18 @@ class NewCarViewModel @Inject constructor(
         apiCallFileLogger.startNewLogCycle(trigger.name)
 
         val state = _uiState.value
-        val input = state.toPremiumInitiateInput(vehicle.withFormSelections(state))
+        // New car and renewal build different premium_initiate bodies; the rest is shared
+        val quoteFlow = if (state.isNewCarQuote) {
+            val newCarInput = state.toNewCarPremiumInput()
+            if (newCarInput == null) {
+                failNewCarInput(openResults)
+                return
+            }
+            premiumQuoteBundle.runNewCar(newCarInput)
+        } else {
+            val vehicle = vehicleInfo ?: return
+            premiumQuoteBundle.run(state.toPremiumInitiateInput(vehicle.withFormSelections(state)))
+        }
         val firstAnswer = CompletableDeferred<Unit>()
         // OD Only: Insurer CPA is sent once (is_pa_od = yes), then the toggle moves to No CPA
         val switchOdInsurerCpaToNoCpa = trigger == QuoteBundleTrigger.CPA_CHANGE &&
@@ -1864,7 +1878,7 @@ class NewCarViewModel @Inject constructor(
             try {
                 var initiate: PremiumInitiateResult? = null
                 var isFirst = true
-                premiumQuoteBundle.run(input).collect { event ->
+                quoteFlow.collect { event ->
                     when (event) {
                         is PremiumQuoteBundleEvent.Initiated -> {
                             initiate = event.result
@@ -1951,7 +1965,7 @@ class NewCarViewModel @Inject constructor(
         immediateScrollToTop: Boolean = false,
         trigger: QuoteBundleTrigger = QuoteBundleTrigger.ADDON_CHANGE
     ) {
-        if (vehicleInfo == null) return
+        if (!canRunPremiumQuotes(_uiState.value)) return
         val state = _uiState.value
         val searchReference = state.premiumInitiate?.requestUniqueId.orEmpty()
             .ifBlank { state.premiumQuoteList?.searchReferenceNumber.orEmpty() }
@@ -2593,6 +2607,22 @@ class NewCarViewModel @Inject constructor(
         val insurersResult: Resource<List<DropdownOption<String>>>,
         val rtoResult: Resource<List<RtoItem>>
     )
+
+    /**
+     * The quote APIs need either a vahan vehicle (registered car / renewal) or the New Car form.
+     * "Without car number" has neither and keeps its own path.
+     */
+    private fun canRunPremiumQuotes(state: NewCarUiState): Boolean =
+        state.isNewCarQuote || vehicleInfo != null
+
+    /** New car form without a usable variant or RTO id: show the error, never price a guess. */
+    private fun failNewCarInput(openResults: Boolean) {
+        isRefreshingQuotesInPlace = false
+        failQuoteFetch(
+            AppError(kind = ErrorKind.VALIDATION, message = MotorQuoteMessages.NEW_CAR_DETAILS_MISSING),
+            openResults
+        )
+    }
 
     private fun VehicleInfoDomain.withFormSelections(state: NewCarUiState): VehicleInfoDomain {
         val formVariantId = state.variantId.takeIf { id -> id.isNotBlank() && id.all { it.isDigit() } }

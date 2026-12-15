@@ -13,6 +13,8 @@ import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteMessage
 import com.policyboss.policybosspro.feature.carInsurance.data.api.CarInsuranceApi
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.InitiateValidationError
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.buildPremiumInitiateRequest
+import com.policyboss.policybosspro.feature.carInsurance.data.mapper.buildNewCarPremiumInitiateRequest
+import com.policyboss.policybosspro.feature.carInsurance.model.NewCarPremiumInput
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.compactRegistration
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toInitiateValidationError
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toPremiumInitiateResult
@@ -193,15 +195,37 @@ open class CarInsuranceRepository @Inject constructor(
      * and app version to [input], and returns [Resource.Error] for HTTP/network failures and
      * responses without a CRN / request id — never fabricated data.
      */
-    open suspend fun premiumInitiate(input: PremiumInitiateInput): Resource<PremiumInitiateResult> {
+    open suspend fun premiumInitiate(input: PremiumInitiateInput): Resource<PremiumInitiateResult> =
+        sendPremiumInitiate {
+            buildPremiumInitiateRequest(
+                input = input,
+                ssId = appDataManager.getSsId(),
+                appVersion = appVersion,
+                today = LocalDate.now()
+            )
+        }
+
+    /**
+     * `quote/premium_initiate` for a NEW CAR (no vahan record): the body comes from the form
+     * via [buildNewCarPremiumInitiateRequest] (`vehicle_insurance_type` = `new`). Same response
+     * handling as [premiumInitiate]; never fabricated data.
+     */
+    open suspend fun premiumInitiateNewCar(input: NewCarPremiumInput): Resource<PremiumInitiateResult> =
+        sendPremiumInitiate {
+            buildNewCarPremiumInitiateRequest(
+                input = input,
+                ssId = appDataManager.getSsId(),
+                appVersion = appVersion
+            )
+        }
+
+    /** Posts the body from [buildRequest] and maps the answer (shared by renewal and new car). */
+    private suspend fun sendPremiumInitiate(
+        buildRequest: suspend () -> PremiumInitiateRequest
+    ): Resource<PremiumInitiateResult> {
         return withContext(Dispatchers.IO) {
             try {
-                val request = buildPremiumInitiateRequest(
-                    input = input,
-                    ssId = appDataManager.getSsId(),
-                    appVersion = appVersion,
-                    today = LocalDate.now()
-                )
+                val request = buildRequest()
                 VehicleApiLogger.d(
                     "--> POST ${CarInsuranceApi.PREMIUM_INITIATE_URL}\n" +
                         "body=${json.encodeToString(PremiumInitiateRequest.serializer(), request)}"

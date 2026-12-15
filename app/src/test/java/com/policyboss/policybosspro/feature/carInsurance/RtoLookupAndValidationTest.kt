@@ -264,9 +264,13 @@ class RtoLookupAndValidationTest {
         testDispatcher.scheduler.advanceUntilIdle()
 
         vm.onAction(NewCarAction.OnCustomerNameChange("Deeksha Singh"))
-        vm.onAction(NewCarAction.UpdateModel("Scorpio N"))
-        vm.onAction(NewCarAction.UpdateFuel("Diesel"))
-        vm.onAction(NewCarAction.UpdateVariant("Z8"))
+        vm.onAction(
+            NewCarAction.OnDraftVariantSelected(
+                com.policyboss.policybosspro.feature.carInsurance.model.CarVariantItem(
+                    "7788", "Z8", "DIESEL", modelId = "SCORPIO_N", fuelId = "2", cubicCapacity = "2198"
+                )
+            )
+        )
         vm.onAction(NewCarAction.OnDateSelected("05-Jul-2025"))
         vm.onAction(NewCarAction.UpdateManufacturingMonth("Apr"))
         vm.onAction(NewCarAction.UpdateManufacturingYear("2025"))
@@ -302,9 +306,12 @@ class RtoLookupAndValidationTest {
         vm.onAction(NewCarAction.OnGetQuotesClick)
         testDispatcher.scheduler.advanceUntilIdle()
 
+        // New car is priced through premium_initiate (vehicle_insurance_type new), not the old quote call
         assertTrue(vm.uiState.value.quoteState is QuoteFetchState.Success)
-        assertEquals("584", quoteRequests.single().rtoCode)
-        assertEquals("MH05 - Ulhasnagar", quoteRequests.single().rtoCity)
+        assertTrue(quoteRequests.isEmpty())
+        val newCarVehicle = repo.newCarPremiumInputs.single().vehicle
+        assertEquals(584, newCarVehicle.rtoId)
+        assertEquals("MH05", newCarVehicle.rtoCode)
     }
 
     @Test

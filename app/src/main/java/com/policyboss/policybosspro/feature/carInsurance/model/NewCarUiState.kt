@@ -779,6 +779,10 @@ data class NewCarUiState(
 
     // ----- Quote filter: TP-only shows Additional Cover alone -----
 
+    /** New car (no registration number): quotes are priced from the form, not a vahan record. */
+    val isNewCarQuote: Boolean
+        get() = entryMode == CarEntryMode.NEW_CAR
+
     val isTpOnlyFilter: Boolean
         get() = policyType == PolicyType.TP_ONLY
 

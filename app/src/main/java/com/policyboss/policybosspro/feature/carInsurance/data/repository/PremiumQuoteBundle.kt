@@ -6,6 +6,7 @@ import com.policyboss.policybosspro.core.network.ErrorKind
 import com.policyboss.policybosspro.core.network.ErrorMessages
 import com.policyboss.policybosspro.core.toResourceError
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteMessages
+import com.policyboss.policybosspro.feature.carInsurance.model.NewCarPremiumInput
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumInitiateInput
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumInitiateResult
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumPollStatus
@@ -30,10 +31,21 @@ import kotlinx.coroutines.flow.flow
  */
 class PremiumQuoteBundle(private val repository: CarInsuranceRepository) {
 
-    fun run(input: PremiumInitiateInput): Flow<PremiumQuoteBundleEvent> = flow {
+    /** Renewal / registered car: premium_initiate from the vahan lookup + form. */
+    fun run(input: PremiumInitiateInput): Flow<PremiumQuoteBundleEvent> =
+        runWith { repository.premiumInitiate(input) }
+
+    /** New car (no registration number): premium_initiate from the form only. */
+    fun runNewCar(input: NewCarPremiumInput): Flow<PremiumQuoteBundleEvent> =
+        runWith { repository.premiumInitiateNewCar(input) }
+
+    /** Steps 1-3; only the premium_initiate call differs between renewal and new car. */
+    private fun runWith(
+        premiumInitiate: suspend () -> Resource<PremiumInitiateResult>
+    ): Flow<PremiumQuoteBundleEvent> = flow {
         // 1. premium_initiate
         val initiate = try {
-            repository.premiumInitiate(input)
+            premiumInitiate()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

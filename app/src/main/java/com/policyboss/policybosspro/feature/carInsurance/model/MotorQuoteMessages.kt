@@ -14,6 +14,7 @@ object MotorQuoteMessages {
 
     // Quote results
     const val NO_QUOTES_AVAILABLE = "No quotes are available for these details. Please review and try again."
+    const val NEW_CAR_DETAILS_MISSING = "Please select the car variant and RTO again, then get quotes."
     const val QUOTES_EXPIRED = "Your quotes have expired. Please fetch them again."
     const val QUOTES_UPDATED = "Quotes updated"
     const val SELECTIONS_SAVED_RETRY = "Your selections are saved. Tap Retry to fetch quotes for them."
