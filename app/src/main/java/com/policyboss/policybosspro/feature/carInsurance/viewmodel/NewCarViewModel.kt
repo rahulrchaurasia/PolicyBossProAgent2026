@@ -54,6 +54,7 @@ import com.policyboss.policybosspro.feature.carInsurance.model.VehicleInfoDomain
 import com.policyboss.policybosspro.feature.carInsurance.model.priceQuotes
 import com.policyboss.policybosspro.feature.carInsurance.model.toPremiumInitiateInput
 import com.policyboss.policybosspro.feature.carInsurance.model.toNewCarPremiumInput
+import com.policyboss.policybosspro.feature.carInsurance.model.NewCarDateRules
 import com.policyboss.policybosspro.feature.carInsurance.model.QuoteFetchState
 import com.policyboss.policybosspro.feature.carInsurance.model.QuoteLoadingUiEvent
 import com.policyboss.policybosspro.feature.carInsurance.model.QuoteValidationAlert
@@ -206,6 +207,9 @@ class NewCarViewModel @Inject constructor(
                 selectedInsurer = null,
                 selectedTpInsurer = null,
                 policyExpiryDate = "",
+                // Full lists for every mode; New Car narrows them with NewCarDateRules below
+                manufacturingMonths = CarInsuranceData.months,
+                manufacturingYears = CarInsuranceData.years,
                 hasClaim = false,
                 selectedNcb = DropdownOption("0", "0%"),
                 consentGiven = true,
@@ -241,7 +245,7 @@ class NewCarViewModel @Inject constructor(
                 )
                 CarEntryMode.NEW_CAR -> {
                     val today = java.time.LocalDate.now()
-                    val regFormatted = today.format(java.time.format.DateTimeFormatter.ofPattern("dd-MMM-yyyy", java.util.Locale.ENGLISH))
+                    val regFormatted = NewCarDateRules.formatFormDate(today)
                     val mfgMonth = today.format(java.time.format.DateTimeFormatter.ofPattern("MMM", java.util.Locale.ENGLISH))
                     val mfgYear = today.year.toString()
                     base.copy(
@@ -254,7 +258,7 @@ class NewCarViewModel @Inject constructor(
                         manufacturingYear = mfgYear,
                         manufacturingDate = "01/$mfgMonth/$mfgYear",
                         hasExistingPolicy = false
-                    )
+                    ).withNewCarDateRules()
                 }
             }
         }
@@ -495,7 +499,7 @@ class NewCarViewModel @Inject constructor(
                     it.copy(
                         manufacturingMonth = action.month,
                         manufacturingDate = "01/${action.month}/${it.manufacturingYear}"
-                    )
+                    ).withNewCarDateRules()
                 }
             }
 
@@ -505,7 +509,7 @@ class NewCarViewModel @Inject constructor(
                     it.copy(
                         manufacturingYear = action.year,
                         manufacturingDate = "01/${it.manufacturingMonth}/${action.year}"
-                    )
+                    ).withNewCarDateRules()
                 }
             }
 
@@ -884,6 +888,13 @@ class NewCarViewModel @Inject constructor(
                         DatePickerType.REGISTRATION -> {
                             if (state.isContinueWithCarNumber) {
                                 state.copy(activeDatePicker = null)
+                            } else if (state.isNewCarQuote) {
+                                // New car: keep the form format and fit the manufacturing date to it
+                                val picked = NewCarDateRules.parseFormDate(action.dateString)
+                                state.copy(
+                                    registrationDate = picked?.let(NewCarDateRules::formatFormDate) ?: action.dateString,
+                                    activeDatePicker = null
+                                ).withNewCarDateRules()
                             } else {
                                 state.copy(
                                     registrationDate = action.dateString,
@@ -1604,7 +1615,9 @@ class NewCarViewModel @Inject constructor(
                     rtoError = if (!current.hasValidRtoSelection) "Please select a valid RTO from the dropdown" else current.rtoError
                 )
             }
-            sendFormEvent(NewCarUiEvent.ShowSnackbar(MotorQuoteMessages.FILL_MANDATORY_FIELDS))
+            sendFormEvent(
+                NewCarUiEvent.ShowSnackbar(state.newCarDateError ?: MotorQuoteMessages.FILL_MANDATORY_FIELDS)
+            )
             return
         }
 
@@ -2607,6 +2620,23 @@ class NewCarViewModel @Inject constructor(
         val insurersResult: Resource<List<DropdownOption<String>>>,
         val rtoResult: Resource<List<RtoItem>>
     )
+
+    /**
+     * New car only: manufacturing year / month lists follow the registration date and an invalid
+     * choice moves to the nearest valid one ([NewCarDateRules]). Other modes are returned as-is.
+     */
+    private fun NewCarUiState.withNewCarDateRules(): NewCarUiState {
+        if (!isNewCarQuote) return this
+        val registration = NewCarDateRules.parseFormDate(registrationDate) ?: return this
+        val (month, year) = NewCarDateRules.clampManufacturing(manufacturingMonth, manufacturingYear, registration)
+        return copy(
+            manufacturingYears = NewCarDateRules.manufacturingYears(registration),
+            manufacturingMonths = NewCarDateRules.manufacturingMonths(year, registration),
+            manufacturingMonth = month,
+            manufacturingYear = year,
+            manufacturingDate = "01/$month/$year"
+        )
+    }
 
     /**
      * The quote APIs need either a vahan vehicle (registered car / renewal) or the New Car form.

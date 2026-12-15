@@ -710,7 +710,7 @@ data class NewCarUiState(
                 CarEntryMode.NEW_CAR -> {
                     if (registrationDate.isBlank()) return false
                     if (manufacturingMonth.isBlank() || manufacturingYear.isBlank()) return false
-                    true
+                    newCarDateError == null
                 }
             }
         }
@@ -778,6 +778,17 @@ data class NewCarUiState(
         }
 
     // ----- Quote filter: TP-only shows Additional Cover alone -----
+
+    /**
+     * New car: manufacturing after the registration month, or over 2 years before it. The form
+     * only offers valid choices, so this is a safety net; null when fine or not a new car.
+     */
+    val newCarDateError: String?
+        get() {
+            if (!isNewCarQuote) return null
+            val registration = NewCarDateRules.parseFormDate(registrationDate) ?: return null
+            return NewCarDateRules.manufacturingError(manufacturingMonth, manufacturingYear, registration)
+        }
 
     /** New car (no registration number): quotes are priced from the form, not a vahan record. */
     val isNewCarQuote: Boolean

@@ -21,12 +21,15 @@ import java.util.Locale
 fun AppDatePickerDialog(
     onDateSelected: (String) -> Unit,
     onDismiss: () -> Unit,
-    dateConstraint: DateConstraint = DateConstraint.Any
+    dateConstraint: DateConstraint = DateConstraint.Any,
+    /** Pre-selected day (UTC midnight millis), e.g. the date already in the field; null = none. */
+    initialSelectedDateMillis: Long? = null
 ) {
     // 1. Initialize state with our constraints and initial month
     val datePickerState = rememberDatePickerState(
-        selectableDates = dateConstraint.toSelectableDates(),
-        initialDisplayedMonthMillis = dateConstraint.getInitialDisplayedMonthMillis()
+        initialSelectedDateMillis = initialSelectedDateMillis,
+        initialDisplayedMonthMillis = initialSelectedDateMillis ?: dateConstraint.getInitialDisplayedMonthMillis(),
+        selectableDates = dateConstraint.toSelectableDates()
     )
 
     DatePickerDialog(

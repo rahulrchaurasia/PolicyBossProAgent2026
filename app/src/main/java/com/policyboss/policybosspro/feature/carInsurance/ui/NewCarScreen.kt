@@ -80,6 +80,8 @@ import com.policyboss.policybosspro.ui.components.bottomSheet.ClickableSelectorF
 import com.policyboss.policybosspro.ui.components.button.AppBackButton
 import com.policyboss.policybosspro.ui.components.button.PrimaryCTAButton
 import com.policyboss.policybosspro.ui.components.datePicker.AppDatePickerDialog
+import com.policyboss.policybosspro.ui.components.datePicker.DateConstraint
+import com.policyboss.policybosspro.feature.carInsurance.model.NewCarDateRules
 import com.policyboss.policybosspro.ui.components.datePicker.ClickableDateField
 import com.policyboss.policybosspro.ui.components.dialog.AppWarningPopup
 import com.policyboss.policybosspro.ui.components.dropDown.DropdownOption
@@ -516,9 +518,21 @@ fun NewCarScreen(
 
     // Date Picker Dialog
     if (uiState.activeDatePicker != null) {
+        // New car registration: only the last 6 months up to today can be picked (as on the website)
+        val isNewCarRegistration = uiState.isNewCarQuote && uiState.activeDatePicker == DatePickerType.REGISTRATION
         AppDatePickerDialog(
             onDismiss = { onAction(NewCarAction.OnDismissDatePicker) },
-            onDateSelected = { onAction(NewCarAction.OnDateSelected(it)) }
+            onDateSelected = { onAction(NewCarAction.OnDateSelected(it)) },
+            dateConstraint = if (isNewCarRegistration) {
+                DateConstraint.PastMonths(NewCarDateRules.REGISTRATION_MONTHS_BACK)
+            } else {
+                DateConstraint.Any
+            },
+            initialSelectedDateMillis = if (isNewCarRegistration) {
+                NewCarDateRules.parseFormDate(uiState.registrationDate)?.let(NewCarDateRules::toPickerMillis)
+            } else {
+                null
+            }
         )
     }
 
