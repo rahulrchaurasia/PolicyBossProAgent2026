@@ -1,6 +1,5 @@
 package com.policyboss.policybosspro.ui.components.collapsing
 
-import com.policyboss.policybosspro.ui.components.offline.statusBarTopPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -25,58 +25,53 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-
 /*
-📝 Golden Rules for CollapsingScaffold
-Always Consume the dynamicPadding:
-The scaffold calculates the exact padding needed to prevent the list from hiding behind the header. You must pass the padding provided by bodyContent directly into your LazyColumn's contentPadding. If you forget this, your list will clip under the header.
-
-Use graphicsLayer for Animations:
-Whenever you use the collapseFraction to fade (alpha), shrink (scale), or move (translationY) elements inside the header, wrap them in a Modifier.graphicsLayer { ... }. This offloads the math to the GPU and prevents lag.
-
-Empty Pinned Content:
-If a screen does not need a sticky tab bar, omit the pinnedContentHeight (it defaults to 0.dp) and omit the pinnedContent block. The scaffold will automatically act as a standard collapsing header.
-
-Previews are Static by Default:
-A standard @Preview will render the scaffold in its fully expanded state because no scroll events have occurred yet. To test the collapsing behavior without launching the emulator, use Android Studio's Interactive Mode (the small finger icon above the preview window).
+ * Golden Rules for CollapsingScaffold:
+ * 1. Always consume the dynamicPadding passed to bodyContent (e.g., LazyColumn contentPadding)
+ *    so list items do not clip underneath the header.
+ * 2. Use Modifier.graphicsLayer { ... } for alpha, scale, and translationY driven by
+ *    collapseFraction to keep animations GPU-accelerated.
  */
 
 /**
- * A highly reusable scaffold that handles the complex math of nested scrolling,
- * collapsing headers, and pinned (sticky) sub-headers.
+ * Reusable scaffold handling nested-scroll collapsing headers, optional pinned sub-headers,
+ * and dynamic top padding for the scrollable body.
  */
 @Composable
 fun CollapsingScaffold(
     expandedHeaderHeight: Dp,
     collapsedHeaderHeight: Dp,
-    pinnedContentHeight: Dp = 0.dp, // Defaults to 0 if you don't have a tab bar
-    bottomPadding: Dp = 24.dp, // Padding for the bottom of the list
+    pinnedContentHeight: Dp = 0.dp,
+    bottomPadding: Dp = 24.dp,
+    topInset: Dp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
+    resetHeaderTrigger: Any? = null,
     modifier: Modifier = Modifier,
-    // We pass the collapseFraction (0f = expanded, 1f = collapsed) so the UI can animate alpha/scale
     collapsingContent: @Composable ColumnScope.(collapseFraction: Float, headerHeight: Dp) -> Unit,
     pinnedContent: @Composable ColumnScope.() -> Unit = {},
     bodyContent: @Composable (contentPadding: PaddingValues) -> Unit
 ) {
     val density = LocalDensity.current
 
-    // 1. Calculate Status Bar Insets dynamically
-    val statusBarHeight = statusBarTopPadding()
-    val actualExpandedHeight = expandedHeaderHeight + statusBarHeight
-    val actualCollapsedHeight = collapsedHeaderHeight + statusBarHeight
+    val actualExpandedHeight = expandedHeaderHeight + topInset
+    val actualCollapsedHeight = collapsedHeaderHeight + topInset
 
-    // 2. Pixel Math
     val maxHeaderHeightPx = with(density) { actualExpandedHeight.toPx() }
     val minHeaderHeightPx = with(density) { actualCollapsedHeight.toPx() }
     val collapseRangePx = (maxHeaderHeightPx - minHeaderHeightPx).coerceAtLeast(0f)
 
     var headerOffsetPx by remember { mutableFloatStateOf(0f) }
 
-    // 3. The Scroll Engine (Traffic Cop)
+    LaunchedEffect(resetHeaderTrigger) {
+        if (resetHeaderTrigger != null) {
+            headerOffsetPx = 0f
+        }
+    }
+
     val nestedScrollConnection = remember(collapseRangePx) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 val deltaY = available.y
-                if (deltaY >= 0f) return Offset.Zero // Only handle scroll UP here
+                if (deltaY >= 0f) return Offset.Zero
 
                 val previousOffset = headerOffsetPx
                 headerOffsetPx = (headerOffsetPx + deltaY).coerceIn(-collapseRangePx, 0f)
@@ -84,10 +79,12 @@ fun CollapsingScaffold(
             }
 
             override fun onPostScroll(
-                consumed: Offset, available: Offset, source: NestedScrollSource
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
             ): Offset {
                 val deltaY = available.y
-                if (deltaY <= 0f) return Offset.Zero // Only handle scroll DOWN leftover here
+                if (deltaY <= 0f) return Offset.Zero
 
                 val previousOffset = headerOffsetPx
                 headerOffsetPx = (headerOffsetPx + deltaY).coerceIn(-collapseRangePx, 0f)
@@ -96,11 +93,10 @@ fun CollapsingScaffold(
         }
     }
 
-    // 4. Derived States for UI
-    val headerHeightPx = maxHeaderHeightPx + headerOffsetPx
+    val headerHeightPx = (maxHeaderHeightPx + headerOffsetPx).coerceAtLeast(minHeaderHeightPx)
     val currentHeaderHeight = with(density) { headerHeightPx.toDp() }
-    
-    val collapseFraction by remember(headerOffsetPx, collapseRangePx) {
+
+    val collapseFraction by remember(collapseRangePx) {
         derivedStateOf {
             if (collapseRangePx <= 0f) 0f else (-headerOffsetPx / collapseRangePx).coerceIn(0f, 1f)
         }
@@ -108,21 +104,22 @@ fun CollapsingScaffold(
 
     val headerOffsetDp = with(density) { headerOffsetPx.toDp() }
 
-    // 5. Build the Layout
     Box(
         modifier = modifier
             .fillMaxSize()
             .nestedScroll(nestedScrollConnection)
     ) {
-        // LAYER 1: The List (Provides dynamic padding back to the screen)
+        // Layer 1: Scrollable body consuming dynamic top padding
         bodyContent(
             PaddingValues(
-                top = actualExpandedHeight + pinnedContentHeight + headerOffsetDp,
+                top = (actualExpandedHeight + pinnedContentHeight + headerOffsetDp).coerceAtLeast(
+                    actualCollapsedHeight + pinnedContentHeight
+                ),
                 bottom = bottomPadding
             )
         )
 
-        // LAYER 2: The Overlay (Collapsing Header + Sticky Content)
+        // Layer 2: Collapsing header + optional pinned content
         Column(modifier = Modifier.fillMaxWidth()) {
             collapsingContent(collapseFraction, currentHeaderHeight)
             pinnedContent()

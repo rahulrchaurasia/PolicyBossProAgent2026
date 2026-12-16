@@ -58,6 +58,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -65,18 +66,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp as lerpDp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp as lerpFloat
 import androidx.core.view.WindowCompat
 import com.policyboss.policybosspro.R
 import com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode
@@ -99,14 +106,16 @@ import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteMessage
 import com.policyboss.policybosspro.core.network.ErrorMessages
 import com.policyboss.policybosspro.core.network.ErrorKind
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.InsurerQuoteCard
+import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.QuoteMorphingStatsBar
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.QuoteResultsBottomBar
-import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.QuoteSummaryCard
+import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.QuoteSummaryBodyCard
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.QuoteValidityBanner
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.QuotePollingStoppedCard
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.QuotesUpdatedPill
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.RemoveZextraBundleBottomSheet
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteResult.component.SortBottomSheet
 import com.policyboss.policybosspro.ui.components.bottomSheet.AppSearchableBottomSheet
+import com.policyboss.policybosspro.ui.components.collapsing.CollapsingScaffold
 import com.policyboss.policybosspro.ui.components.dialog.AppConfirmPopup
 import com.policyboss.policybosspro.ui.components.dialog.AppInfoPopup
 import com.policyboss.policybosspro.ui.components.dialog.InfoPopupRow
@@ -227,122 +236,174 @@ fun MotorQuoteResultsScreen(
             )
         }
     ) { innerPadding ->
-        Box(
+        val expandedHeaderHeight = 198.dp
+        val collapsedHeaderHeight = 62.dp
+        val density = LocalDensity.current
+        var chromeHeightPx by remember {
+            mutableFloatStateOf(with(density) { 96.dp.toPx() })
+        }
+
+        // Pull down retries only what failed (a re-quote with no plans, or stopped polling);
+        // a healthy list of real quotes has nothing to refresh, so pulling is off then.
+        val canPullToRetry = uiState.isQuoteRefreshFailed || uiState.isQuotePollingStopped
+        val pullToRefreshState = rememberPullToRefreshState()
+
+        CollapsingScaffold(
+            expandedHeaderHeight = expandedHeaderHeight,
+            collapsedHeaderHeight = collapsedHeaderHeight,
+            topInset = topSafeArea,
+            bottomPadding = if (uiState.selectedQuotesForComparison.isNotEmpty()) 84.dp else 24.dp,
+            resetHeaderTrigger = uiState.scrollToTopTrigger,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = innerPadding.calculateBottomPadding())
-        ) {
-            // Gradient Header Background extending edge-to-edge behind status bar and under summary cards
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(360.dp + topSafeArea)
-                    .drawBehind {
-                        val gradientBrush = if (isZextraSelected) {
-                            // Span blue -> purple across the visible upper header band (status bar to card top)
-                            // so bottom-left stays softly blue while most of the top header sweeps lavender-purple.
-                            val bandHeightPx = (topSafeArea + 135.dp).toPx().coerceAtLeast(1f)
-                            val dx = 0.45f / size.width.coerceAtLeast(1f)
-                            val dy = -0.55f / bandHeightPx
-                            val normSq = dx * dx + dy * dy
-                            Brush.linearGradient(
-                                colors = listOf(headerGradientStart, headerGradientMid, headerGradientEnd),
-                                start = Offset(0f, bandHeightPx),
-                                end = Offset(dx / normSq, bandHeightPx + dy / normSq)
-                            )
-                        } else {
-                            Brush.linearGradient(
-                                colors = listOf(headerGradientStart, headerGradientMid, headerGradientEnd),
-                                start = Offset.Zero,
-                                end = Offset(0f, size.height)
+                .padding(bottom = innerPadding.calculateBottomPadding()),
+            collapsingContent = { collapseFraction, currentHeaderHeight ->
+                val t = collapseFraction.coerceIn(0f, 1f)
+                // Stage 1 (0% -> 30%): Clear the runway quickly so stats never collide with the banner
+                val chromeAlpha = (1f - (t / 0.30f)).coerceIn(0f, 1f)
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(currentHeaderHeight)
+                        .shadow(elevation = if (t > 0.95f) 8.dp else 0.dp)
+                        .drawBehind {
+                            val gradientBrush = if (isZextraSelected) {
+                                // Scale sweep to live size.width x size.height so the full blue -> purple
+                                // gradient remains rich in both expanded and collapsed header states.
+                                Brush.linearGradient(
+                                    colors = listOf(headerGradientStart, headerGradientMid, headerGradientEnd),
+                                    start = Offset(0f, size.height),
+                                    end = Offset(size.width * 0.85f, 0f)
+                                )
+                            } else {
+                                Brush.linearGradient(
+                                    colors = listOf(headerGradientStart, headerGradientMid, headerGradientEnd),
+                                    start = Offset.Zero,
+                                    end = Offset(size.width, size.height)
+                                )
+                            }
+                            drawRect(brush = gradientBrush)
+                        }
+                        .clipToBounds()
+                ) {
+                    // 1. Expanded chrome ("Top plans", "Feedback", Validity Banner) sliding up & fading out
+                    if (chromeAlpha > 0.01f) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = topSafeArea)
+                                .onSizeChanged { size ->
+                                    if (size.height > 0) {
+                                        chromeHeightPx = size.height.toFloat()
+                                    }
+                                }
+                                .graphicsLayer {
+                                    alpha = chromeAlpha
+                                    translationY = -t * 72.dp.toPx()
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                // Reserve space for the pinned Back arrow
+                                Spacer(modifier = Modifier.size(40.dp))
+
+                                Text(
+                                    text = "Top plans",
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = Color.White,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .clickable { onAction(NewCarAction.OnShowFeedbackDialog(true)) }
+                                ) {
+                                    Text(
+                                        text = "Feedback",
+                                        color = AppColors.PrimaryBlue,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+
+                            QuoteValidityBanner(
+                                validUptoText = uiState.quoteValidUptoText,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
                             )
                         }
-                        drawRect(brush = gradientBrush)
                     }
-            )
 
-            // Pull down retries only what failed (a re-quote with no plans, or stopped polling);
-            // a healthy list of real quotes has nothing to refresh, so pulling is off then.
-            val canPullToRetry = uiState.isQuoteRefreshFailed || uiState.isQuotePollingStopped
-            val pullToRefreshState = rememberPullToRefreshState()
+                    // 2. Always-pinned Back arrow at top-left (slides slightly to stay centered in 62.dp collapsed bar)
+                    IconButton(
+                        onClick = onBackClick,
+                        modifier = Modifier
+                            .padding(top = topSafeArea)
+                            .padding(start = lerpDp(12.dp, 8.dp, t), top = lerpDp(6.dp, 11.dp, t))
+                            .size(40.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
 
-            // Scrollable Content
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pullToRefresh(
-                        isRefreshing = false,
-                        state = pullToRefreshState,
-                        enabled = canPullToRetry,
-                        onRefresh = { onAction(NewCarAction.OnPullToRefreshQuotes) }
-                    ),
-                contentPadding = PaddingValues(
-                    bottom = if (uiState.selectedQuotesForComparison.isNotEmpty()) 84.dp else 24.dp
-                )
-            ) {
-                // 1. Top App Bar
-                item(key = "top_bar") {
-                    Row(
+                    // 3. Single continuous 3-Stat Bar traveling from dynamically measured chromeHeightPx + 10.dp -> 9.dp
+                    val statsStartPad = lerpDp(16.dp, 54.dp, t)
+                    QuoteMorphingStatsBar(
+                        uiState = uiState,
+                        collapseFraction = t,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = topSafeArea)
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        IconButton(onClick = onBackClick) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back",
-                                tint = Color.White,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-
-                        Text(
-                            text = "Top plans",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            .graphicsLayer {
+                                val expandedTopPx = chromeHeightPx + 10.dp.toPx()
+                                val collapsedTopPx = 9.dp.toPx()
+                                translationY = lerpFloat(expandedTopPx, collapsedTopPx, t)
+                            }
+                            .padding(start = statsStartPad, end = 16.dp)
+                    )
+                }
+            },
+            bodyContent = { dynamicPadding ->
+                Box(modifier = Modifier.fillMaxSize()) {
+                    // Scrollable Content
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .pullToRefresh(
+                                isRefreshing = false,
+                                state = pullToRefreshState,
+                                enabled = canPullToRetry,
+                                onRefresh = { onAction(NewCarAction.OnPullToRefreshQuotes) }
+                            ),
+                        contentPadding = PaddingValues(
+                            top = dynamicPadding.calculateTopPadding() + 8.dp,
+                            bottom = dynamicPadding.calculateBottomPadding()
                         )
-
-                        // Feedback Pill Button
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = Color.White,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .clickable { onAction(NewCarAction.OnShowFeedbackDialog(true)) }
-                        ) {
-                            Text(
-                                text = "Feedback",
-                                color = AppColors.PrimaryBlue,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                    ) {
+                        // Summary Controls & Vehicle/Zextra/Vahan Card
+                        item(key = "summary_card") {
+                            QuoteSummaryBodyCard(
+                                uiState = uiState,
+                                onAction = onAction,
+                                onNavigateToFilters = onNavigateToFilters,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                             )
                         }
-                    }
-                }
-
-                // 2. Quote Validity Banner
-                item(key = "quote_validity_banner") {
-                    QuoteValidityBanner(
-                        validUptoText = uiState.quoteValidUptoText,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                    )
-                }
-
-                // 3. Summary Card (with embedded blue VahanDataCard, Vehicle/Variant Card, and QuoteControlsCard)
-                item(key = "summary_card") {
-                    QuoteSummaryCard(
-                        uiState = uiState,
-                        onAction = onAction,
-                        onNavigateToFilters = onNavigateToFilters,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                    )
-                }
 
                 // premium_initiate succeeded but insurer quotes are not bound yet
                 if (uiState.isAwaitingInsurerQuotes) {
@@ -575,37 +636,40 @@ fun MotorQuoteResultsScreen(
                 }
             }
 
-            PullToRefreshDefaults.Indicator(
-                state = pullToRefreshState,
-                isRefreshing = false,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = topSafeArea + 8.dp)
-            )
+                    PullToRefreshDefaults.Indicator(
+                        state = pullToRefreshState,
+                        isRefreshing = false,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = dynamicPadding.calculateTopPadding() + 8.dp)
+                    )
 
-            // "✓ Quotes updated" confirmation, floating above the bottom bar
-            QuotesUpdatedPill(
-                notice = uiState.quotesUpdatedNotice,
-                onShown = { onAction(NewCarAction.OnQuotesUpdatedNoticeShown) },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 16.dp)
-            )
+                    // "✓ Quotes updated" confirmation, floating above the bottom bar
+                    QuotesUpdatedPill(
+                        notice = uiState.quotesUpdatedNotice,
+                        onShown = { onAction(NewCarAction.OnQuotesUpdatedNoticeShown) },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 16.dp)
+                    )
 
-            // Floating Compare Button on bottom-left when at least 1 quote is selected
-            AnimatedVisibility(
-                visible = uiState.selectedQuotesForComparison.isNotEmpty(),
-                enter = fadeIn(tween(180)) + expandVertically(),
-                exit = fadeOut(tween(180)) + shrinkVertically(),
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = 16.dp, bottom = 16.dp)
-            ) {
-                FloatingCompareButton(
-                    selectedCount = uiState.selectedQuotesForComparison.size,
-                    onClick = { onAction(NewCarAction.OnCompareQuotesClick) }
-                )
+                    // Floating Compare Button on bottom-left when at least 1 quote is selected
+                    AnimatedVisibility(
+                        visible = uiState.selectedQuotesForComparison.isNotEmpty(),
+                        enter = fadeIn(tween(180)) + expandVertically(),
+                        exit = fadeOut(tween(180)) + shrinkVertically(),
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(start = 16.dp, bottom = 16.dp)
+                    ) {
+                        FloatingCompareButton(
+                            selectedCount = uiState.selectedQuotesForComparison.size,
+                            onClick = { onAction(NewCarAction.OnCompareQuotesClick) }
+                        )
+                    }
+                }
             }
+        )
 
             // Floating Headset Support Button on Right Edge (matches mockup)
 //            Surface(
@@ -628,7 +692,6 @@ fun MotorQuoteResultsScreen(
 //                        .size(22.dp)
 //                )
 //            }
-        }
     }
 
     // Modal Sheets and Dialogs

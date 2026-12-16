@@ -7,6 +7,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp as lerpColor
+import androidx.compose.ui.unit.lerp as lerpDp
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -88,6 +90,254 @@ fun QuoteSummaryCard(
     onNavigateToFilters: (FilterCategory) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        QuoteStatsCard(uiState = uiState)
+        QuoteSummaryBodyCard(
+            uiState = uiState,
+            onAction = onAction,
+            onNavigateToFilters = onNavigateToFilters
+        )
+    }
+}
+
+/**
+ * Expanded 3-stat card (`Quotes`, `Min. Premiums`, `Max. Earnings`) with live count-up
+ * animations and `SummaryLoadingOverlay`.
+ */
+@Composable
+fun QuoteStatsCard(
+    uiState: NewCarUiState,
+    modifier: Modifier = Modifier
+) {
+    QuoteMorphingStatsBar(
+        uiState = uiState,
+        collapseFraction = 0f,
+        modifier = modifier
+    )
+}
+
+/**
+ * Compact 3-stat row (`Quotes`, `Min. Premiums`, `Max. Earnings`) rendered transparently
+ * directly over the pinned collapsed header gradient.
+ */
+@Composable
+fun QuoteCompactStatsPill(
+    uiState: NewCarUiState,
+    modifier: Modifier = Modifier
+) {
+    QuoteMorphingStatsBar(
+        uiState = uiState,
+        collapseFraction = 1f,
+        modifier = modifier
+    )
+}
+
+/**
+ * Single continuous 3-stat bar that morphs from the expanded white `QuoteStatsCard`
+ * (`collapseFraction = 0f`) into the compact transparent gradient stats (`collapseFraction = 1f`)
+ * as it travels from the bottom of the hero into the pinned top bar.
+ */
+@Composable
+fun QuoteMorphingStatsBar(
+    uiState: NewCarUiState,
+    collapseFraction: Float,
+    modifier: Modifier = Modifier
+) {
+    val t = collapseFraction.coerceIn(0f, 1f)
+    // Keep white card solid while traveling (0% -> 55%), then dissolve (55% -> 85%)
+    val cardAlpha = (1f - ((t - 0.55f) / 0.30f)).coerceIn(0f, 1f)
+    // Flip text color from dark -> white (50% -> 85%) in sync with cardAlpha so contrast stays crisp
+    val textMorphT = ((t - 0.50f) / 0.35f).coerceIn(0f, 1f)
+
+    val animatedQuotesCount by animateIntAsState(
+        targetValue = uiState.totalQuotesCount,
+        animationSpec = tween(durationMillis = COUNT_UP_MILLIS),
+        label = "morphQuotesCount"
+    )
+    val animatedMinPremium by animateIntAsState(
+        targetValue = uiState.minPremium,
+        animationSpec = tween(durationMillis = COUNT_UP_MILLIS),
+        label = "morphMinPremium"
+    )
+    val animatedMaxEarnings by animateIntAsState(
+        targetValue = uiState.maxEarnings,
+        animationSpec = tween(durationMillis = COUNT_UP_MILLIS),
+        label = "morphMaxEarnings"
+    )
+
+    val valueColor = lerpColor(AppColors.Slate900, Color.White, textMorphT)
+    val labelColor = lerpColor(AppColors.Slate500, Color.White.copy(alpha = 0.80f), textMorphT)
+    val dividerColor = lerpColor(AppColors.Slate200, Color.White.copy(alpha = 0.28f), textMorphT)
+
+    val valueFontSize = lerpDp(20.dp, 14.5.dp, t).value.sp
+    val labelFontSize = lerpDp(12.dp, 10.dp, t).value.sp
+    val dividerHeight = lerpDp(34.dp, 24.dp, t)
+    val horizontalPad = lerpDp(14.dp, 4.dp, t)
+    val verticalPad = lerpDp(12.dp, 4.dp, t)
+    val coinSize = lerpDp(15.dp, 12.dp, t)
+    val earningsFontSize = lerpDp(14.dp, 12.dp, t).value.sp
+    val labelGap = lerpDp(2.dp, 0.dp, t)
+    val shape = RoundedCornerShape(16.dp)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (cardAlpha > 0.05f) {
+                    Modifier.shadow(
+                        elevation = (4f * cardAlpha).dp,
+                        shape = shape,
+                        spotColor = Color.Black.copy(alpha = 0.08f * cardAlpha)
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .clip(shape)
+            .background(AppColors.White.copy(alpha = cardAlpha))
+            .border(
+                width = 1.dp,
+                color = AppColors.Slate200.copy(alpha = cardAlpha),
+                shape = shape
+            )
+            .padding(horizontal = horizontalPad, vertical = verticalPad)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            // Column 1: Quotes
+            Column(
+                modifier = Modifier.weight(if (t > 0.5f) 0.85f else 1f),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = animatedQuotesCount.toString(),
+                    fontSize = valueFontSize,
+                    fontWeight = FontWeight.Bold,
+                    color = valueColor,
+                    maxLines = 1
+                )
+                if (labelGap > 0.dp) Spacer(modifier = Modifier.height(labelGap))
+                Text(
+                    text = "Quotes",
+                    fontSize = labelFontSize,
+                    fontWeight = FontWeight.Medium,
+                    color = labelColor,
+                    maxLines = 1
+                )
+            }
+
+            VerticalDivider(
+                modifier = Modifier.height(dividerHeight),
+                color = dividerColor,
+                thickness = 1.dp
+            )
+
+            // Column 2: Min. Premiums
+            Column(
+                modifier = Modifier.weight(1.25f),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "₹${MotorQuote.formatIndianCurrency(animatedMinPremium)}",
+                    fontSize = valueFontSize,
+                    fontWeight = FontWeight.Bold,
+                    color = valueColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (labelGap > 0.dp) Spacer(modifier = Modifier.height(labelGap))
+                Text(
+                    text = "Min. Premiums",
+                    fontSize = labelFontSize,
+                    fontWeight = FontWeight.Medium,
+                    color = labelColor,
+                    maxLines = 1
+                )
+            }
+
+            VerticalDivider(
+                modifier = Modifier.height(dividerHeight),
+                color = dividerColor,
+                thickness = 1.dp
+            )
+
+            // Column 3: Max. Earnings
+            Column(
+                modifier = Modifier.weight(1.25f),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Row(
+                    modifier = Modifier
+                        .background(
+                            color = Color(0xFFFEF3C7),
+                            shape = RoundedCornerShape(999.dp)
+                        )
+                        .padding(
+                            horizontal = lerpDp(8.dp, 6.dp, t),
+                            vertical = lerpDp(2.dp, 1.dp, t)
+                        ),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.img_gold_coin),
+                        contentDescription = "Earnings",
+                        modifier = Modifier.size(coinSize)
+                    )
+                    Spacer(modifier = Modifier.width(lerpDp(4.dp, 3.dp, t)))
+                    Text(
+                        text = MotorQuote.formatIndianCurrency(animatedMaxEarnings),
+                        fontSize = earningsFontSize,
+                        fontWeight = FontWeight.Bold,
+                        color = AppColors.Slate900,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (labelGap > 0.dp) Spacer(modifier = Modifier.height(labelGap))
+                Text(
+                    text = "Max. Earnings",
+                    fontSize = labelFontSize,
+                    fontWeight = FontWeight.Medium,
+                    color = labelColor,
+                    maxLines = 1
+                )
+            }
+        }
+
+        // Fades out when the first real plan arrives
+        val overlayAlpha by animateFloatAsState(
+            targetValue = if (uiState.isQuoteSummaryLoading) 1f else 0f,
+            animationSpec = tween(durationMillis = 300),
+            label = "morphSummaryLoadingOverlay"
+        )
+        if (overlayAlpha > 0f) {
+            SummaryLoadingOverlay(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clip(RoundedCornerShape(12.dp))
+                    .graphicsLayer { alpha = overlayAlpha }
+            )
+        }
+    }
+}
+
+/**
+ * Remaining summary controls & vehicle/Zextra/Vahan cards rendered inside the scrollable
+ * `LazyColumn` body beneath the collapsing stats header.
+ */
+@Composable
+fun QuoteSummaryBodyCard(
+    uiState: NewCarUiState,
+    onAction: (NewCarAction) -> Unit,
+    onNavigateToFilters: (FilterCategory) -> Unit,
+    modifier: Modifier = Modifier
+) {
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -105,132 +355,8 @@ fun QuoteSummaryCard(
                 .fillMaxWidth()
                 .padding(14.dp)
         ) {
-            // 1. 3-Stat Row: Quotes, Min. Premiums, Max. Earnings
-            // Numbers count up as polling binds more plans, so every increase is visible
-            val animatedQuotesCount by animateIntAsState(
-                targetValue = uiState.totalQuotesCount,
-                animationSpec = tween(durationMillis = COUNT_UP_MILLIS),
-                label = "quotesCount"
-            )
-            val animatedMinPremium by animateIntAsState(
-                targetValue = uiState.minPremium,
-                animationSpec = tween(durationMillis = COUNT_UP_MILLIS),
-                label = "minPremium"
-            )
-            // Stats always show (0 / ₹0 at first); while no plan is bound, a spinner overlays them
-            Box(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    // Column 1: Quotes
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = animatedQuotesCount.toString(),
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = AppColors.Slate900
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "Quotes",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = AppColors.Slate500
-                        )
-                    }
-
-                    VerticalDivider(
-                        modifier = Modifier.height(34.dp),
-                        color = AppColors.Slate200,
-                        thickness = 1.dp
-                    )
-
-                    // Column 2: Min. Premiums
-                    Column(
-                        modifier = Modifier.weight(1.3f),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = "₹${MotorQuote.formatIndianCurrency(animatedMinPremium)}",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = AppColors.Slate900
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "Min. Premiums",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = AppColors.Slate500
-                        )
-                    }
-
-                    VerticalDivider(
-                        modifier = Modifier.height(34.dp),
-                        color = AppColors.Slate200,
-                        thickness = 1.dp
-                    )
-
-                    // Column 3: Max. Earnings
-                    Column(
-                        modifier = Modifier.weight(1.3f),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .background(
-                                    color = Color(0xFFFEF3C7),
-                                    shape = RoundedCornerShape(999.dp)
-                                )
-                                .padding(horizontal = 8.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Image(
-                                painter = painterResource(R.drawable.img_gold_coin),
-                                contentDescription = "Earnings",
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = MotorQuote.formatIndianCurrency(uiState.maxEarnings),
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = AppColors.Slate900
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "Max. Earnings",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = AppColors.Slate500
-                        )
-                    }
-                }
-
-                // Fades out when the first real plan arrives
-                val overlayAlpha by animateFloatAsState(
-                    targetValue = if (uiState.isQuoteSummaryLoading) 1f else 0f,
-                    animationSpec = tween(durationMillis = 300),
-                    label = "summaryLoadingOverlay"
-                )
-                if (overlayAlpha > 0f) {
-                    SummaryLoadingOverlay(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .graphicsLayer { alpha = overlayAlpha }
-                    )
-                }
-            }
-
-            // 2. Featured Zextra Bundle Switch Card (Directly below stats row & above VahanDataCard)
+            // Featured Zextra Bundle Switch Card (above VahanDataCard)
             val isZextraSelected = uiState.cpaCoverageOption == CpaCoverageOption.ZEXTRA_SWITCH
-            Spacer(modifier = Modifier.height(12.dp))
             ZextraSwitchBannerCard(
                 isSelected = isZextraSelected,
                 onToggle = {
@@ -391,6 +517,30 @@ private fun QuoteSummaryCardPreview() {
         onAction = {},
         onNavigateToFilters = {}
     )
+}
+
+@Preview(name = "Pinned Header Transparent (Option 1)", showBackground = true)
+@Composable
+private fun PinnedHeaderComparisonPreview() {
+    val previewState = NewCarUiState(
+        quotes = com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteDefaults.generateDefaultQuotes()
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                androidx.compose.ui.graphics.Brush.linearGradient(
+                    colors = listOf(
+                        AppColors.MotorDefaultGradientStart,
+                        AppColors.MotorDefaultGradientMid,
+                        AppColors.MotorDefaultGradientEnd
+                    )
+                )
+            )
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+    ) {
+        QuoteCompactStatsPill(uiState = previewState)
+    }
 }
 
 /** Duration of the count-up when a summary number changes. */
