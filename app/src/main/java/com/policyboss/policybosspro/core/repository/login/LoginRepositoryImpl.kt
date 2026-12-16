@@ -9,6 +9,7 @@ import com.policyboss.policybosspro.feature.login.data.model.OtpLoginRequest
 import com.policyboss.policybosspro.feature.login.data.model.OtpLoginResponse
 import com.policyboss.policybosspro.feature.login.data.model.OtpUserMsg
 import com.policyboss.policybosspro.feature.login.data.model.OtpVerifyResponse
+import com.policyboss.policybosspro.feature.login.data.model.leadDashUrl
 import com.policyboss.policybosspro.utils.AppVersionProvider
 import com.policyboss.policybosspro.utils.DeviceIdProvider
 import com.policyboss.policybosspro.utils.IpAddressProvider
@@ -171,6 +172,7 @@ class LoginRepositoryImpl @Inject constructor(
 
                     userConstantDeferred.await().onSuccess { ucResp ->
                         if (ucResp.isSuccessful) {
+                            appDataManager.saveLeadDashUrl(ucResp.body()?.leadDashUrl())
                             Log.d("LoginRepo", "UserConstant sync successful")
                         }
                     }.onFailure { e ->

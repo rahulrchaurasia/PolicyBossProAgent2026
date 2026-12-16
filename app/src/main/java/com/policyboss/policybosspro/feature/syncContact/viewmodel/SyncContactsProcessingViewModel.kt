@@ -372,7 +372,7 @@ class SyncContactsProcessingViewModel @Inject constructor(
         viewModelScope.launch {
             val currentSsId = appDataManager.getSsId()
             appDataManager.setContactSyncCompleted(ssId = currentSsId, completed = true)
-            _uiEvent.send(SyncProcessingEvent.NavigateToHome)
+            _uiEvent.send(SyncProcessingEvent.NavigateToDashboard)
         }
     }
 

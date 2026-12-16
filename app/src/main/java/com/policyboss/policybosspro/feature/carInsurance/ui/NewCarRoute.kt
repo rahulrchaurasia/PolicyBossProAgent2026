@@ -29,6 +29,7 @@ fun NewCarRoute(
     carNumber: String? = null,
     isEditMode: Boolean = false,
     onCloseToHome: () -> Unit = onNavigateBack,
+    onOpenWebView: (url: String, title: String) -> Unit,
     viewModel: NewCarViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
@@ -58,6 +59,10 @@ fun NewCarRoute(
 
             is NewCarUiEvent.ShowSnackbar -> {
                 Toast.makeText(context, event.message, Toast.LENGTH_SHORT).show()
+            }
+
+            is NewCarUiEvent.OpenWebView -> {
+                onOpenWebView(event.url, event.title)
             }
 
             is NewCarUiEvent.OpenUrl -> {

@@ -39,6 +39,6 @@ object Constant {
     const val POLICYBOSS_HOME_TITLE = "PolicyBoss"
     const val FAQ_URL = "https://www.policyboss.com/faq"
     const val FAQ_TITLE = "Frequently Asked Questions"
-    const val TERMS_URL = "https://www.policyboss.com/terms-and-conditions"
-    const val TERMS_TITLE = "Terms & Conditions"
+    const val TERMS_URL = com.policyboss.policybosspro.core.constant.LegalUrls.TERMS_AND_CONDITIONS
+    const val TERMS_TITLE = com.policyboss.policybosspro.core.constant.LegalUrls.TERMS_AND_CONDITIONS_TITLE
 }

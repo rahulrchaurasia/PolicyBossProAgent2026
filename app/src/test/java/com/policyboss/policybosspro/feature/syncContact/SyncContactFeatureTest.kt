@@ -336,12 +336,12 @@ class SyncContactFeatureTest {
     fun testSyncProcessingActionsAndEvents() {
         val startAction = SyncProcessingAction.StartSync
         val completeAction = SyncProcessingAction.CompleteProfileClicked
-        val homeEvent = SyncProcessingEvent.NavigateToHome
+        val dashboardEvent = SyncProcessingEvent.NavigateToDashboard
         val errorEvent = SyncProcessingEvent.ShowError("Sync failed")
 
         assertEquals(SyncProcessingAction.StartSync, startAction)
         assertEquals(SyncProcessingAction.CompleteProfileClicked, completeAction)
-        assertEquals(SyncProcessingEvent.NavigateToHome, homeEvent)
+        assertEquals(SyncProcessingEvent.NavigateToDashboard, dashboardEvent)
         assertEquals("Sync failed", errorEvent.message)
     }
 }

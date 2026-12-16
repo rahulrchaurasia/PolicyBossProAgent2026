@@ -33,6 +33,7 @@ sealed interface SyncProcessingAction {
 }
 
 sealed interface SyncProcessingEvent {
-    data object NavigateToHome : SyncProcessingEvent
+    /** Sync finished: open the Sync Contact dashboard (it continues to Home). */
+    data object NavigateToDashboard : SyncProcessingEvent
     data class ShowError(val message: String) : SyncProcessingEvent
 }

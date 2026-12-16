@@ -21,6 +21,7 @@ import com.policyboss.policybosspro.feature.home.ui_home.HomeRoute
 import com.policyboss.policybosspro.feature.home.ui_Menu.MenuRoute
 import com.policyboss.policybosspro.feature.syncContact.ui.SyncContactsRoute
 import com.policyboss.policybosspro.feature.syncContact.ui.SyncProcessingRoute
+import com.policyboss.policybosspro.feature.syncContact.ui.dashboard.SyncContactDashboardRoute
 import com.policyboss.policybosspro.navigation.AppNavigator
 import com.policyboss.policybosspro.navigation.Dest
 import androidx.navigation.toRoute
@@ -133,6 +134,9 @@ fun NavGraphBuilder.homeGraph(
                     appNavigator.navigateTo(Dest.CarQuoteLoading) {
                         launchSingleTop = true
                     }
+                },
+                onOpenWebView = { url, title ->
+                    appNavigator.navigateTo(Dest.CommonWebView(url = url, title = title))
                 }
             )
         }
@@ -256,6 +260,9 @@ fun NavGraphBuilder.homeGraph(
                     appNavigator.navigateTo(Dest.CarQuoteLoading) {
                         launchSingleTop = true
                     }
+                },
+                onOpenWebView = { url, title ->
+                    appNavigator.navigateTo(Dest.CommonWebView(url = url, title = title))
                 }
             )
         }
@@ -375,7 +382,23 @@ fun NavGraphBuilder.homeGraph(
             popExitTransition = { NavigationAnimations.slideOutRight }
         ) {
             SyncProcessingRoute(
-                onNavigateToHome = {
+                onNavigateToDashboard = {
+                    appNavigator.navigateTo(Dest.SyncContactDashboard) {
+                        popUpTo<Dest.SyncContactProcess> { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        // From the Home sync banner: dashboard -> back to the existing Home, sync screens popped.
+        composable<Dest.SyncContactDashboard>(
+            enterTransition = { NavigationAnimations.slideInRight },
+            exitTransition = { NavigationAnimations.slideOutLeft },
+            popEnterTransition = { NavigationAnimations.slideInLeft },
+            popExitTransition = { NavigationAnimations.slideOutRight }
+        ) {
+            SyncContactDashboardRoute(
+                onContinueToHome = {
                     appNavigator.safePopBackToRoute(
                         destination = Dest.HomeGraph,
                         inclusive = false,

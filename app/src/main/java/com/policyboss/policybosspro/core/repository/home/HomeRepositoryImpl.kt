@@ -12,6 +12,7 @@ import com.policyboss.policybosspro.feature.home.model.home.TrustBulletPoint
 import com.policyboss.policybosspro.feature.home.model.menu.QuoteTabItem
 import com.policyboss.policybosspro.feature.login.data.api.LoginApi
 import com.policyboss.policybosspro.feature.login.data.model.UserConstantResponse
+import com.policyboss.policybosspro.feature.login.data.model.leadDashUrl
 import com.policyboss.policybosspro.utils.AppVersionProvider
 import com.policyboss.policybosspro.utils.DeviceIdProvider
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +52,7 @@ class HomeRepositoryImpl @Inject constructor(
             val response = loginApi.getUserConstant(requestBody)
             if (response.isSuccessful) {
                 val body = response.body()
+                appDataManager.saveLeadDashUrl(body?.leadDashUrl())
                 Log.d(TAG, "User constants fetched successfully: ${body?.message}")
                 body
             } else {

@@ -128,6 +128,10 @@ sealed class Dest {
 
     @Serializable
     data object SyncContactProcess : Dest()
+
+    /** Sync Contact dashboard WebView shown after sync, before Home. */
+    @Serializable
+    data object SyncContactDashboard : Dest()
     //endregion
 
 

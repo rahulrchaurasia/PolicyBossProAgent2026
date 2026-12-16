@@ -71,6 +71,7 @@ class AppDataManager @Inject constructor(
         private val KEY_RAW_HORIZON_JSON = stringPreferencesKey("key_raw_horizon_json")
         private val KEY_PENDING_HOME_TOUR = booleanPreferencesKey("key_pending_home_tour")
         private val KEY_HOME_TOUR_COMPLETED = booleanPreferencesKey("key_home_tour_completed")
+        private val KEY_LEAD_DASH_URL = stringPreferencesKey("key_lead_dash_url")
     }
 
     /**
@@ -386,6 +387,20 @@ class AppDataManager @Inject constructor(
     }
 
     // =========================================================================
+    // USER CONSTANT (user-constant-pb)
+    // =========================================================================
+
+    /** Sync Contact dashboard URL from user-constant-pb `MasterData.LeadDashUrl`; "" when not received yet. */
+    suspend fun getLeadDashUrl(): String = prefFlow.first()[KEY_LEAD_DASH_URL] ?: ""
+
+    /** Saves the server's `LeadDashUrl`. A blank value is ignored so a partial response keeps the last good URL. */
+    suspend fun saveLeadDashUrl(url: String?) {
+        val clean = url?.trim().orEmpty()
+        if (clean.isBlank()) return
+        dataStore.edit { pref -> pref[KEY_LEAD_DASH_URL] = clean }
+    }
+
+    // =========================================================================
     // 5. SESSION MANAGEMENT & CLEAR
     // =========================================================================
 
@@ -410,6 +425,7 @@ class AppDataManager @Inject constructor(
             pref.remove(KEY_USER_DESIGNATION)
             pref.remove(KEY_USER_ADDRESS)
             pref.remove(KEY_PENDING_HOME_TOUR)
+            pref.remove(KEY_LEAD_DASH_URL)
 
             val syncKeys = pref.asMap().keys.filter { it.name.startsWith("key_is_contact_sync_completed_") }
             syncKeys.forEach { key ->

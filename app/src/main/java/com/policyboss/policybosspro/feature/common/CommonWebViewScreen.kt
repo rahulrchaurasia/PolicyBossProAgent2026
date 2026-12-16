@@ -51,7 +51,8 @@ fun CommonWebViewScreen(
     url: String,
     title: String,
     onNavigateBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    bottomBar: @Composable () -> Unit = {}
 ) {
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var progress by remember { mutableFloatStateOf(0f) }
@@ -67,6 +68,7 @@ fun CommonWebViewScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        bottomBar = bottomBar,
         topBar = {
             Column(modifier = Modifier.fillMaxWidth().background(Color.White)) {
                 TopAppBar(

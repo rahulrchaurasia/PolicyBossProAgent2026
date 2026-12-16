@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -111,27 +112,31 @@ fun NewCarScreen(
                     .padding(top = statusBarPadding)
                     .padding(bottom = 6.dp)
             ) {
-                // Top App Bar with Back Button
+                // Top App Bar: back button with the header title right beside it
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                        .padding(start = 8.dp, end = 20.dp, top = 2.dp, bottom = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     AppBackButton(
                         onClick = { onAction(NewCarAction.OnBackClick) },
                         tint = AppColors.TextPrimary
                     )
-                }
 
-                // Header Title
-                Text(
-                    text = uiState.headerTitle,
-                    style = MaterialTheme.typography.titleLargeBold,
-                    fontSize = 21.sp,
-                    color = AppColors.TextPrimary,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp)
-                )
+                    Text(
+                        text = uiState.headerTitle,
+                        style = MaterialTheme.typography.titleLargeBold,
+                        fontSize = 21.sp,
+                        color = AppColors.TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        // Pull the title into the back button's empty touch padding so they read as one unit
+                        modifier = Modifier
+                            .weight(1f)
+                            .offset(x = (-8).dp)
+                    )
+                }
             }
         },
         bottomBar = {

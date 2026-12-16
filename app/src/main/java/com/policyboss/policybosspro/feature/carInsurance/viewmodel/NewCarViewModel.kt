@@ -1,5 +1,6 @@
 package com.policyboss.policybosspro.feature.carInsurance.viewmodel
 
+import com.policyboss.policybosspro.core.constant.LegalUrls
 import com.policyboss.policybosspro.feature.carInsurance.model.QuotesUpdatedNotice
 import kotlinx.coroutines.delay
 import kotlin.time.TimeMark
@@ -932,7 +933,12 @@ class NewCarViewModel @Inject constructor(
             }
 
             is NewCarAction.OnNoticeForConsentClick -> {
-                sendFormEvent(NewCarUiEvent.OpenUrl("https://www.policyboss.com/consent"))
+                sendFormEvent(
+                    NewCarUiEvent.OpenWebView(
+                        url = LegalUrls.NOTICE_FOR_CONSENT,
+                        title = LegalUrls.NOTICE_FOR_CONSENT_TITLE
+                    )
+                )
             }
 
             is NewCarAction.OnBackClick -> {

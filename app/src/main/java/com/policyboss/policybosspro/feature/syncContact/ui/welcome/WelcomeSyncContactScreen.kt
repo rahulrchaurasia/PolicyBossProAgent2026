@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.policyboss.policybosspro.R
+import com.policyboss.policybosspro.core.constant.LegalUrls
 import com.policyboss.policybosspro.core.constant.SyncContactUrls
 import com.policyboss.policybosspro.feature.syncContact.viewmodel.WelcomeSyncContactEvent
 import com.policyboss.policybosspro.feature.syncContact.viewmodel.WelcomeSyncContactUiState
@@ -77,6 +78,7 @@ import kotlinx.coroutines.launch
 fun WelcomeSyncContactRoute(
     onNavigateToMainSyncContact: () -> Unit,
     onBackClick: () -> Unit,
+    onOpenWebView: (url: String, title: String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: WelcomeSyncContactViewModel = hiltViewModel()
 ) {
@@ -112,10 +114,15 @@ fun WelcomeSyncContactRoute(
             viewModel.saveAgreements(sms, call)
         },
         onOpenUrl = { url ->
-            try {
-                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                context.startActivity(intent)
-            } catch (_: Exception) {}
+            if (url == LegalUrls.TERMS_AND_CONDITIONS) {
+                // Terms open inside the app
+                onOpenWebView(url, LegalUrls.TERMS_AND_CONDITIONS_TITLE)
+            } else {
+                try {
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                    context.startActivity(intent)
+                } catch (_: Exception) {}
+            }
         },
         onOpenSettings = {
             context.openAppSettings()

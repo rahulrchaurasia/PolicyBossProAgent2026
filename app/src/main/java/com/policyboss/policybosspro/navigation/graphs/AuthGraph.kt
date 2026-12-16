@@ -5,6 +5,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.navigation
 import androidx.navigation.toRoute
+import com.policyboss.policybosspro.feature.common.CommonWebViewScreen
 import com.policyboss.policybosspro.feature.login.ui.CreateAccountScreen
 import com.policyboss.policybosspro.anim.NavigationAnimations
 import com.policyboss.policybosspro.feature.login.ui.LoginScreen
@@ -13,6 +14,7 @@ import com.policyboss.policybosspro.feature.login.viewmodel.LoginViewModel
 import com.policyboss.policybosspro.feature.register.ui.RegisterScreen
 import com.policyboss.policybosspro.feature.syncContact.ui.SyncContactsRoute
 import com.policyboss.policybosspro.feature.syncContact.ui.SyncProcessingRoute
+import com.policyboss.policybosspro.feature.syncContact.ui.dashboard.SyncContactDashboardRoute
 import com.policyboss.policybosspro.feature.syncContact.ui.welcome.WelcomeSyncContactRoute
 
 import com.policyboss.policybosspro.feature.onboarding.ui.OnboardingPagerScreen
@@ -161,6 +163,26 @@ fun NavGraphBuilder.authGraph(
                 },
                 onBackClick = {
                     navigator.navigateBack()
+                },
+                onOpenWebView = { url, title ->
+                    navigator.navigateTo(Dest.CommonWebView(url = url, title = title))
+                }
+            )
+        }
+
+        // Auth flow copy of the common WebView (Home graph has its own), e.g. Terms & Conditions.
+        composable<Dest.CommonWebView>(
+            enterTransition = { NavigationAnimations.slideInRight },
+            exitTransition = { NavigationAnimations.slideOutLeft },
+            popEnterTransition = { NavigationAnimations.slideInLeft },
+            popExitTransition = { NavigationAnimations.slideOutRight }
+        ) { backStackEntry ->
+            val route = backStackEntry.toRoute<Dest.CommonWebView>()
+            CommonWebViewScreen(
+                url = route.url,
+                title = route.title,
+                onNavigateBack = {
+                    navigator.navigateBack()
                 }
             )
         }
@@ -188,7 +210,23 @@ fun NavGraphBuilder.authGraph(
             popExitTransition = { NavigationAnimations.slideOutRight }
         ) {
             SyncProcessingRoute(
-                onNavigateToHome = {
+                onNavigateToDashboard = {
+                    navigator.navigateTo(Dest.SyncContactDashboard) {
+                        popUpTo<Dest.SyncContactProcess> { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        // Registration flow: dashboard -> Home with the whole auth/sync back stack cleared.
+        composable<Dest.SyncContactDashboard>(
+            enterTransition = { NavigationAnimations.slideInRight },
+            exitTransition = { NavigationAnimations.slideOutLeft },
+            popEnterTransition = { NavigationAnimations.slideInLeft },
+            popExitTransition = { NavigationAnimations.slideOutRight }
+        ) {
+            SyncContactDashboardRoute(
+                onContinueToHome = {
                     navigator.navigateToHome()
                 }
             )

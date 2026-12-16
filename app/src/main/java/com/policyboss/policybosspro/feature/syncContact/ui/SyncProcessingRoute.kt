@@ -13,7 +13,7 @@ import com.policyboss.policybosspro.feature.syncContact.viewmodel.SyncContactsPr
 
 @Composable
 fun SyncProcessingRoute(
-    onNavigateToHome: () -> Unit,
+    onNavigateToDashboard: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SyncContactsProcessingViewModel = hiltViewModel()
 ) {
@@ -27,8 +27,8 @@ fun SyncProcessingRoute(
     LaunchedEffect(Unit) {
         viewModel.uiEvent.collect { event ->
             when (event) {
-                is SyncProcessingEvent.NavigateToHome -> {
-                    onNavigateToHome()
+                is SyncProcessingEvent.NavigateToDashboard -> {
+                    onNavigateToDashboard()
                 }
                 is SyncProcessingEvent.ShowError -> {
                     // Handle error if needed

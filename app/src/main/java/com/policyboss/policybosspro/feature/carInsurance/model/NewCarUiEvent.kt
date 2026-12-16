@@ -9,6 +9,9 @@ sealed interface NewCarUiEvent {
     data object NavigateToCompareQuotes : NewCarUiEvent
     data class ShowSnackbar(val message: String) : NewCarUiEvent
     data class OpenUrl(val url: String) : NewCarUiEvent
+
+    /** Opens [url] inside the app in the common WebView screen. */
+    data class OpenWebView(val url: String, val title: String) : NewCarUiEvent
     data class ShareText(val text: String) : NewCarUiEvent
     data object RequestShareComparePdf : NewCarUiEvent
     data class RequestShareSingleQuotePdf(val quote: MotorQuote) : NewCarUiEvent
