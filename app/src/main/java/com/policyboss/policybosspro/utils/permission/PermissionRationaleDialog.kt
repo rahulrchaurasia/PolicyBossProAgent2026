@@ -9,29 +9,24 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
 
 @Composable
 fun PermissionRationaleDialog(
     title: String,
     description: String,
-    onDismiss: () -> Unit
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    confirmText: String = "Allow"
 ) {
-    val context = LocalContext.current
-
+    // Rationale = the user denied once but can still be asked: confirm re-requests the
+    // permission. Settings is only for permanent denial (see PermissionSettingsDialog).
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(text = title) },
         text = { Text(text = description) },
         confirmButton = {
-            TextButton(
-                onClick = {
-                    onDismiss()
-                    // 🚀 Automatically opens your app's settings page
-                    openAppSettings(context) // 🚀 Much cleaner!
-                }
-            ) {
-                Text("Open Settings")
+            TextButton(onClick = onConfirm) {
+                Text(confirmText)
             }
         },
         dismissButton = {

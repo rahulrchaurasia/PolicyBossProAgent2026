@@ -24,6 +24,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.policyboss.policybosspro.feature.syncContact.model.SyncContactsAction
 import com.policyboss.policybosspro.feature.syncContact.model.SyncContactsEvent
 import com.policyboss.policybosspro.feature.syncContact.viewmodel.SyncContactsViewModel
+import com.policyboss.policybosspro.utils.permission.PermissionPrefs
 import com.policyboss.policybosspro.utils.permission.PermissionRationaleDialog
 import com.policyboss.policybosspro.utils.permission.PermissionSettingsDialog
 import com.policyboss.policybosspro.utils.permission.na.AppPermissionManager
@@ -45,38 +46,57 @@ fun SyncContactsRoute(
     var showRationaleDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
 
+    // Whether any of the permissions being requested had been asked for before this launch.
+    // A denial with no rationale afterwards then means Android has blocked the request.
+    var askedBeforeLaunch by remember { mutableStateOf(false) }
+
     // Reusing the existing AppPermissionManager configuration
     val requiredPermissions = remember {
         AppPermissionManager.contactsAndCallLog
     }
 
-    fun hasAllRequiredPermissions(): Boolean {
-        return requiredPermissions.all { perm ->
-            ContextCompat.checkSelfPermission(context, perm) == PackageManager.PERMISSION_GRANTED
+    fun missingPermissions(): Array<String> = requiredPermissions.filter { perm ->
+        ContextCompat.checkSelfPermission(context, perm) != PackageManager.PERMISSION_GRANTED
+    }.toTypedArray()
+
+    fun hasAllRequiredPermissions(): Boolean = missingPermissions().isEmpty()
+
+    // true = denied before, but Android still lets us ask again
+    fun shouldShowRationale(permissions: Array<String>): Boolean =
+        activity != null && permissions.any { perm ->
+            ActivityCompat.shouldShowRequestPermissionRationale(activity, perm)
         }
-    }
 
     // 1. Android Runtime Permission Launcher for Multiple Permissions
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissionsMap ->
-        val allGranted = permissionsMap.values.isNotEmpty() && permissionsMap.values.all { it }
-        if (allGranted) {
-            showRationaleDialog = false
-            showSettingsDialog = false
-            viewModel.onPermissionGranted()
-        } else {
-            // Check if any denied permission is permanently denied
-            val anyPermanentlyDenied = permissionsMap.entries.any { (perm, isGranted) ->
-                !isGranted && activity != null && !ActivityCompat.shouldShowRequestPermissionRationale(activity, perm)
+    ) { _ ->
+        // Re-read the real state: the result map only holds the permissions just requested.
+        val denied = missingPermissions()
+        when {
+            denied.isEmpty() -> {
+                showRationaleDialog = false
+                showSettingsDialog = false
+                viewModel.onPermissionGranted()
             }
-
-            if (anyPermanentlyDenied) {
-                showSettingsDialog = true
-            } else {
-                showRationaleDialog = true
-            }
+            // Soft denial: explain why, and let the user ask again
+            shouldShowRationale(denied) -> showRationaleDialog = true
+            // Asked before and no rationale now: Android blocked it, only Settings can fix it
+            askedBeforeLaunch -> showSettingsDialog = true
+            // First-ever request closed with Back/outside tap: not a denial yet
+            else -> showRationaleDialog = true
         }
+    }
+
+    fun requestMissingPermissions() {
+        val missing = missingPermissions()
+        if (missing.isEmpty()) {
+            viewModel.onPermissionGranted()
+            return
+        }
+        askedBeforeLaunch = missing.any { PermissionPrefs.wasAsked(context, it) }
+        PermissionPrefs.markAsked(context, missing)
+        permissionLauncher.launch(missing)
     }
 
     // 2. Recheck permissions on screen resume (e.g. after returning from Settings)
@@ -100,10 +120,13 @@ fun SyncContactsRoute(
         viewModel.uiEvent.collect { event ->
             when (event) {
                 is SyncContactsEvent.RequestContactPermission -> {
-                    if (hasAllRequiredPermissions()) {
-                        viewModel.onPermissionGranted()
-                    } else {
-                        permissionLauncher.launch(requiredPermissions)
+                    when {
+                        hasAllRequiredPermissions() -> viewModel.onPermissionGranted()
+                        // Denied earlier: explain first, then ask from the dialog
+                        shouldShowRationale(missingPermissions()) -> showRationaleDialog = true
+                        // Never asked, or blocked: a blocked request returns at once and
+                        // the launcher result opens the Settings dialog
+                        else -> requestMissingPermissions()
                     }
                 }
                 is SyncContactsEvent.NavigateNext -> {
@@ -130,6 +153,10 @@ fun SyncContactsRoute(
         PermissionRationaleDialog(
             title = "Permissions Required",
             description = "To calculate your earning potential, sync your network, and earn rewards, please grant Contact and Call Log permissions.",
+            onConfirm = {
+                showRationaleDialog = false
+                requestMissingPermissions()
+            },
             onDismiss = { showRationaleDialog = false }
         )
     }
