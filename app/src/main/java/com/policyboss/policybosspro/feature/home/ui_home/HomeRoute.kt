@@ -12,6 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.policyboss.policybosspro.feature.bikeInsurance.component.BikeNoRegistrationBottomSheet
+import com.policyboss.policybosspro.feature.bikeInsurance.model.BikeEntryMode
 import com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode
 import com.policyboss.policybosspro.feature.home.component.home.bottomsheet.RenewPolicyBottomSheet
 import com.policyboss.policybosspro.feature.home.component.home.bottomsheet.SyncIncentiveBottomSheet
@@ -26,8 +28,10 @@ fun HomeRoute(
     contentPadding: PaddingValues,
     onNavigateToProfile: () -> Unit,
     onGetQuoteClick: (String) -> Unit,
+    onGetBikeQuoteClick: (String) -> Unit = {},
     onNavigateToMenu: () -> Unit,
     onNavigateToNewCar: (CarEntryMode) -> Unit = {},
+    onNavigateToNewBike: (BikeEntryMode) -> Unit = {},
     onNavigateToSyncContact: () -> Unit = {},
     onNavigateToWebView: (url: String, title: String) -> Unit = { _, _ -> },
     viewModel: HomeViewModel = hiltViewModel()
@@ -41,6 +45,10 @@ fun HomeRoute(
             when (event) {
                 is HomeUiEvent.NavigateToCarQuotes -> {
                     onGetQuoteClick(event.registrationNumber)
+                }
+
+                is HomeUiEvent.NavigateToBikeQuotes -> {
+                    onGetBikeQuoteClick(event.registrationNumber)
                 }
 
                 is HomeUiEvent.ShowSnackbar -> {
@@ -149,15 +157,28 @@ fun HomeRoute(
 
     // No Registration Bottom Sheet
     if (uiState.showNoRegistrationBottomSheet) {
-        com.policyboss.policybosspro.feature.carInsurance.component.NoRegistrationBottomSheet(
-            onDismiss = {
-                viewModel.onAction(HomeAction.OnDismissNoRegistrationBottomSheet)
-            },
-            onOptionSelected = { entryMode ->
-                viewModel.onAction(HomeAction.OnDismissNoRegistrationBottomSheet)
-                onNavigateToNewCar(entryMode)
-            }
-        )
+        val isBikeTab = uiState.selectedQuoteTab.uppercase() in setOf("TW", "TWO WHEELER", "TWO-WHEELER", "BIKE")
+        if (isBikeTab) {
+            BikeNoRegistrationBottomSheet(
+                onDismiss = {
+                    viewModel.onAction(HomeAction.OnDismissNoRegistrationBottomSheet)
+                },
+                onOptionSelected = { entryMode ->
+                    viewModel.onAction(HomeAction.OnDismissNoRegistrationBottomSheet)
+                    onNavigateToNewBike(entryMode)
+                }
+            )
+        } else {
+            com.policyboss.policybosspro.feature.carInsurance.component.NoRegistrationBottomSheet(
+                onDismiss = {
+                    viewModel.onAction(HomeAction.OnDismissNoRegistrationBottomSheet)
+                },
+                onOptionSelected = { entryMode ->
+                    viewModel.onAction(HomeAction.OnDismissNoRegistrationBottomSheet)
+                    onNavigateToNewCar(entryMode)
+                }
+            )
+        }
     }
 
     // Figma Sync Incentive Bottom Sheet

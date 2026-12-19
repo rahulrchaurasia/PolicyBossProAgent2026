@@ -8,6 +8,7 @@ import com.policyboss.policybosspro.core.network.NetworkConnectivityObserver
 import com.policyboss.policybosspro.core.network.NetworkConstants
 import com.policyboss.policybosspro.core.network.PremiumInitiateFileLoggerInterceptor
 import com.policyboss.policybosspro.core.network.QuoteRequestIdentityInterceptor
+import com.policyboss.policybosspro.feature.bikeInsurance.data.api.BikeInsuranceApi
 import com.policyboss.policybosspro.feature.carInsurance.data.api.CarInsuranceApi
 import com.policyboss.policybosspro.feature.login.data.api.LoginApi
 import com.policyboss.policybosspro.feature.register.data.api.RegisterApi
@@ -95,6 +96,12 @@ object NetworkModule {
     @Singleton
     fun provideCarInsuranceApi(retrofit: Retrofit): CarInsuranceApi {
         return retrofit.create(CarInsuranceApi::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun provideBikeInsuranceApi(retrofit: Retrofit): BikeInsuranceApi {
+        return retrofit.create(BikeInsuranceApi::class.java)
     }
 
     @Provides

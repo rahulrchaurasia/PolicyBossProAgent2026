@@ -66,6 +66,7 @@ sealed interface HomeUiEvent {
     // Navigation events triggered by business logic success
     object NavigateToPrivilegeSuccess : HomeUiEvent
     data class NavigateToCarQuotes(val registrationNumber: String) : HomeUiEvent
+    data class NavigateToBikeQuotes(val registrationNumber: String) : HomeUiEvent
 
 //    data object ShowPolicyBottomSheet : HomeUiEvent
 //

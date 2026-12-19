@@ -336,8 +336,8 @@ class HomeViewModel @Inject constructor(
                     "CAR" -> {
                         sendEvent(HomeUiEvent.NavigateToCarQuotes(regNo))
                     }
-                    "TW", "TWO WHEELER", "TWO-WHEELER" -> {
-                        sendEvent(HomeUiEvent.ShowSnackbar("Two-wheeler insurance quotes coming soon for $regNo"))
+                    "TW", "TWO WHEELER", "TWO-WHEELER", "BIKE" -> {
+                        sendEvent(HomeUiEvent.NavigateToBikeQuotes(regNo))
                     }
                     "CV", "COMMERCIAL VEHICLE" -> {
                         sendEvent(HomeUiEvent.ShowSnackbar("Fetching quotes for $regNo ($tab)"))
