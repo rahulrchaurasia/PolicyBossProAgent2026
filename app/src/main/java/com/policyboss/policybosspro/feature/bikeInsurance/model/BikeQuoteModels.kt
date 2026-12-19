@@ -131,7 +131,9 @@ data class BikeBreakupSnapshot(
 data class BikeAlacartePriceBase(
     val netPremium: Double,
     val serviceTax: Double,
-    val addonPrices: Map<String, Double>
+    val addonPrices: Map<String, Double>,
+    /** Add-on IDs whose price is already baked into [netPremium] by the insurer API (e.g. Shriram Legal Assistance). */
+    val includedAddonIds: Set<String> = emptySet()
 )
 
 @Immutable
@@ -153,8 +155,15 @@ data class BikeBuffetSelection(
 
 fun BikeQuote.withAlacarteAddons(selectedAddOnIds: Set<String>): BikeQuote {
     val base = alacarteBase ?: return this
-    val addonTotal = base.addonPrices.filterKeys { it in selectedAddOnIds }.values.sum()
-    if (addonTotal <= 0.0) return this
+    val addonTotal = base.addonPrices
+        .filterKeys { it in selectedAddOnIds && it !in base.includedAddonIds }
+        .values
+        .sum()
+    val displayAddonTotal = base.addonPrices
+        .filterKeys { it in selectedAddOnIds }
+        .values
+        .sum()
+    if (addonTotal <= 0.0 && displayAddonTotal <= 0.0) return this
 
     val bundleNet = breakupSnapshot?.bundleNetPremium ?: 0
     val bundleTax = breakupSnapshot?.bundleServiceTax ?: 0
@@ -163,7 +172,7 @@ fun BikeQuote.withAlacarteAddons(selectedAddOnIds: Set<String>): BikeQuote {
     return copy(
         netPremium = net,
         breakupSnapshot = breakupSnapshot?.copy(
-            addonTotalPremium = addonTotal.roundToInt(),
+            addonTotalPremium = displayAddonTotal.roundToInt(),
             netPremium = net + bundleNet,
             serviceTax = tax + bundleTax,
             finalPremium = (net + bundleNet) + (tax + bundleTax)

@@ -309,7 +309,28 @@ private fun BikeInsurerPremiumDto.parseBikeAlacartePrices(): Map<String, Double>
 private fun BikeInsurerPremiumDto.toBikeAlacarteBase(): BikeAlacartePriceBase? {
     val net = premiumBreakup?.netPremium ?: return null
     val tax = premiumBreakup.serviceTax ?: return null
-    return BikeAlacartePriceBase(netPremium = net, serviceTax = tax, addonPrices = parseBikeAlacartePrices())
+    val addonPrices = parseBikeAlacartePrices()
+    val od = premiumBreakup.ownDamage["od_final_premium"].toDoubleOrZero()
+    val tp = premiumBreakup.liability["tp_final_premium"].toDoubleOrZero()
+    val includedAddonIds = if (od > 0.0 || tp > 0.0) {
+        val bakedDiff = net - (od + tp)
+        if (bakedDiff > 1.0) {
+            addonPrices.entries
+                .firstOrNull { (_, price) -> kotlin.math.abs(price - bakedDiff) <= 2.0 }
+                ?.let { setOf(it.key) }
+                .orEmpty()
+        } else {
+            emptySet()
+        }
+    } else {
+        emptySet()
+    }
+    return BikeAlacartePriceBase(
+        netPremium = net,
+        serviceTax = tax,
+        addonPrices = addonPrices,
+        includedAddonIds = includedAddonIds
+    )
 }
 
 private fun BikeInsurerPremiumDto.toBikeBuffetPlans(): List<BikeBuffetPlan> = planList.map { plan ->
@@ -372,7 +393,9 @@ private fun parseBikeAdditionalCoverPrices(
 private fun JsonElement?.toYesBoolean(): Boolean =
     (this as? JsonPrimitive)?.content?.trim()?.equals("yes", ignoreCase = true) == true
 
-private fun JsonElement?.toIntOrZero(): Int {
-    val primitive = this as? JsonPrimitive ?: return 0
-    return (primitive.doubleOrNull ?: primitive.content.trim().toDoubleOrNull())?.roundToInt() ?: 0
+private fun JsonElement?.toDoubleOrZero(): Double {
+    val primitive = this as? JsonPrimitive ?: return 0.0
+    return primitive.doubleOrNull ?: primitive.content.trim().toDoubleOrNull() ?: 0.0
 }
+
+private fun JsonElement?.toIntOrZero(): Int = toDoubleOrZero().roundToInt()

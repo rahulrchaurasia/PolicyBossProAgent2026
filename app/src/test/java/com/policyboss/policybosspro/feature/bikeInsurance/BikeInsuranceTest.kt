@@ -427,12 +427,13 @@ class BikeInsuranceTest {
         vm.onAction(BikeAction.OnUpdateDraftElectricalAccessories("6000"))
         assertTrue(vm.uiState.value.draftQuoteFilter.isElectricalValid)
 
-        // Policy breakup includes Bike occupant liability & PA + Zero Dep addon N/A when unselected
+        // Policy breakup matches Sections I-IV + Taxes structure
         val quote = vm.uiState.value.quotes.single()
         val breakup = BikePolicyBreakupDetails.fromQuote(quote, vm.uiState.value)
-        assertTrue(breakup.thirdPartyGroup.items.any { it.label == "Legal Liability For Occupants" && it.amount == 250 })
-        assertTrue(breakup.thirdPartyGroup.items.any { it.label == "PA Cover for Occupants" && it.amount == 280 })
-        assertNull(breakup.addonGroup)
+        assertTrue(breakup.sectionII.rows.any { it.label == "Legal Liability to Occupants / Pillion Rider" && it.amount == 250 })
+        assertTrue(breakup.sectionIII.rows.any { it.label == "III (ii) PA Cover for Occupants / Pillion Rider" && it.amount == 280 })
+        assertTrue(breakup.sectionIII.rows.any { it.label == "III (i) Mandatory Personal Accident Cover For Owner-Insured" && it.amount == 360 })
+        assertTrue(breakup.sectionIV?.rows?.any { it.label == "Zero Depreciation" && it.amount == 667 } == true)
 
         // Selecting Zero Dep add-on saves add-ons via save_user_data and updates card/breakup
         vm.onAction(BikeAction.OnToggleDraftAddOn(BikeQuoteFilterData.ZERO_DEP_ADDON_ID))
@@ -529,9 +530,9 @@ class BikeInsuranceTest {
             selectedCompareQuoteIds = setOf(quote.id)
         )
         val breakup = BikePolicyBreakupDetails.fromQuote(quote, uiState)
-        assertEquals(200, breakup.bundleGroup?.totalAmount)
+        assertEquals(200, breakup.bundleSection?.totalAmount)
         assertEquals(1714, breakup.netPremium)
-        assertEquals(309, breakup.taxesGroup.totalAmount)
+        assertEquals(309, breakup.taxesSection.totalAmount)
         assertEquals(2023, breakup.finalPremium)
 
         val compare = BikeCompareQuotesMapper.map(listOf(quote), uiState)

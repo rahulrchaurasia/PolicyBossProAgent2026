@@ -140,7 +140,7 @@ object BikeQuoteFilterData {
     const val LEGAL_ASSISTANCE_ADDON_ID = "addon_legal_assistance_cover"
 
     /**
-     * Exact 7 Bike add-ons captured from the web "Addons: Select Addons" list in display order.
+     * Exact 7 Bike add-ons matching PolicyBoss Two-Wheeler web quote card display order.
      */
     val addOnItems: List<AddOnFilterItem> = listOf(
         AddOnFilterItem(
@@ -156,18 +156,6 @@ object BikeQuoteFilterData {
             category = "Repairs & Wear"
         ),
         AddOnFilterItem(
-            id = INVOICE_ADDON_ID,
-            title = "Invoice Cover",
-            description = "Return to invoice cover pays original on-road price on total loss or theft.",
-            category = "Protection"
-        ),
-        AddOnFilterItem(
-            id = HYDROSTATIC_ADDON_ID,
-            title = "Hydrostatic Lock",
-            description = "Covers engine damage caused by water ingress or hydrostatic lock.",
-            category = "Engine/Mechanical"
-        ),
-        AddOnFilterItem(
             id = ENGINE_ADDON_ID,
             title = "Engine Protection",
             description = "Covers consequential damage to internal engine and gearbox parts.",
@@ -178,6 +166,18 @@ object BikeQuoteFilterData {
             title = "Consumables",
             description = "Covers engine oil, nuts, bolts, washers, and other consumables during repairs.",
             category = "Repairs & Wear"
+        ),
+        AddOnFilterItem(
+            id = INVOICE_ADDON_ID,
+            title = "Invoice Cover",
+            description = "Return to invoice cover pays original on-road price on total loss or theft.",
+            category = "Protection"
+        ),
+        AddOnFilterItem(
+            id = HYDROSTATIC_ADDON_ID,
+            title = "Hydrostatic Lock",
+            description = "Covers engine damage caused by water ingress or hydrostatic lock.",
+            category = "Engine/Mechanical"
         ),
         AddOnFilterItem(
             id = LEGAL_ASSISTANCE_ADDON_ID,
