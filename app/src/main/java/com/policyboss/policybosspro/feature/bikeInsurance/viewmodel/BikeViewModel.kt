@@ -373,7 +373,6 @@ class BikeViewModel @Inject constructor(
             }
 
             is BikeAction.OnPolicyTypeSelected -> handlePolicyTypeSelected(action.displayName)
-            is BikeAction.OnDismissSaodAlert -> _uiState.update { it.copy(showSaodAlertDialog = false) }
 
             is BikeAction.OnExistingPolicyToggle -> {
                 _uiState.update {
@@ -698,7 +697,6 @@ class BikeViewModel @Inject constructor(
     private fun handlePolicyTypeSelected(displayName: String) {
         val current = _uiState.value
         val nextPolicyType = BikePolicyType.fromDisplayName(displayName, isNewBike = current.isNewBike)
-        val shouldShowSaod = nextPolicyType.isOdOnly && !current.policyType.isOdOnly
         val nextCpa = when {
             current.isCompany -> BikeCpaOption.NO_CPA
             nextPolicyType.isTpOnly -> BikeCpaOption.ZEXTRA_SWITCH
@@ -719,7 +717,6 @@ class BikeViewModel @Inject constructor(
                 selectedPolicyType = nextPolicyType.displayName,
                 pincode = if (shouldClearPincode) "" else s.pincode,
                 pincodeError = if (shouldClearPincode) null else s.pincodeError,
-                showSaodAlertDialog = shouldShowSaod,
                 cpaOption = nextCpa,
                 draftQuoteFilter = sanitizedDraft,
                 appliedQuoteFilter = sanitizedDraft

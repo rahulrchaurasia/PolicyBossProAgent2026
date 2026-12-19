@@ -71,7 +71,6 @@ data class BikeUiState(
     val policyType: BikePolicyType = BikePolicyType.COMPREHENSIVE,
     val selectedPolicyType: String = BikePolicyType.COMPREHENSIVE.displayName,
     val policyTypeOptions: List<String> = BikeInsuranceData.renewBikePolicyTypes,
-    val showSaodAlertDialog: Boolean = false,
 
     // Existing Policy Section
     val hasExistingPolicy: Boolean = true,

@@ -57,10 +57,6 @@ object BikeInsuranceData {
         CarVariantItem("50034", "RS 200", "PETROL", modelId = "943", fuelId = "1", cubicCapacity = "199", seatingCapacity = "2")
     )
 
-    const val SAOD_ALERT_TITLE = "Standalone OD Note"
-    const val SAOD_ALERT_MESSAGE =
-        "Note : For taking/renewing SAOD Motor Insurance, please check your vehicle has a valid Liability Only Motor Insurance Policy and also ensure that proposed vehicle is covered under a valid Liability only policy during proposed insurance period."
-
     const val PA_DISCLAIMER_NOTE =
         "NOTE - CPA Owner Driver PA Cover is mandatory unless the customer already holds a valid PA cover of INR 15 lakhs (or such other amount as may be specified from time to time by IRDAI) or does not hold a valid driving license"
 }

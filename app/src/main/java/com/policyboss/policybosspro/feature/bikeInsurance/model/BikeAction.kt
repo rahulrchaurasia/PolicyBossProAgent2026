@@ -30,7 +30,6 @@ sealed interface BikeAction {
     // Ownership & Policy Type
     data class OnOwnershipSelected(val type: OwnershipType) : BikeAction
     data class OnPolicyTypeSelected(val displayName: String) : BikeAction
-    data object OnDismissSaodAlert : BikeAction
 
     // Existing Policy & Insurers
     data class OnExistingPolicyToggle(val hasExisting: Boolean) : BikeAction

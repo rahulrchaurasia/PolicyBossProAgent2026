@@ -386,15 +386,13 @@ class BikeInsuranceTest {
         assertFalse(initial.shouldShowExistingPolicyCard)
         assertTrue(initial.shouldShowPincode)
 
-        // Switching to OD (1 Yr) hides pincode and triggers SAOD alert
+        // Switching to OD (1 Yr) selects directly (no SAOD popup) and hides pincode
         vm.onAction(BikeAction.OnPincodeChange("400001"))
         assertEquals("400001", vm.uiState.value.pincode)
         vm.onAction(BikeAction.OnPolicyTypeSelected("OD (1 Yr)"))
+        assertEquals(BikePolicyType.NEW_OD_1YR, vm.uiState.value.policyType)
         assertFalse(vm.uiState.value.shouldShowPincode)
         assertEquals("", vm.uiState.value.pincode)
-        assertTrue(vm.uiState.value.showSaodAlertDialog)
-        vm.onAction(BikeAction.OnDismissSaodAlert)
-        assertFalse(vm.uiState.value.showSaodAlertDialog)
 
         // Switching to TP (5 Yr) also hides pincode
         vm.onAction(BikeAction.OnPolicyTypeSelected("TP (5 Yr)"))
