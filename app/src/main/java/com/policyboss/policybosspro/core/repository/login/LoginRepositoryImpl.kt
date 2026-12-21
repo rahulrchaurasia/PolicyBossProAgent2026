@@ -38,7 +38,11 @@ class LoginRepositoryImpl @Inject constructor(
 ) : LoginRepository {
 
     companion object {
-        private val jsonParser = Json { ignoreUnknownKeys = true; isLenient = true }
+        private val jsonParser = Json {
+            ignoreUnknownKeys = true
+            isLenient = true
+            coerceInputValues = true
+        }
     }
 
     override suspend fun initiateLogin(loginId: String): Result<OtpUserMsg> = withContext(Dispatchers.IO) {

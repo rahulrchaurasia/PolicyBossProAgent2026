@@ -1,11 +1,13 @@
 package com.policyboss.policybosspro.feature.home
 
+import com.policyboss.policybosspro.feature.pospDocs.FakePospDocumentsRepository
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.policyboss.policybosspro.core.datastore.AppDataManager
 import com.policyboss.policybosspro.core.network.ConnectivityObserver
 import com.policyboss.policybosspro.core.repository.home.HomeRepository
+import com.policyboss.policybosspro.core.repository.posp.LocalPospStatusRepository
 import com.policyboss.policybosspro.feature.dummyData.AppDummyData
 import com.policyboss.policybosspro.feature.home.model.homeState.HomeAction
 import com.policyboss.policybosspro.feature.home.model.homeState.HomeUiEvent
@@ -79,9 +81,11 @@ class HomeRegistrationValidationTest {
     }
 
     private fun createViewModel(): HomeViewModel {
+        val appDataManager = createAppDataManager()
         return HomeViewModel(
-            appDataManager = createAppDataManager(),
+            appDataManager = appDataManager,
             homeRepository = fakeHomeRepository,
+            pospStatusRepository = LocalPospStatusRepository(appDataManager, FakePospDocumentsRepository()),
             connectivityObserver = fakeConnectivityObserver
         )
     }

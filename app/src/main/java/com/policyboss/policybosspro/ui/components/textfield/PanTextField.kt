@@ -1,5 +1,10 @@
 package com.policyboss.policybosspro.ui.components.textfield
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -27,7 +32,12 @@ fun PanTextField(
     isError: Boolean = false,
     errorMessage: String? = null,
     imeAction: ImeAction = ImeAction.Done,
-    onDone: (() -> Unit)? = null
+    onDone: (() -> Unit)? = null,
+    trailingContent: (@Composable () -> Unit)? = null,
+    readOnly: Boolean = false,
+    shape: Shape = RoundedCornerShape(16.dp),
+    minHeight: Dp = 64.dp,
+    textStyle: TextStyle? = null
 ) {
 
     /*
@@ -116,6 +126,16 @@ fun PanTextField(
         modifier = modifier.fillMaxWidth(),
 
         placeholder = placeholder,
+
+        trailingContent = trailingContent,
+
+        readOnly = readOnly,
+
+        shape = shape,
+
+        minHeight = minHeight,
+
+        textStyle = textStyle,
 
         isError = isError,
 

@@ -1,0 +1,2416 @@
+{
+  "info": {
+    "name": "POSP Onboarding",
+    "description": "LIVE server. Every call uses real data. Fill the collection variables first; never commit real values. The POST bodies are form data, as on the website, not JSON.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Status (read only)",
+      "description": "",
+      "item": [
+        {
+          "name": "User status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/get_user_status?Ss_Id={{ssid}}&session_id={{session_id}}",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "get_user_status"
+              ],
+              "port": "5443",
+              "query": [
+                {
+                  "key": "Ss_Id",
+                  "value": "{{ssid}}"
+                },
+                {
+                  "key": "session_id",
+                  "value": "{{session_id}}"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Document status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/get_posp_doc_log_details?User_Id={{ssid}}",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "get_posp_doc_log_details"
+              ],
+              "port": "5443",
+              "query": [
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Document details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/get_posp_doc_details?User_Id={{ssid}}",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "get_posp_doc_details"
+              ],
+              "port": "5443",
+              "query": [
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Download a document",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/downloadDocument?User_Id={{ssid}}&File_Name={{file_name}}",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "downloadDocument"
+              ],
+              "port": "5443",
+              "query": [
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}"
+                },
+                {
+                  "key": "File_Name",
+                  "value": "{{file_name}}"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Pincode details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/get_pincode_details?Pincode={{pincode}}",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "get_pincode_details"
+              ],
+              "port": "5443",
+              "query": [
+                {
+                  "key": "Pincode",
+                  "value": "{{pincode}}"
+                }
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Email OTP",
+      "description": "",
+      "item": [
+        {
+          "name": "Send OTP",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/generateOTP/{{mobile}}/{{email}}/EduApp/515/EduApp",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "generateOTP",
+                "{{mobile}}",
+                "{{email}}",
+                "EduApp",
+                "515",
+                "EduApp"
+              ],
+              "port": "5443"
+            },
+            "description": "Sends a real OTP"
+          }
+        },
+        {
+          "name": "Resend OTP",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/resendOTP/{{mobile}}/{{email}}/EduApp/515/EduApp",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "resendOTP",
+                "{{mobile}}",
+                "{{email}}",
+                "EduApp",
+                "515",
+                "EduApp"
+              ],
+              "port": "5443"
+            },
+            "description": "Sends a real OTP"
+          }
+        },
+        {
+          "name": "Check OTP",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/verifyOTP/{{mobile}}/{{otp}}",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "verifyOTP",
+                "{{mobile}}",
+                "{{otp}}"
+              ],
+              "port": "5443"
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Save email",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/upload_onboarding_documents",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "upload_onboarding_documents"
+              ],
+              "port": "5443"
+            },
+            "description": "",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "Email_Id",
+                  "value": "{{email}}",
+                  "type": "text"
+                },
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Self photo",
+      "description": "",
+      "item": [
+        {
+          "name": "Check photo",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/api_verification",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "api_verification"
+              ],
+              "port": "5443"
+            },
+            "description": "The live camera photo is sent as Profile_Live_Photo, without Mobile_Number",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "Mobile_Number",
+                  "value": "{{mobile}}",
+                  "type": "text"
+                },
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "DocType",
+                  "value": "PROFILE",
+                  "type": "text"
+                },
+                {
+                  "key": "Profile_Photo",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Log result: PROFILE",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/update_doc_log",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "update_doc_log"
+              ],
+              "port": "5443"
+            },
+            "description": "Verified_By_API: Yes, No or NA",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "Mobile_Number",
+                  "value": "{{mobile}}",
+                  "type": "text"
+                },
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Verified_By_API",
+                  "value": "Yes",
+                  "type": "text"
+                },
+                {
+                  "key": "Uploaded_By_Ss_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Doc_Type",
+                  "value": "PROFILE",
+                  "type": "text"
+                },
+                {
+                  "key": "Remark",
+                  "value": "",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Upload: self photo",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/upload_onboarding_documents",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "upload_onboarding_documents"
+              ],
+              "port": "5443"
+            },
+            "description": "",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "Mobile_Number",
+                  "value": "{{mobile}}",
+                  "type": "text"
+                },
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "DocType",
+                  "value": "PROFILE",
+                  "type": "text"
+                },
+                {
+                  "key": "Profile_Photo",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Education",
+      "description": "",
+      "item": [
+        {
+          "name": "Log result: QUALIFICATION",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/update_doc_log",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "update_doc_log"
+              ],
+              "port": "5443"
+            },
+            "description": "Verified_By_API: Yes, No or NA",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "Mobile_Number",
+                  "value": "{{mobile}}",
+                  "type": "text"
+                },
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Verified_By_API",
+                  "value": "NA",
+                  "type": "text"
+                },
+                {
+                  "key": "Uploaded_By_Ss_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Doc_Type",
+                  "value": "QUALIFICATION",
+                  "type": "text"
+                },
+                {
+                  "key": "Remark",
+                  "value": "",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Upload: education certificate",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/upload_onboarding_documents",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "upload_onboarding_documents"
+              ],
+              "port": "5443"
+            },
+            "description": "Education: 2 = 10th, 3 = 12th, 4 = Graduate",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "Mobile_Number",
+                  "value": "{{mobile}}",
+                  "type": "text"
+                },
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "DocType",
+                  "value": "QUALIFICATION",
+                  "type": "text"
+                },
+                {
+                  "key": "Education",
+                  "value": "4",
+                  "type": "text"
+                },
+                {
+                  "key": "Educational_Certificate",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. PAN",
+      "description": "",
+      "item": [
+        {
+          "name": "Read PAN card",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/api_verification",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "api_verification"
+              ],
+              "port": "5443"
+            },
+            "description": "",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "Mobile_Number",
+                  "value": "{{mobile}}",
+                  "type": "text"
+                },
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "DocType",
+                  "value": "PAN",
+                  "type": "text"
+                },
+                {
+                  "key": "PanCard",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Check PAN already used",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/check_pan_status?pan={{pan}}&ss_id={{ssid}}",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "check_pan_status"
+              ],
+              "port": "5443",
+              "query": [
+                {
+                  "key": "pan",
+                  "value": "{{pan}}"
+                },
+                {
+                  "key": "ss_id",
+                  "value": "{{ssid}}"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Verify PAN",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/zoop_pan_verification",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "zoop_pan_verification"
+              ],
+              "port": "5443"
+            },
+            "description": "",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Pan_Number",
+                  "value": "{{pan}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Doc_Type",
+                  "value": "PAN",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Log result: PAN",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/update_doc_log",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "update_doc_log"
+              ],
+              "port": "5443"
+            },
+            "description": "Verified_By_API: Yes, No or NA",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "Mobile_Number",
+                  "value": "{{mobile}}",
+                  "type": "text"
+                },
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Verified_By_API",
+                  "value": "Yes",
+                  "type": "text"
+                },
+                {
+                  "key": "Uploaded_By_Ss_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Doc_Type",
+                  "value": "PAN",
+                  "type": "text"
+                },
+                {
+                  "key": "Remark",
+                  "value": "",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Upload: PAN card",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/upload_onboarding_documents",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "upload_onboarding_documents"
+              ],
+              "port": "5443"
+            },
+            "description": "dob: DD-MM-YYYY",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "Mobile_Number",
+                  "value": "{{mobile}}",
+                  "type": "text"
+                },
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "DocType",
+                  "value": "PAN",
+                  "type": "text"
+                },
+                {
+                  "key": "Pan_No",
+                  "value": "{{pan}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Name_On_PAN",
+                  "value": "{{name}}",
+                  "type": "text"
+                },
+                {
+                  "key": "DOB_On_PAN",
+                  "value": "{{dob}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Father_Name",
+                  "value": "{{father_name}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Gender",
+                  "value": "{{gender}}",
+                  "type": "text"
+                },
+                {
+                  "key": "PanCard",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Address proof",
+      "description": "",
+      "item": [
+        {
+          "name": "Log result: ADDRESS_PROOF",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/update_doc_log",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "update_doc_log"
+              ],
+              "port": "5443"
+            },
+            "description": "Verified_By_API: Yes, No or NA",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "Mobile_Number",
+                  "value": "{{mobile}}",
+                  "type": "text"
+                },
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Verified_By_API",
+                  "value": "NA",
+                  "type": "text"
+                },
+                {
+                  "key": "Uploaded_By_Ss_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Doc_Type",
+                  "value": "ADDRESS_PROOF",
+                  "type": "text"
+                },
+                {
+                  "key": "Remark",
+                  "value": "",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Log result: ADDRESS_PROOF_BACK",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/update_doc_log",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "update_doc_log"
+              ],
+              "port": "5443"
+            },
+            "description": "Verified_By_API: Yes, No or NA",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "Mobile_Number",
+                  "value": "{{mobile}}",
+                  "type": "text"
+                },
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Verified_By_API",
+                  "value": "NA",
+                  "type": "text"
+                },
+                {
+                  "key": "Uploaded_By_Ss_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Doc_Type",
+                  "value": "ADDRESS_PROOF_BACK",
+                  "type": "text"
+                },
+                {
+                  "key": "Remark",
+                  "value": "",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Upload: address proof",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/upload_onboarding_documents",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "upload_onboarding_documents"
+              ],
+              "port": "5443"
+            },
+            "description": "Address_Proof_Type: 1 to 8. For 6 (Voter ID) also send the file Address_Proof_Certificate_Back",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "Mobile_Number",
+                  "value": "{{mobile}}",
+                  "type": "text"
+                },
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "DocType",
+                  "value": "ADDRESS_PROOF",
+                  "type": "text"
+                },
+                {
+                  "key": "Address_Proof_Type",
+                  "value": "3",
+                  "type": "text"
+                },
+                {
+                  "key": "Address_Proof_Certificate",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Bank",
+      "description": "",
+      "item": [
+        {
+          "name": "Read cancelled cheque",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/api_verification",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "api_verification"
+              ],
+              "port": "5443"
+            },
+            "description": "",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "Mobile_Number",
+                  "value": "{{mobile}}",
+                  "type": "text"
+                },
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "DocType",
+                  "value": "POSP_ACC_DOC",
+                  "type": "text"
+                },
+                {
+                  "key": "POSP_Cancel_Cheque",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get bank from IFSC",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/bank_ifsc_verification",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "bank_ifsc_verification"
+              ],
+              "port": "5443"
+            },
+            "description": "",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Ifsc",
+                  "value": "{{ifsc}}",
+                  "type": "text"
+                },
+                {
+                  "key": "doc_type",
+                  "value": "POSP_ACC_DOC",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Verify bank account",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/bank_details_verification",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "bank_details_verification"
+              ],
+              "port": "5443"
+            },
+            "description": "",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Account_Number",
+                  "value": "{{account_number}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Ifsc_Code",
+                  "value": "{{ifsc}}",
+                  "type": "text"
+                },
+                {
+                  "key": "docType",
+                  "value": "POSP_ACC_DOC",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Log result: POSP_ACC_DOC",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/update_doc_log",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "update_doc_log"
+              ],
+              "port": "5443"
+            },
+            "description": "Verified_By_API: Yes, No or NA",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "Mobile_Number",
+                  "value": "{{mobile}}",
+                  "type": "text"
+                },
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Verified_By_API",
+                  "value": "Yes",
+                  "type": "text"
+                },
+                {
+                  "key": "Uploaded_By_Ss_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Doc_Type",
+                  "value": "POSP_ACC_DOC",
+                  "type": "text"
+                },
+                {
+                  "key": "Remark",
+                  "value": "",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Upload: cancelled cheque",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/upload_onboarding_documents",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "upload_onboarding_documents"
+              ],
+              "port": "5443"
+            },
+            "description": "",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "Mobile_Number",
+                  "value": "{{mobile}}",
+                  "type": "text"
+                },
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "DocType",
+                  "value": "POSP_ACC_DOC",
+                  "type": "text"
+                },
+                {
+                  "key": "Bank_Account_No",
+                  "value": "{{account_number}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Ifsc_Code",
+                  "value": "{{ifsc}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Name_as_in_Bank",
+                  "value": "{{name}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Bank_Name",
+                  "value": "{{bank_name}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Bank_Branch",
+                  "value": "{{bank_branch}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Micr_Code",
+                  "value": "{{micr}}",
+                  "type": "text"
+                },
+                {
+                  "key": "POSP_Cancel_Cheque",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. GST (only if registered)",
+      "description": "",
+      "item": [
+        {
+          "name": "Log result: GST_CERTIFICATE",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/update_doc_log",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "update_doc_log"
+              ],
+              "port": "5443"
+            },
+            "description": "Verified_By_API: Yes, No or NA",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "Mobile_Number",
+                  "value": "{{mobile}}",
+                  "type": "text"
+                },
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Verified_By_API",
+                  "value": "NA",
+                  "type": "text"
+                },
+                {
+                  "key": "Uploaded_By_Ss_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Doc_Type",
+                  "value": "GST_CERTIFICATE",
+                  "type": "text"
+                },
+                {
+                  "key": "Remark",
+                  "value": "",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Upload: GST certificate",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/upload_onboarding_documents",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "upload_onboarding_documents"
+              ],
+              "port": "5443"
+            },
+            "description": "",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "Mobile_Number",
+                  "value": "{{mobile}}",
+                  "type": "text"
+                },
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "DocType",
+                  "value": "GST_CERTIFICATE",
+                  "type": "text"
+                },
+                {
+                  "key": "GST_Registration_Number",
+                  "value": "{{gst_number}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Is_GST_Registration",
+                  "value": "Yes",
+                  "type": "text"
+                },
+                {
+                  "key": "GST_CertificateFile",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Address, nominee and other details",
+      "description": "",
+      "item": [
+        {
+          "name": "Save profile details",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/update_posp_user_test",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "update_posp_user_test"
+              ],
+              "port": "5443"
+            },
+            "description": "If the nominee is not Self, also send Nominee_Name and Nominee_DOB_On_Pan",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Present_State",
+                  "value": "{{state}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Present_City",
+                  "value": "{{city}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Present_Pincode",
+                  "value": "{{pincode}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Present_Add1",
+                  "value": "{{address_1}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Present_Add2",
+                  "value": "",
+                  "type": "text"
+                },
+                {
+                  "key": "Present_Add3",
+                  "value": "",
+                  "type": "text"
+                },
+                {
+                  "key": "Permanant_State",
+                  "value": "{{state}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Permanant_City",
+                  "value": "{{city}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Permanant_Pincode",
+                  "value": "{{pincode}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Permanant_Add1",
+                  "value": "{{address_1}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Permanant_Add2",
+                  "value": "",
+                  "type": "text"
+                },
+                {
+                  "key": "Permanant_Add3",
+                  "value": "",
+                  "type": "text"
+                },
+                {
+                  "key": "Nominee_Relationship",
+                  "value": "Self",
+                  "type": "text"
+                },
+                {
+                  "key": "Marital_Status",
+                  "value": "Single",
+                  "type": "text"
+                },
+                {
+                  "key": "address_proof_type",
+                  "value": "{{address_proof_name}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Is_Sale_Experience",
+                  "value": "No",
+                  "type": "text"
+                },
+                {
+                  "key": "Is_GST_Registration",
+                  "value": "No",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. KYC",
+      "description": "",
+      "item": [
+        {
+          "name": "Start KYC link",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/initiate_kyc_link?ss_id={{ssid}}",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "initiate_kyc_link"
+              ],
+              "port": "5443",
+              "query": [
+                {
+                  "key": "ss_id",
+                  "value": "{{ssid}}"
+                }
+              ]
+            },
+            "description": "May send a real email"
+          }
+        },
+        {
+          "name": "Mark KYC pending",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/update_doc_log",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "update_doc_log"
+              ],
+              "port": "5443"
+            },
+            "description": "",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Verified_By_API",
+                  "value": "NA",
+                  "type": "text"
+                },
+                {
+                  "key": "Uploaded_By_Ss_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Doc_Type",
+                  "value": "KYC",
+                  "type": "text"
+                },
+                {
+                  "key": "Status",
+                  "value": "Pending",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "KYC status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/get_posp_user_status?Ss_Id={{ssid}}",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "get_posp_user_status"
+              ],
+              "port": "5443",
+              "query": [
+                {
+                  "key": "Ss_Id",
+                  "value": "{{ssid}}"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "HyperVerge token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/hyperverge_token",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "hyperverge_token"
+              ],
+              "port": "5443"
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "KYC result",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/hyperverge_kyc_result?trxId={{transaction_id}}&ssId={{ssid}}",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "hyperverge_kyc_result"
+              ],
+              "port": "5443",
+              "query": [
+                {
+                  "key": "trxId",
+                  "value": "{{transaction_id}}"
+                },
+                {
+                  "key": "ssId",
+                  "value": "{{ssid}}"
+                }
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "11. Training and exam (later phase)",
+      "description": "",
+      "item": [
+        {
+          "name": "Start training",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/start_training_call?ss_id={{ssid}}",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "start_training_call"
+              ],
+              "port": "5443",
+              "query": [
+                {
+                  "key": "ss_id",
+                  "value": "{{ssid}}"
+                }
+              ]
+            },
+            "description": "Starts training on the live account"
+          }
+        },
+        {
+          "name": "Training details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/get_training_details?Training_Type=POSP",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "get_training_details"
+              ],
+              "port": "5443",
+              "query": [
+                {
+                  "key": "Training_Type",
+                  "value": "POSP"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Training sections",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/get_training_section/{{training_id}}",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "get_training_section",
+                "{{training_id}}"
+              ],
+              "port": "5443"
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Module details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/get_module_details?Training_Id={{training_id}}",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "get_module_details"
+              ],
+              "port": "5443",
+              "query": [
+                {
+                  "key": "Training_Id",
+                  "value": "{{training_id}}"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Module content",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/get_module_content_details?Module_Id={{module_id}}",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "get_module_content_details"
+              ],
+              "port": "5443",
+              "query": [
+                {
+                  "key": "Module_Id",
+                  "value": "{{module_id}}"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Module pages",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/get_module_content_page_details?Module_Id={{module_id}}&Chapter_Id={{chapter_id}}",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "get_module_content_page_details"
+              ],
+              "port": "5443",
+              "query": [
+                {
+                  "key": "Module_Id",
+                  "value": "{{module_id}}"
+                },
+                {
+                  "key": "Chapter_Id",
+                  "value": "{{chapter_id}}"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Chapter details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/get_chapter_details?Module_Id={{module_id}}&Chapter_Id={{chapter_id}}&Page_Id={{page_id}}",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "get_chapter_details"
+              ],
+              "port": "5443",
+              "query": [
+                {
+                  "key": "Module_Id",
+                  "value": "{{module_id}}"
+                },
+                {
+                  "key": "Chapter_Id",
+                  "value": "{{chapter_id}}"
+                },
+                {
+                  "key": "Page_Id",
+                  "value": "{{page_id}}"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Section timer",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/get_section_timer/?User_Id={{ssid}}",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "get_section_timer",
+                ""
+              ],
+              "port": "5443",
+              "query": [
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Set training section",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/training-schedule",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "training-schedule"
+              ],
+              "port": "5443"
+            },
+            "description": "",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Training_Id",
+                  "value": "{{training_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Section_Id",
+                  "value": "{{section_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Section_Name",
+                  "value": "{{section_name}}",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Set exam status",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/training-schedule",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "training-schedule"
+              ],
+              "port": "5443"
+            },
+            "description": "",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "Mobile_Number",
+                  "value": "{{mobile}}",
+                  "type": "text"
+                },
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Exam_Status",
+                  "value": "Started",
+                  "type": "text"
+                },
+                {
+                  "key": "Onboarding_Status",
+                  "value": "Exam_Started",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Save training time",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/save_training_history",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "save_training_history"
+              ],
+              "port": "5443"
+            },
+            "description": "",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "Training_Slot",
+                  "value": "Start",
+                  "type": "text"
+                },
+                {
+                  "key": "Mobile_Number",
+                  "value": "{{mobile}}",
+                  "type": "text"
+                },
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "timer",
+                  "value": "{{timer}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Section_Name",
+                  "value": "{{section_name}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Section_Id",
+                  "value": "{{section_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Session_Id",
+                  "value": "{{session_id}}",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get questions",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/fetch_questions",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "fetch_questions"
+              ],
+              "port": "5443"
+            },
+            "description": "",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "Section_Id",
+                  "value": "{{section_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Training_Id",
+                  "value": "{{training_id}}",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Save answers",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/save_user_response",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "save_user_response"
+              ],
+              "port": "5443"
+            },
+            "description": "",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "data",
+                  "value": "[{\"User_Id\":\"{{ssid}}\",\"Section_Id\":\"{{section_id}}\",\"Question_Id\":\"{{question_id}}\",\"Selected_Ans\":\"{{answer}}\"}]",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Exam result",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/get_result?User_Id={{ssid}}",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "get_result"
+              ],
+              "port": "5443",
+              "query": [
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}"
+                }
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "12. CAREFUL: changes or submits the real application",
+      "description": "",
+      "item": [
+        {
+          "name": "Delete a document",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/remove_documents?User_Id={{ssid}}&Doc_Type={{doc_type}}",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "remove_documents"
+              ],
+              "port": "5443",
+              "query": [
+                {
+                  "key": "User_Id",
+                  "value": "{{ssid}}"
+                },
+                {
+                  "key": "Doc_Type",
+                  "value": "{{doc_type}}"
+                }
+              ]
+            },
+            "description": "Deletes the saved document"
+          }
+        },
+        {
+          "name": "Send final OTP",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/generateOTP_New/{{mobile}}/DOCUMENT-UPLOAD/0/0/{{email}}",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "generateOTP_New",
+                "{{mobile}}",
+                "DOCUMENT-UPLOAD",
+                "0",
+                "0",
+                "{{email}}"
+              ],
+              "port": "5443"
+            },
+            "description": "Sends a real OTP"
+          }
+        },
+        {
+          "name": "Check final OTP",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/verifyOTP_New/{{otp}}/{{mobile}}/0/{{email}}/DOCUMENT-UPLOAD",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "verifyOTP_New",
+                "{{otp}}",
+                "{{mobile}}",
+                "0",
+                "{{email}}",
+                "DOCUMENT-UPLOAD"
+              ],
+              "port": "5443"
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Submit application",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://api.policyboss.com:5443/onboarding/send_appointment_letter_mail?ss_id={{ssid}}&otp={{otp}}",
+              "protocol": "https",
+              "host": [
+                "api",
+                "policyboss",
+                "com"
+              ],
+              "path": [
+                "onboarding",
+                "send_appointment_letter_mail"
+              ],
+              "port": "5443",
+              "query": [
+                {
+                  "key": "ss_id",
+                  "value": "{{ssid}}"
+                },
+                {
+                  "key": "otp",
+                  "value": "{{otp}}"
+                }
+              ]
+            },
+            "description": "Submits the real application"
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "ssid",
+      "value": ""
+    },
+    {
+      "key": "session_id",
+      "value": ""
+    },
+    {
+      "key": "file_name",
+      "value": ""
+    },
+    {
+      "key": "pincode",
+      "value": ""
+    },
+    {
+      "key": "mobile",
+      "value": ""
+    },
+    {
+      "key": "email",
+      "value": ""
+    },
+    {
+      "key": "otp",
+      "value": ""
+    },
+    {
+      "key": "pan",
+      "value": ""
+    },
+    {
+      "key": "name",
+      "value": ""
+    },
+    {
+      "key": "dob",
+      "value": ""
+    },
+    {
+      "key": "father_name",
+      "value": ""
+    },
+    {
+      "key": "gender",
+      "value": ""
+    },
+    {
+      "key": "ifsc",
+      "value": ""
+    },
+    {
+      "key": "account_number",
+      "value": ""
+    },
+    {
+      "key": "bank_name",
+      "value": ""
+    },
+    {
+      "key": "bank_branch",
+      "value": ""
+    },
+    {
+      "key": "micr",
+      "value": ""
+    },
+    {
+      "key": "gst_number",
+      "value": ""
+    },
+    {
+      "key": "state",
+      "value": ""
+    },
+    {
+      "key": "city",
+      "value": ""
+    },
+    {
+      "key": "address_1",
+      "value": ""
+    },
+    {
+      "key": "address_proof_name",
+      "value": ""
+    },
+    {
+      "key": "transaction_id",
+      "value": ""
+    },
+    {
+      "key": "training_id",
+      "value": ""
+    },
+    {
+      "key": "module_id",
+      "value": ""
+    },
+    {
+      "key": "chapter_id",
+      "value": ""
+    },
+    {
+      "key": "page_id",
+      "value": ""
+    },
+    {
+      "key": "section_id",
+      "value": ""
+    },
+    {
+      "key": "section_name",
+      "value": ""
+    },
+    {
+      "key": "timer",
+      "value": ""
+    },
+    {
+      "key": "question_id",
+      "value": ""
+    },
+    {
+      "key": "answer",
+      "value": ""
+    },
+    {
+      "key": "doc_type",
+      "value": ""
+    }
+  ]
+}

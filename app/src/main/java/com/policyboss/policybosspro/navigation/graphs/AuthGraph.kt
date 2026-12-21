@@ -114,11 +114,13 @@ fun NavGraphBuilder.authGraph(
                     navigator.navigateBack()
                 },
                 onRegistrationSuccess = { _ ->
-                    // Registration Flow: Login -> RegisterScreen -> WelcomeSyncScreen -> SyncContactsScreen -> SyncProcessingScreen -> Home
-                    navigator.navigateTo(Dest.WelcomeSyncContact) {
+                    // Registration gives no ss_id, so the new user signs in with OTP next:
+                    // Login -> Register -> Login -> VerifyAccount -> (sync contacts) -> Home
+                    navigator.navigateTo(Dest.Login) {
                         popUpTo<Dest.Login> {
                             inclusive = true
                         }
+                        launchSingleTop = true
                     }
                 }
             )

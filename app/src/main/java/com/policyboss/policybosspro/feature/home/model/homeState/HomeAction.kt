@@ -22,6 +22,12 @@ sealed interface HomeAction {
     data object OnNotificationClick : HomeAction
     data object OnMenuClick : HomeAction
 
+    // "Complete POSP set up" card
+    data class OnPospSetupStepClick(
+        val step: com.policyboss.policybosspro.feature.home.model.pospSetup.PospSetupStepType
+    ) : HomeAction
+    data object OnPospViewBenefitsClick : HomeAction
+
     // Quote Section Actions
     data class OnQuoteTabSelected(val tabTitle: String) : HomeAction
     data class OnRegistrationNumberChange(val regNo: String) : HomeAction

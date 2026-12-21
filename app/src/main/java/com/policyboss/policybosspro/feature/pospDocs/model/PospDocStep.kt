@@ -1,0 +1,75 @@
+package com.policyboss.policybosspro.feature.pospDocs.model
+
+import androidx.compose.runtime.Immutable
+
+/**
+ * The steps of the POSP documents flow, in order. Website rules decide the steps
+ * (address and other details are required there but are not in Figma).
+ */
+enum class PospDocStep(
+    val title: String,
+    val subtitle: String,
+    val listTitle: String,
+    val listSubtitle: String,
+) {
+    SELF_PHOTO("Self Photo", "Take a self portrait for verification", "Self Photo", "Take a self portrait"),
+    EDUCATION("Education Certificate", "Add education certificate for verification", "Education", "Upload passing certificate"),
+    PAN("PAN Verification", "Upload your PAN card", "PAN card", "Scan your PAN card"),
+    ADDRESS("Address", "Add your address and one proof", "Address", "Upload an address proof"),
+    BANK("Bank Details", "Add bank details to receive your earnings", "Bank Details", "Upload cancelled cheque"),
+    NOMINEE("Nominee Details", "Fill in the nominee details below", "Nominee Details", "Fill in your nominee details"),
+    OTHER_DETAILS("Other Details", "A few last questions", "Other Details", "Marital status, GST and more");
+
+    /** "3/7" */
+    val label: String get() = "${ordinal + 1}/${entries.size}"
+
+    val isFirst: Boolean get() = ordinal == 0
+}
+
+/** Status of one step on the upload list. Labels follow the website. */
+enum class PospDocStatus(val label: String?) {
+    NOT_STARTED(null),
+    VERIFICATION_PENDING("Verification Pending"),
+    VERIFIED("Verified"),
+
+    /** Details the user typed and the server saved; nobody verifies them. */
+    SAVED("Saved"),
+    INVALID("Invalid"),
+    REJECTED("Rejected");
+
+    /** Nothing more to do for the user on this step. */
+    val isDone: Boolean get() = this == VERIFIED || this == VERIFICATION_PENDING || this == SAVED
+
+    /** Reached the server, and no reviewer has turned it down. */
+    val isSubmitted: Boolean get() = isDone || this == INVALID
+}
+
+@Immutable
+data class PospDocListItem(
+    val step: PospDocStep,
+    val status: PospDocStatus = PospDocStatus.NOT_STARTED,
+    /** The reviewer's reason when [status] is REJECTED. */
+    val remark: String? = null,
+)
+
+@Immutable
+data class PospDocListState(
+    val items: List<PospDocListItem> = PospDocStep.entries.map { PospDocListItem(it) },
+    val isLoading: Boolean = false,
+    val errorMessage: String? = null,
+    /** About the step just sent, e.g. a photo that could not be verified. */
+    val notice: PospNotice? = null,
+) {
+    /**
+     * Where Start / Continue leads; null when all are done. An INVALID document is uploaded already,
+     * so the steps with nothing accepted come first.
+     */
+    val nextStep: PospDocStep?
+        get() = (items.firstOrNull { !it.status.isDone && it.status != PospDocStatus.INVALID }
+            ?: items.firstOrNull { !it.status.isDone })?.step
+
+    /** Ready for KYC. As on the website, a document the API could not verify (INVALID) doesn't block it. */
+    val isAllSubmitted: Boolean get() = items.all { it.status.isSubmitted }
+
+    val isStarted: Boolean get() = items.any { it.status != PospDocStatus.NOT_STARTED }
+}

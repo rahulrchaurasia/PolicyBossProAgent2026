@@ -1,6 +1,7 @@
 package com.policyboss.policybosspro.ui.components.textfield
 
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -75,7 +76,11 @@ fun AppOutlinedTextField(
     readOnly: Boolean = false,
     isError: Boolean = false,
     errorMessage: String? = null,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+
+    // Compact forms (e.g. POSP documents) pass a smaller height and text style.
+    minHeight: Dp = 64.dp,
+    textStyle: TextStyle? = null
 ) {
 
     Column(
@@ -87,7 +92,7 @@ fun AppOutlinedTextField(
             onValueChange = onValueChange,
             modifier = Modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = 64.dp), // ⭐ CHANGED: .height(64.dp) to defaultMinSize so it can grow
+                .defaultMinSize(minHeight = minHeight), // ⭐ CHANGED: .height(64.dp) to defaultMinSize so it can grow
             enabled = enabled,
             readOnly = readOnly,
             singleLine = singleLine,
@@ -100,7 +105,7 @@ fun AppOutlinedTextField(
 //                fontWeight = FontWeight.Medium,
 //                color = MaterialTheme.colorScheme.textPrimary // RESTORED YOUR CUSTOM COLOR
 //            ),
-            textStyle = MaterialTheme.typography.bodyLarge.copy(
+            textStyle = (textStyle ?: MaterialTheme.typography.bodyLarge).copy(
                 color = AppColors.TextPrimary
             ),
 
@@ -111,7 +116,7 @@ fun AppOutlinedTextField(
             placeholder = {
                 Text(
                     text = placeholder,
-                    style = TextStyle(
+                    style = textStyle?.copy(color = MaterialTheme.colorScheme.placeholder) ?: TextStyle(
                         fontSize = 16.sp,
                         color = MaterialTheme.colorScheme.placeholder // RESTORED YOUR CUSTOM COLOR
                     )

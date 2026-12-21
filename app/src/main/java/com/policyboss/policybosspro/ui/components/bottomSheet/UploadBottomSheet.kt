@@ -46,7 +46,7 @@ fun UploadBottomSheet(
     onDismiss: () -> Unit,
     onCameraClick: () -> Unit,
     onGalleryClick: () -> Unit,
-    onFilesClick: () -> Unit
+    onFilesClick: (() -> Unit)? = null // null hides "Choose from files"
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -74,7 +74,7 @@ private fun UploadBottomSheetContent(
     onDismiss: () -> Unit,
     onCameraClick: () -> Unit,
     onGalleryClick: () -> Unit,
-    onFilesClick: () -> Unit
+    onFilesClick: (() -> Unit)? = null // null hides "Choose from files"
 ) {
     // 🚀 Use a Box to perfectly overlap the Button and the White Content
     Box(
@@ -115,13 +115,16 @@ private fun UploadBottomSheetContent(
                 iconId = R.drawable.ic_gallery,
                 onClick = onGalleryClick
             )
-            HorizontalDivider(color = AppColors.BorderSecondary)
 
-            UploadOptionRow(
-                title = "Choose from files",
-                iconId = R.drawable.ic_file,
-                onClick = onFilesClick
-            )
+            if (onFilesClick != null) {
+                HorizontalDivider(color = AppColors.BorderSecondary)
+
+                UploadOptionRow(
+                    title = "Choose from files",
+                    iconId = R.drawable.ic_file,
+                    onClick = onFilesClick
+                )
+            }
         }
 
         // THE FLOATING CLOSE BUTTON

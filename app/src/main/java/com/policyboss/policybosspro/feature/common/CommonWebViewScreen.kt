@@ -2,6 +2,9 @@ package com.policyboss.policybosspro.feature.common
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import android.net.Uri
+import android.webkit.PermissionRequest
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -57,6 +60,7 @@ fun CommonWebViewScreen(
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var progress by remember { mutableFloatStateOf(0f) }
     var isLoading by remember { mutableStateOf(true) }
+    val uploads = rememberWebViewUploads()
 
     BackHandler {
         if (webViewRef?.canGoBack() == true) {
@@ -151,6 +155,26 @@ fun CommonWebViewScreen(
                                 if (newProgress >= 100) {
                                     isLoading = false
                                 }
+                            }
+
+                            override fun onShowFileChooser(
+                                webView: WebView?,
+                                filePathCallback: ValueCallback<Array<Uri>>,
+                                fileChooserParams: FileChooserParams?
+                            ): Boolean {
+                                uploads.onShowFileChooser(
+                                    callback = filePathCallback,
+                                    acceptTypes = fileChooserParams?.acceptTypes ?: emptyArray()
+                                )
+                                return true
+                            }
+
+                            override fun onPermissionRequest(request: PermissionRequest) {
+                                uploads.onPermissionRequest(request)
+                            }
+
+                            override fun onPermissionRequestCanceled(request: PermissionRequest) {
+                                uploads.onPermissionRequestCanceled(request)
                             }
                         }
                         loadUrl(url)

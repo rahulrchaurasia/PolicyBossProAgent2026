@@ -19,7 +19,8 @@ import okio.Buffer
  * - JSON object body (POST): `source` and `device_id` are added to the body.
  * - Anything else (GET, no body): they are added as query parameters.
  * - A value a request already sets is never overwritten.
- * - Other hosts (login, horizon, …) are left untouched.
+ * - Other hosts (login, horizon, …) are left untouched, and so are the POSP onboarding calls on this
+ *   host ([isPospOnboardingCall]): the website sends them without these fields.
  *
  * The device id is resolved once (it is cached by DeviceIdProvider anyway) and reused.
  */
@@ -35,7 +36,10 @@ class QuoteRequestIdentityInterceptor(
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        if (request.url.host != host || request.url.encodedPath.contains("premium_initiate", ignoreCase = true)) {
+        if (request.url.host != host ||
+            request.url.isPospOnboardingCall() ||
+            request.url.encodedPath.contains("premium_initiate", ignoreCase = true)
+        ) {
             return chain.proceed(request)
         }
         return chain.proceed(withIdentity(request, deviceId()))

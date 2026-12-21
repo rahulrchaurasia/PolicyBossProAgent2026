@@ -12,6 +12,7 @@ import com.policyboss.policybosspro.feature.home.model.home.RenewalOption
 import com.policyboss.policybosspro.feature.home.model.home.TrustBulletPoint
 import com.policyboss.policybosspro.feature.home.model.menu.QuoteTabItem
 import com.policyboss.policybosspro.feature.home.model.policy.CuratedPolicy
+import com.policyboss.policybosspro.feature.home.model.pospSetup.PospSetupUi
 import com.policyboss.policybosspro.feature.home.model.vault.VaultPolicy
 import com.policyboss.policybosspro.feature.home.model.video.VideoModel
 import com.policyboss.policybosspro.feature.home.util.VehicleRegistrationValidator
@@ -22,6 +23,9 @@ data class HomeUiState(
     val userName: String = "Guest User",
     val userInitials: String = "PB",
     val supportNumber: String = "9224624999",
+
+    // "Complete POSP set up" card; null = hidden
+    val pospSetup: PospSetupUi? = null,
 
     // Earnings
     val earningsSummary: EarningsSummary = EarningsSummary(),

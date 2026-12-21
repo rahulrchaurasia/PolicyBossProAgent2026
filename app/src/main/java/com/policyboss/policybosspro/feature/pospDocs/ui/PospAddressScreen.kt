@@ -1,0 +1,223 @@
+package com.policyboss.policybosspro.feature.pospDocs.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.policyboss.policybosspro.feature.pospDocs.model.PospAddressProof
+import com.policyboss.policybosspro.feature.pospDocs.model.PospAddressState
+import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStep
+import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsAction
+import com.policyboss.policybosspro.feature.pospDocs.model.PospField
+import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospDropdown
+import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospIrdaiInfoBox
+import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospNoticeBanner
+import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospStepScaffold
+import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospTextField
+import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospUploadBox
+import com.policyboss.policybosspro.feature.pospDocs.util.PospDocValidator
+import com.policyboss.policybosspro.ui.theme.AppColors
+import com.policyboss.policybosspro.ui.theme.PolicyBossTheme
+
+/** Step 4. Required by the website; not in Figma. Voter ID needs both sides. */
+@Composable
+fun PospAddressScreen(
+    state: PospAddressState,
+    onAction: (PospDocsAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val step = PospDocStep.ADDRESS
+    PospStepScaffold(
+        stepLabel = step.label,
+        title = step.title,
+        subtitle = step.subtitle,
+        primaryText = "Submit",
+        onPrimaryClick = { onAction(PospDocsAction.OnPrimaryClick) },
+        onBackClick = { onAction(PospDocsAction.OnBackClick) },
+        onPreviousClick = { onAction(PospDocsAction.OnPreviousClick) },
+        modifier = modifier,
+        isPrimaryEnabled = state.hasRequiredFiles,
+        isLoading = state.isLoading,
+        belowCard = state.notice?.let { { PospNoticeBanner(it) } }
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            AddressProofSection(state, onAction)
+            AddressLine("Address line 1", PospField.ADDRESS_1, state.line1, state, onAction)
+            AddressLine("Address line 2 (optional)", PospField.ADDRESS_2, state.line2, state, onAction)
+            AddressLine("Address line 3 (optional)", PospField.ADDRESS_3, state.line3, state, onAction)
+            PospTextField(
+                label = "Pincode",
+                value = state.pincode,
+                onValueChange = { input ->
+                    onAction(PospDocsAction.OnTextChange(PospField.PINCODE, input.filter(Char::isDigit).take(6)))
+                },
+                placeholder = "6-digit pincode",
+                keyboardType = KeyboardType.Number,
+                error = state.errors[PospField.PINCODE]
+            )
+            if (state.isPincodeLoading) {
+                Text(
+                    text = "Finding your city",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = AppColors.TextSecondary
+                )
+            }
+            CityAndState(state, onAction)
+        }
+    }
+}
+
+@Composable
+private fun AddressProofSection(state: PospAddressState, onAction: (PospDocsAction) -> Unit) {
+    PospDropdown(
+        label = "Address proof",
+        options = PospAddressProof.entries,
+        selected = state.proof,
+        optionLabel = { it.label },
+        onSelected = { onAction(PospDocsAction.OnAddressProofSelected(it)) },
+        placeholder = "Select address proof",
+        error = state.errors[PospField.PROOF_TYPE]
+    )
+    val proof = state.proof ?: return
+    proof.note?.let { PospIrdaiInfoBox(title = it) }
+    val pickFront = { onAction(PospDocsAction.OnPickFileClick(PospField.PROOF_FRONT)) }
+    if (proof.needsBackSide) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            PospUploadBox(
+                fileUri = state.frontUri,
+                onPickClick = pickFront,
+                emptyText = "Front side",
+                height = 120.dp,
+                error = state.errors[PospField.PROOF_FRONT],
+                modifier = Modifier.weight(1f)
+            )
+            PospUploadBox(
+                fileUri = state.backUri,
+                onPickClick = { onAction(PospDocsAction.OnPickFileClick(PospField.PROOF_BACK)) },
+                emptyText = "Back side",
+                height = 120.dp,
+                error = state.errors[PospField.PROOF_BACK],
+                modifier = Modifier.weight(1f)
+            )
+        }
+        if (state.frontUri != null && state.backUri == null && state.errors[PospField.PROOF_BACK] == null) {
+            Text(
+                text = "Please upload the back side of your Voter ID",
+                style = MaterialTheme.typography.labelMedium,
+                color = AppColors.GoldText
+            )
+        }
+    } else {
+        PospUploadBox(
+            fileUri = state.frontUri,
+            onPickClick = pickFront,
+            emptyText = "Tap to upload a photo or PDF",
+            description = proof.label,
+            error = state.errors[PospField.PROOF_FRONT]
+        )
+    }
+}
+
+@Composable
+private fun AddressLine(
+    label: String,
+    field: PospField,
+    value: String,
+    state: PospAddressState,
+    onAction: (PospDocsAction) -> Unit,
+) {
+    PospTextField(
+        label = label,
+        value = value,
+        onValueChange = {
+            onAction(PospDocsAction.OnTextChange(field, it.take(PospDocValidator.MAX_ADDRESS_LINE)))
+        },
+        capitalization = KeyboardCapitalization.Words,
+        error = state.errors[field]
+    )
+}
+
+/** Both come from the pincode. The user picks a city only when the pincode has several. */
+@Composable
+private fun CityAndState(state: PospAddressState, onAction: (PospDocsAction) -> Unit) {
+    if (state.cityOptions.size > 1) {
+        PospDropdown(
+            label = "City",
+            options = state.cityOptions,
+            selected = state.city.takeIf { it.isNotBlank() },
+            optionLabel = { it },
+            onSelected = { onAction(PospDocsAction.OnCitySelected(it)) },
+            placeholder = "Select city",
+            error = state.errors[PospField.CITY]
+        )
+    } else {
+        PospTextField(
+            label = "City",
+            value = state.city,
+            onValueChange = {},
+            placeholder = "Filled from your pincode",
+            readOnly = true,
+            error = state.errors[PospField.CITY]
+        )
+    }
+    PospTextField(
+        label = "State",
+        value = state.state,
+        onValueChange = {},
+        placeholder = "Filled from your pincode",
+        readOnly = true,
+        error = state.errors[PospField.STATE]
+    )
+}
+
+// Sample values below are for previews only.
+
+private val previewVoterId = PospAddressState(
+    proof = PospAddressProof.VOTER_ID,
+    frontUri = "front.jpg",
+    line1 = "1 Sample Street",
+    pincode = "400001",
+    cityOptions = listOf("Mumbai", "Mumbai City"),
+    state = "Maharashtra"
+)
+
+@Preview(name = "Empty", widthDp = 375, heightDp = 1050)
+@Composable
+private fun PospAddressEmptyPreview() {
+    PolicyBossTheme { PospAddressScreen(PospAddressState(), {}) }
+}
+
+@Preview(name = "Voter ID, back missing", widthDp = 375, heightDp = 1300)
+@Composable
+private fun PospAddressVoterIdPreview() {
+    PolicyBossTheme { PospAddressScreen(previewVoterId, {}) }
+}
+
+@Preview(name = "Filled", widthDp = 375, heightDp = 1350)
+@Composable
+private fun PospAddressFilledPreview() {
+    PolicyBossTheme { PospAddressScreen(previewVoterId.copy(proof = PospAddressProof.DRIVING_LICENCE, cityOptions = listOf("Mumbai"), city = "Mumbai"), {}) }
+}
+
+@Preview(name = "Loading", widthDp = 375, heightDp = 1350)
+@Composable
+private fun PospAddressLoadingPreview() {
+    PolicyBossTheme { PospAddressScreen(previewVoterId.copy(backUri = "back.pdf", isLoading = true), {}) }
+}
+
+@Preview(name = "Errors", widthDp = 375, heightDp = 1300)
+@Composable
+private fun PospAddressErrorPreview() {
+    PolicyBossTheme { 
+        PospAddressState(proof = PospAddressProof.VOTER_ID, pincode = "012345").let {
+            PospAddressScreen(it.copy(errors = PospDocValidator.address(it)), {})
+        }
+    }
+}
