@@ -66,18 +66,21 @@ fun PospPanScreen(
                 isValid = isVerified,
                 error = state.errors[PospField.PAN_NUMBER]
             )
-        }
-        if (isVerified) {
-            Spacer(modifier = Modifier.height(16.dp))
-            PospTextField(
-                label = "Full name",
-                value = state.name,
-                onValueChange = { onAction(PospDocsAction.OnTextChange(PospField.PAN_NAME, it)) },
-                placeholder = "Name as on your PAN",
-                readOnly = state.isNameFromApi,
-                capitalization = KeyboardCapitalization.Words,
-                error = state.errors[PospField.PAN_NAME]
-            )
+            // The name comes from the check, so it appears only once the PAN is verified.
+            if (isVerified) {
+                Spacer(modifier = Modifier.height(16.dp))
+                PospTextField(
+                    label = "Full name",
+                    value = state.name,
+                    onValueChange = { onAction(PospDocsAction.OnTextChange(PospField.PAN_NAME, it)) },
+                    placeholder = "Name as on your PAN",
+                    readOnly = state.isNameFromApi,
+                    capitalization = KeyboardCapitalization.Words,
+                    error = state.errors[PospField.PAN_NAME]
+                )
+            }
+            // Date of birth is asked next to the PAN (as on the website), so a manually entered
+            // card still captures it. A verified date from the check locks the field.
             Spacer(modifier = Modifier.height(16.dp))
             PospDateField(
                 label = "Date of birth",

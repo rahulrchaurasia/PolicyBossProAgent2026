@@ -404,6 +404,18 @@ class PospDocsViewModelTest {
         assertTrue(repository.calls.none { it.startsWith("upload") })
     }
 
+    @Test fun `a dob typed next to a manually entered pan survives verify`() = flowTest { vm ->
+        repository.panCard = PospResult.Rejected(PospRejection.NOT_READABLE)          // OCR can't read it
+        repository.panDetails = PospResult.Success(PospPanDetails("PAN NAME", "", "M", "", ""))  // check returns no dob
+        vm.onPanFilePicked("p"); panTo(vm); runCurrent()
+        vm.onPanAction(PospDocsAction.OnTextChange(PospField.PAN_NUMBER, "ABCPX1234Z"))
+        vm.onPanAction(PospDocsAction.OnDateSelected(PospField.PAN_DOB, "01/02/1990"))  // typed next to the PAN
+        panTo(vm); runCurrent()
+        assertEquals("01/02/1990", vm.pan.value.dob)                                   // kept, not wiped by verify
+        assertFalse(vm.pan.value.isDobFromApi)
+        assertEquals(PospVerifyStage.VERIFIED, vm.pan.value.stage)                     // user-typed date still gets a confirm step
+    }
+
     @Test fun `bank is read, looked up, verified and uploaded`() = flowTest { vm ->
         vm.onChequePicked("c"); bankTo(vm); runCurrent()
         // A known bank with a verified account has nothing left to confirm, so it finishes in one go.

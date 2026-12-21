@@ -441,11 +441,13 @@ class PospDocsViewModel @Inject constructor(
             if (result !is PospResult.Success) return@submit showPanFailure(result)
             val details = result.data
             panDetails = details
-            val verified = _pan.value.copy(
+            val current = _pan.value
+            val verified = current.copy(
                 stage = PospVerifyStage.VERIFIED,
-                // What the check doesn't return is taken from the card, and stays editable
+                // What the check doesn't return is taken from the card, then from what the user typed
+                // next to the PAN (as on the website: the API date wins, else the entered one), and stays editable.
                 name = details.name.ifBlank { panCard?.name.orEmpty() },
-                dob = details.dob.ifBlank { panCard?.dob.orEmpty() },
+                dob = details.dob.ifBlank { panCard?.dob.orEmpty() }.ifBlank { current.dob },
                 isNameFromApi = details.name.isNotBlank(),
                 isDobFromApi = details.dob.isNotBlank(),
             )
