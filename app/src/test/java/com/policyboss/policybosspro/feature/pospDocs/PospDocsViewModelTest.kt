@@ -346,6 +346,7 @@ class PospDocsViewModelTest {
     @Test fun `pan is read, checked, verified and uploaded in the website's order`() = flowTest { vm ->
         vm.onPanFilePicked("p"); panTo(vm); runCurrent()
         assertEquals(PospVerifyStage.READ, vm.pan.value.stage); assertEquals("ABCPX1234Z", vm.pan.value.pan)
+        assertEquals("01/02/1990", vm.pan.value.dob)   // the date read off the card is prefilled next to the number
         // Verify returns a complete, API-sourced identity (locked, nothing to confirm), so the step
         // finishes in one go and auto-advances — like Self Photo — with no extra Submit tap.
         panTo(vm); runCurrent()

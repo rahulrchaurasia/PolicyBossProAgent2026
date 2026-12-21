@@ -414,7 +414,9 @@ class PospDocsViewModel @Inject constructor(
                             isLoading = false,
                             stage = PospVerifyStage.READ,
                             pan = number,
-                            // A misread number is shown for the user to correct
+                            // The number and date read off the card are shown for the user to correct.
+                            // Both stay editable (not from the check), and the date is confirmed on verify.
+                            dob = result.data.dob,
                             errors = PospDocValidator.pan(number)?.let { text -> mapOf(PospField.PAN_NUMBER to text) }.orEmpty(),
                         )
                     }
