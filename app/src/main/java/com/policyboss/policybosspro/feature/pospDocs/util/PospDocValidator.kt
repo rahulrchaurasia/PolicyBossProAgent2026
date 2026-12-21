@@ -20,14 +20,20 @@ object PospDocValidator {
     const val MIN_AGE_YEARS = 18L
     const val PARENT_CHILD_GAP_YEARS = 15L
     const val MAX_NOMINEE_NAME = 75
+    const val MIN_ADDRESS_LINE = 3
     const val MAX_ADDRESS_LINE = 50
+    // Indian bank account numbers run 9–18 digits across banks; adjust if the backend allows wider.
+    const val MIN_ACCOUNT_DIGITS = 9
+    const val MAX_ACCOUNT_DIGITS = 18
 
     // 4th letter P = an individual's PAN
     private val PAN = Regex("^[A-Z]{3}P[A-Z][0-9]{4}[A-Z]$")
     private val IFSC = Regex("^[A-Z]{4}0[A-Z0-9]{6}$")
-    private val ACCOUNT = Regex("^[0-9]{5,20}$")
+    private val ACCOUNT = Regex("^[0-9]{$MIN_ACCOUNT_DIGITS,$MAX_ACCOUNT_DIGITS}$")
     private val PINCODE = Regex("^[1-9][0-9]{5}$")
     private val GST = Regex("^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][A-Z0-9]Z[A-Z0-9]$")
+    // Letters, digits, space and the punctuation common in Indian addresses.
+    private val ADDRESS = Regex("^[0-9A-Za-z .,:()/#&'-]+$")
     private val DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT)
 
     fun parseDate(value: String): LocalDate? = runCatching { LocalDate.parse(value.trim(), DATE) }.getOrNull()
@@ -46,24 +52,33 @@ object PospDocValidator {
         return if (date.plusYears(MIN_AGE_YEARS).isAfter(today)) "You must be 18 or older." else null
     }
 
-    fun accountNumber(value: String): String? =
-        if (ACCOUNT.matches(value) && value.any { it != '0' }) null else "Enter a valid account number."
+    /** Digits only, ignoring spaces/hyphens the user may type (e.g. "1234 5678 9012"). */
+    fun accountNumber(value: String): String? {
+        val digits = value.filterNot { it.isWhitespace() || it == '-' }
+        return if (ACCOUNT.matches(digits) && digits.any { it != '0' }) null
+        else "Enter a valid account number ($MIN_ACCOUNT_DIGITS–$MAX_ACCOUNT_DIGITS digits)."
+    }
 
     fun ifsc(value: String): String? =
-        if (IFSC.matches(value)) null else "Enter a valid 11-character IFSC."
+        if (IFSC.matches(value.trim().uppercase())) null else "Enter a valid 11-character IFSC."
 
-    fun pincode(value: String): String? =
-        if (PINCODE.matches(value)) null else "Enter a valid pincode."
+    /** 6-digit Indian PIN; tolerates a space the user may type (e.g. "400 001"). */
+    fun pincode(value: String): String? {
+        val digits = value.filterNot { it.isWhitespace() }
+        return if (PINCODE.matches(digits)) null else "Enter a valid 6-digit pincode."
+    }
 
     fun gstNumber(value: String): String? =
-        if (GST.matches(value)) null else "Enter a valid 15-character GST number."
+        if (GST.matches(value.trim().uppercase())) null else "Enter a valid 15-character GST number."
 
     fun addressLine(value: String, required: Boolean): String? {
-        val text = value.trim()
+        // Trim the ends and collapse runs of inner whitespace to a single space.
+        val text = value.trim().replace(Regex("\\s+"), " ")
         return when {
             text.isEmpty() -> if (required) "Enter your address." else null
-            text.length !in 3..MAX_ADDRESS_LINE -> "Use 3 to 50 characters."
+            text.length !in MIN_ADDRESS_LINE..MAX_ADDRESS_LINE -> "Use $MIN_ADDRESS_LINE to $MAX_ADDRESS_LINE characters."
             text.contains("XXX", ignoreCase = true) -> "Enter your full address."
+            !ADDRESS.matches(text) -> "Use only letters, numbers and . , : ( ) / - # & '"
             else -> null
         }
     }

@@ -547,7 +547,8 @@ class PospDocsViewModel @Inject constructor(
                 state.copy(city = city.city, state = city.state, errors = state.errors - PospField.CITY)
             }
             is PospDocsAction.OnTextChange -> if (action.field == PospField.PINCODE) {
-                changePincode(action.value)
+                // Keep only digits so a pasted "400 001" still drives the city lookup.
+                changePincode(action.value.filterNot { it.isWhitespace() })
             } else {
                 _address.update {
                     val next = it.copy(errors = it.errors - action.field)
@@ -670,8 +671,9 @@ class PospDocsViewModel @Inject constructor(
     }
 
     private fun PospBankState.with(field: PospField, value: String): PospBankState = when {
-        field == PospField.ACCOUNT_NUMBER -> withAccountNumber(value)
-        field == PospField.IFSC -> withIfsc(value)
+        // Store the account as digits only, and the IFSC upper-cased, so the lookups and submit get clean values.
+        field == PospField.ACCOUNT_NUMBER -> withAccountNumber(value.filterNot { it.isWhitespace() || it == '-' })
+        field == PospField.IFSC -> withIfsc(value.trim().uppercase())
         isBankFromApi -> this
         field == PospField.BANK_NAME -> copy(bankName = value, errors = errors - field)
         field == PospField.BANK_BRANCH -> copy(branch = value, errors = errors - field)
