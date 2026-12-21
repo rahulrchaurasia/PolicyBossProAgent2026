@@ -1,10 +1,14 @@
 package com.policyboss.policybosspro.feature.register.util
 
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
 object RegisterValidator {
+
+    /** POSP must be at least this old (same rule the website enforces in its date picker). */
+    const val MIN_AGE_YEARS = 18
 
     private val EMAIL_REGEX = "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$".toRegex()
     private val PAN_REGEX = "^[A-Z]{5}[0-9]{4}[A-Z]{1}$".toRegex()
@@ -51,14 +55,24 @@ object RegisterValidator {
             }
             format.isLenient = false
             val parsedDate = format.parse(trimmed)
-            if (parsedDate != null && parsedDate.after(Date())) {
-                "Date of Birth cannot be in the future"
-            } else {
-                null
+            when {
+                parsedDate == null -> "Please select a valid date of birth"
+                parsedDate.after(Date()) -> "Date of Birth cannot be in the future"
+                ageInYears(parsedDate) < MIN_AGE_YEARS -> "You must be at least $MIN_AGE_YEARS years old to register"
+                else -> null
             }
         } catch (e: Exception) {
             "Please select a valid date of birth"
         }
+    }
+
+    /** Completed years between [dob] and today. */
+    private fun ageInYears(dob: Date): Int {
+        val birth = Calendar.getInstance().apply { time = dob }
+        val now = Calendar.getInstance()
+        var age = now.get(Calendar.YEAR) - birth.get(Calendar.YEAR)
+        if (now.get(Calendar.DAY_OF_YEAR) < birth.get(Calendar.DAY_OF_YEAR)) age--
+        return age
     }
 
     fun validatePincode(pincode: String): String? {
