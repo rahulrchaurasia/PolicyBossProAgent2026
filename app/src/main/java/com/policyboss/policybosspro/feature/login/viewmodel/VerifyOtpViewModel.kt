@@ -2,6 +2,7 @@ package com.policyboss.policybosspro.feature.login.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.policyboss.policybosspro.BuildConfig
 import com.policyboss.policybosspro.core.datastore.AppDataManager
 import com.policyboss.policybosspro.core.repository.login.LoginRepository
 import com.policyboss.policybosspro.feature.login.component.verifyAccount.OTPFieldState
@@ -27,6 +28,17 @@ class VerifyOtpViewModel @Inject constructor(
     private val appDataManager: AppDataManager,
     private val loginRepository: LoginRepository
 ) : ViewModel() {
+
+    private companion object {
+        // === TEST LOGIN (SSID 25674) — DEBUG ONLY ===
+        // Typing this OTP in a debug build skips the SMS check, so a test login is quick.
+        // The SSID still comes from the real otp_login response; 25674 is only a fallback
+        // when that response had none. Release builds always use the real OTP.
+        // To remove this shortcut later: delete this block and its use in verifyOtp
+        // (the request "remove 25674 ssid logic").
+        const val TEST_LOGIN_OTP = "0000"
+        const val TEST_LOGIN_SSID = "25674"
+    }
 
     // =========================================
     // STATE & TRACKING
@@ -163,6 +175,19 @@ class VerifyOtpViewModel @Inject constructor(
 
             val sanitizedMobile = targetMobile.filter { it.isDigit() }.takeIf { it.length == 10 }
                 ?: targetMobile.trim()
+
+            // === TEST LOGIN (SSID 25674) — DEBUG ONLY === skips the SMS OTP check.
+            if (BuildConfig.DEBUG && otp.trim() == TEST_LOGIN_OTP) {
+                val ssid = getSsid().ifBlank { TEST_LOGIN_SSID }
+                currentSsId = ssid
+                getLoginDetailHorizon(
+                    ssId = ssid,
+                    source = source,
+                    mobile = sanitizedMobile,
+                    fullName = currentFullName
+                )
+                return@launch
+            }
 
             loginRepository.otpVerifyHorizon(
                 otp = otp.trim(),

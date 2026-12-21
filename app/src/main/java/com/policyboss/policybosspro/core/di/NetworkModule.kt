@@ -1,16 +1,21 @@
 package com.policyboss.policybosspro.core.di
 
 import android.content.Context
+import android.util.Log
 import com.policyboss.policybosspro.BuildConfig
 import com.policyboss.policybosspro.core.network.ApiCallFileLogger
 import com.policyboss.policybosspro.core.network.ConnectivityObserver
 import com.policyboss.policybosspro.core.network.NetworkConnectivityObserver
 import com.policyboss.policybosspro.core.network.NetworkConstants
+import com.policyboss.policybosspro.core.network.PospCallLogger
+import com.policyboss.policybosspro.core.network.PospOnboardingInterceptor
 import com.policyboss.policybosspro.core.network.PremiumInitiateFileLoggerInterceptor
 import com.policyboss.policybosspro.core.network.QuoteRequestIdentityInterceptor
+import com.policyboss.policybosspro.core.network.isPospOnboardingCall
 import com.policyboss.policybosspro.feature.bikeInsurance.data.api.BikeInsuranceApi
 import com.policyboss.policybosspro.feature.carInsurance.data.api.CarInsuranceApi
 import com.policyboss.policybosspro.feature.login.data.api.LoginApi
+import com.policyboss.policybosspro.feature.pospDocs.data.api.PospOnboardingApi
 import com.policyboss.policybosspro.feature.register.data.api.RegisterApi
 import com.policyboss.policybosspro.feature.syncContact.data.api.SyncContactApi
 import com.policyboss.policybosspro.utils.DeviceIdProvider
@@ -39,6 +44,7 @@ object NetworkModule {
         ignoreUnknownKeys = true
         isLenient = true
         encodeDefaults = true
+        coerceInputValues = true
     }
 
     @Provides
@@ -74,7 +80,17 @@ object NetworkModule {
                     )
                 }
             }
-            .addInterceptor(loggingInterceptor)
+            // POSP calls carry PAN, bank details, OTPs and photos: never log those bodies or URLs
+            .addInterceptor(PospOnboardingInterceptor(bodyLogger = loggingInterceptor))
+            .apply {
+                if (BuildConfig.DEBUG) {
+                    val pospLogger = PospCallLogger { Log.d("OkHttp", it) }
+                    addInterceptor { chain ->
+                        if (chain.request().url.isPospOnboardingCall()) pospLogger.intercept(chain)
+                        else chain.proceed(chain.request())
+                    }
+                }
+            }
             .connectTimeout(NetworkConstants.CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .readTimeout(NetworkConstants.READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .writeTimeout(NetworkConstants.WRITE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -114,6 +130,12 @@ object NetworkModule {
     @Singleton
     fun provideRegisterApi(retrofit: Retrofit): RegisterApi {
         return retrofit.create(RegisterApi::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun providePospOnboardingApi(retrofit: Retrofit): PospOnboardingApi {
+        return retrofit.create(PospOnboardingApi::class.java)
     }
 
     @Provides

@@ -5,6 +5,12 @@ import com.policyboss.policybosspro.core.repository.contact.ContactRepositoryImp
 import com.policyboss.policybosspro.core.repository.home.HomeRepository
 import com.policyboss.policybosspro.core.repository.home.HomeRepositoryImpl
 import com.policyboss.policybosspro.core.repository.lead.LeadRepository
+import com.policyboss.policybosspro.core.repository.posp.LocalPospStatusRepository
+import com.policyboss.policybosspro.core.repository.posp.PospDocumentsRepository
+import com.policyboss.policybosspro.feature.pospDocs.data.AndroidPospFileReader
+import com.policyboss.policybosspro.feature.pospDocs.data.PospFileReader
+import com.policyboss.policybosspro.core.repository.posp.PospDocumentsRepositoryImpl
+import com.policyboss.policybosspro.core.repository.posp.PospStatusRepository
 import com.policyboss.policybosspro.core.repository.lead.LeadRepositoryImpl
 import com.policyboss.policybosspro.core.repository.dashboard.DashboardRepository
 import com.policyboss.policybosspro.core.repository.dashboard.DashboardRepositoryImpl
@@ -29,6 +35,22 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class RepositoryModule {
+
+    // TODO(before release): bind the server implementation instead of the hand-set one.
+    @Binds
+    @Singleton
+    abstract fun bindPospStatusRepository(
+        localPospStatusRepository: LocalPospStatusRepository
+    ): PospStatusRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindPospDocumentsRepository(
+        pospDocumentsRepositoryImpl: PospDocumentsRepositoryImpl
+    ): PospDocumentsRepository
+
+    @Binds
+    abstract fun bindPospFileReader(reader: AndroidPospFileReader): PospFileReader
 
     @Binds
     @Singleton

@@ -406,4 +406,12 @@ object AppColors {
     val QuoteSubCardBackground = Color(0xFFF5F8FF)
     val QuoteZextraDiscountPillBg = Color(0xFFDFEAFF)
     val QuoteZextraDiscountPillText = Color(0xFF3538CD)
+
+    // ===================================================
+    // HOME "COMPLETE POSP SET UP" CARD (picked from the Figma screenshot; check against Figma)
+    val PospSetupBannerStart = Color(0xFFB9D2FF)
+    val PospSetupBannerEnd = Color(0xFFD3F8E6)
+    val PospSetupBannerBorder = Color(0xFFD5E3F7)
+    val PospSetupRingTrack = Color(0xFFE3EDFB)
+    val PospSetupDotBorder = Color(0xFFB9CCF0)
 }

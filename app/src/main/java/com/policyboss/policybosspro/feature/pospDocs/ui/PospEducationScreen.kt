@@ -1,0 +1,86 @@
+package com.policyboss.policybosspro.feature.pospDocs.ui
+
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStep
+import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsAction
+import com.policyboss.policybosspro.feature.pospDocs.model.PospEducationState
+import com.policyboss.policybosspro.feature.pospDocs.model.PospField
+import com.policyboss.policybosspro.feature.pospDocs.model.PospQualification
+import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospDropdown
+import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospSingleDocumentUploadScreen
+import com.policyboss.policybosspro.feature.pospDocs.util.PospDocValidator
+import com.policyboss.policybosspro.ui.theme.PolicyBossTheme
+
+/** Step 2. */
+@Composable
+fun PospEducationScreen(
+    state: PospEducationState,
+    onAction: (PospDocsAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val step = PospDocStep.EDUCATION
+    PospSingleDocumentUploadScreen(
+        stepLabel = step.label,
+        title = step.title,
+        subtitle = step.subtitle,
+        fileUri = state.fileUri,
+        primaryText = "Submit",
+        onPickClick = { onAction(PospDocsAction.OnPickFileClick(PospField.EDUCATION_FILE)) },
+        onPrimaryClick = { onAction(PospDocsAction.OnPrimaryClick) },
+        onBackClick = { onAction(PospDocsAction.OnBackClick) },
+        onPreviousClick = { onAction(PospDocsAction.OnPreviousClick) },
+        modifier = modifier,
+        infoTitle = "Required as per IRDAI guidelines",
+        infoItems = listOf(
+            "Mandatory to verify your eligibility",
+            "Minimum qualification: 10th standard or above"
+        ),
+        fileError = state.errors[PospField.EDUCATION_FILE],
+        notice = state.notice,
+        isLoading = state.isLoading
+    ) {
+        Spacer(modifier = Modifier.height(16.dp))
+        PospDropdown(
+            label = "Select qualification",
+            options = PospQualification.entries,
+            selected = state.qualification,
+            optionLabel = { it.label },
+            onSelected = { onAction(PospDocsAction.OnQualificationSelected(it)) },
+            placeholder = "Select qualification",
+            error = state.errors[PospField.QUALIFICATION]
+        )
+    }
+}
+
+// Sample values below are for previews only.
+
+@Preview(name = "Empty", widthDp = 375, heightDp = 812)
+@Composable
+private fun PospEducationEmptyPreview() {
+    PolicyBossTheme { PospEducationScreen(PospEducationState(), {}) }
+}
+
+@Preview(name = "Filled", widthDp = 375, heightDp = 812)
+@Composable
+private fun PospEducationFilledPreview() {
+    PolicyBossTheme { PospEducationScreen(PospEducationState("preview.jpg", PospQualification.GRADUATE), {}) }
+}
+
+@Preview(name = "Loading", widthDp = 375, heightDp = 812)
+@Composable
+private fun PospEducationLoadingPreview() {
+    PolicyBossTheme { PospEducationScreen(PospEducationState("preview.pdf", PospQualification.TENTH, isLoading = true), {}) }
+}
+
+@Preview(name = "Errors", widthDp = 375, heightDp = 900)
+@Composable
+private fun PospEducationErrorPreview() {
+    PolicyBossTheme { 
+        PospEducationState().let { PospEducationScreen(it.copy(errors = PospDocValidator.education(it)), {}) }
+    }
+}

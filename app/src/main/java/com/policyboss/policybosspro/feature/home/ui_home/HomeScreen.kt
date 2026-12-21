@@ -50,6 +50,8 @@ import androidx.compose.ui.unit.max
 import com.policyboss.policybosspro.feature.dummyData.AppDummyData
 import com.policyboss.policybosspro.feature.home.component.home.card.EarningsCard
 import com.policyboss.policybosspro.feature.home.component.home.card.GetQuotesCard
+import com.policyboss.policybosspro.feature.home.component.home.card.PospSetupCard
+import com.policyboss.policybosspro.feature.home.model.pospSetup.PospSetupLinks
 
 import com.policyboss.policybosspro.feature.home.component.home.card.MetricsHighlightsRow
 import com.policyboss.policybosspro.feature.home.component.home.card.PromoBannerCarousel
@@ -254,6 +256,20 @@ fun HomeScreen(
                             }
                         }
                     }
+                }
+            }
+
+            // "Complete POSP set up": above Earnings and Get Quotes while setup is pending
+            uiState.pospSetup?.let { pospSetup ->
+                item(key = "posp_setup_card", contentType = "posp_setup_card") {
+                    PospSetupCard(
+                        state = pospSetup,
+                        onStepClick = { step -> onAction(HomeAction.OnPospSetupStepClick(step)) },
+                        onViewBenefitsClick = { onAction(HomeAction.OnPospViewBenefitsClick) },
+                        // The three modules run in parallel: all tappable, none faint
+                        isStepEnabled = { true },
+                        isViewBenefitsEnabled = PospSetupLinks.benefitsUrl() != null
+                    )
                 }
             }
 

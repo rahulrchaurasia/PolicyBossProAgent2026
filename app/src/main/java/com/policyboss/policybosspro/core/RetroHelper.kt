@@ -17,6 +17,7 @@ object RetroHelper {
         ignoreUnknownKeys = true
         isLenient = true
         encodeDefaults = true
+        coerceInputValues = true
     }
 
     private val okHttpClient by lazy {

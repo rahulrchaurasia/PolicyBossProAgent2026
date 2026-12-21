@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.policyboss.policybosspro.feature.bikeInsurance.component.BikeNoRegistrationBottomSheet
 import com.policyboss.policybosspro.feature.bikeInsurance.model.BikeEntryMode
@@ -20,6 +21,7 @@ import com.policyboss.policybosspro.feature.home.component.home.bottomsheet.Sync
 import com.policyboss.policybosspro.feature.home.model.home.RenewalOption
 import com.policyboss.policybosspro.feature.home.model.homeState.HomeAction
 import com.policyboss.policybosspro.feature.home.model.homeState.HomeUiEvent
+import com.policyboss.policybosspro.feature.home.model.pospSetup.PospSetupLinks
 import com.policyboss.policybosspro.feature.home.viemodel.HomeViewModel
 
 @Composable
@@ -33,12 +35,18 @@ fun HomeRoute(
     onNavigateToNewCar: (CarEntryMode) -> Unit = {},
     onNavigateToNewBike: (BikeEntryMode) -> Unit = {},
     onNavigateToSyncContact: () -> Unit = {},
+    onNavigateToPospDocs: () -> Unit = {},
     onNavigateToWebView: (url: String, title: String) -> Unit = { _, _ -> },
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
     val snackbarHostState = com.policyboss.policybosspro.ui.components.snackBar.LocalAppSnackbar.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LifecycleResumeEffect(viewModel) {
+        viewModel.refreshPospStatus()
+        onPauseOrDispose { }
+    }
 
     LaunchedEffect(viewModel.uiEvent) {
         viewModel.uiEvent.collect { event ->
@@ -50,6 +58,19 @@ fun HomeRoute(
                 is HomeUiEvent.NavigateToBikeQuotes -> {
                     onGetBikeQuoteClick(event.registrationNumber)
                 }
+
+                is HomeUiEvent.NavigateToWebView -> {
+                    onNavigateToWebView(event.url, event.title)
+                }
+
+                is HomeUiEvent.NavigateToPospDocs -> onNavigateToPospDocs()
+
+
+                is HomeUiEvent.NavigateToWebView -> {
+                    onNavigateToWebView(event.url, event.title)
+                }
+
+                is HomeUiEvent.NavigateToPospDocs -> onNavigateToPospDocs()
 
                 is HomeUiEvent.ShowSnackbar -> {
                     snackbarHostState.showSnackbar(event.message)
@@ -141,6 +162,11 @@ fun HomeRoute(
                         )
                     } else {
                         onNavigateToNewCar(CarEntryMode.WITHOUT_CAR_NUMBER)
+                    }
+                }
+                is HomeAction.OnPospViewBenefitsClick -> {
+                    PospSetupLinks.benefitsUrl()?.let { url ->
+                        onNavigateToWebView(url, "POSP Benefits")
                     }
                 }
                 else -> viewModel.onAction(action)

@@ -3,17 +3,24 @@ package com.policyboss.policybosspro.feature.home.viemodel
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.policyboss.policybosspro.BuildConfig
 import com.policyboss.policybosspro.core.AppConfig
 import com.policyboss.policybosspro.core.datastore.AppDataManager
 import com.policyboss.policybosspro.core.utils.UserProfileParser
 import com.policyboss.policybosspro.core.network.ConnectivityObserver
 import com.policyboss.policybosspro.core.network.NetworkError
 import com.policyboss.policybosspro.core.repository.home.HomeRepository
+import com.policyboss.policybosspro.core.repository.posp.PospStatusRepository
 import com.policyboss.policybosspro.feature.home.model.home.RenewalOption
 import com.policyboss.policybosspro.feature.home.model.homeState.HomeAction
 import com.policyboss.policybosspro.feature.home.model.homeState.HomeUiEvent
 import com.policyboss.policybosspro.feature.home.model.homeState.HomeUiState
+import com.policyboss.policybosspro.feature.home.model.pospSetup.PospSetupConfig
+import com.policyboss.policybosspro.feature.home.model.pospSetup.PospSetupLinks
+import com.policyboss.policybosspro.feature.home.model.pospSetup.PospSetupStepType
+import com.policyboss.policybosspro.feature.home.model.pospSetup.PospSetupUi
 import com.policyboss.policybosspro.feature.home.util.VehicleRegistrationValidator
+import com.policyboss.policybosspro.utils.AppVersionProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -30,6 +37,7 @@ import javax.inject.Inject
 class HomeViewModel @Inject constructor(
     private val appDataManager: AppDataManager,
     private val homeRepository: HomeRepository,
+    private val pospStatusRepository: PospStatusRepository,
     private val connectivityObserver: ConnectivityObserver
 ) : ViewModel() {
 
@@ -46,6 +54,7 @@ class HomeViewModel @Inject constructor(
     val uiEvent = _uiEvent.receiveAsFlow()
 
     private var homeDataJob: Job? = null
+    private var pospStatusJob: Job? = null
     private var previousConnectivity: Boolean? = null
     private var hasFetchedUserConstantsThisSession = false
 
@@ -261,11 +270,49 @@ class HomeViewModel @Inject constructor(
             }
         }
 
+        // POSP onboarding: PENDING shows the "Complete POSP set up" card, COMPLETED hides it.
+        viewModelScope.launch {
+            pospStatusRepository.observeStatus().collect { status ->
+                _uiState.update { it.copy(pospSetup = PospSetupUi.from(status)) }
+            }
+        }
+
         viewModelScope.launch {
             appDataManager.supportNumber.collect { number ->
                 _uiState.update {
                     it.copy(supportNumber = number)
                 }
+            }
+        }
+    }
+
+    /** Called every time Home is shown, so the card is right after coming back from the documents. */
+    fun refreshPospStatus() {
+        // The website form keeps its own status until the app's screens are switched on
+        if (!PospSetupConfig.USE_NATIVE_DOCS || pospStatusJob?.isActive == true) return
+        pospStatusJob = viewModelScope.launch { pospStatusRepository.refresh() }
+    }
+
+    /** The documents form needs the user's ssid from the saved session, so the link is built here. */
+    private fun openPospStep(step: PospSetupStepType) {
+        if (step == PospSetupStepType.DOCS_KYC && PospSetupConfig.USE_NATIVE_DOCS) {
+            sendEvent(HomeUiEvent.NavigateToPospDocs)
+            return
+        }
+        viewModelScope.launch {
+            val url = if (step == PospSetupStepType.DOCS_KYC) {
+                PospSetupLinks.docsKycUrl(
+                    appVersion = AppVersionProvider.format(BuildConfig.VERSION_NAME),
+                    ssId = appDataManager.getSsId()
+                )
+            } else {
+                PospSetupLinks.urlFor(step)
+            }
+            if (url != null) {
+                _uiEvent.send(HomeUiEvent.NavigateToWebView(url, PospSetupLinks.titleFor(step)))
+            } else if (step == PospSetupStepType.PAYMENT) {
+                // Payment has no destination yet; the row is still tappable, so say so
+                _uiEvent.send(HomeUiEvent.ShowSnackbar("Payment is coming soon."))
             }
         }
     }
@@ -289,6 +336,8 @@ class HomeViewModel @Inject constructor(
                     loadHomeData(showShimmer = false, isManualRetry = true)
                 }
             }
+
+            is HomeAction.OnPospSetupStepClick -> openPospStep(action.step)
 
             is HomeAction.OnRegistrationNumberChange -> {
                 val allowBh = VehicleRegistrationValidator.allowsBhSeries(_uiState.value.selectedQuoteTab)

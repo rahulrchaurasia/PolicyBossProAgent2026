@@ -11,7 +11,6 @@ import com.policyboss.policybosspro.feature.register.model.RegisterUiState
 import com.policyboss.policybosspro.feature.register.util.NameSplitter
 import com.policyboss.policybosspro.feature.register.util.RegisterValidator
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -21,7 +20,6 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Locale
 import javax.inject.Inject
-import kotlin.time.Duration.Companion.milliseconds
 
 @HiltViewModel
 class RegisterViewModel @Inject constructor(
@@ -221,61 +219,7 @@ class RegisterViewModel @Inject constructor(
             return
         }
 
-        if (USE_DUMMY_FLOW) {
-            executeDummyRegistrationFlow(_uiState.value)
-        } else {
-            executeRegistrationFlow(_uiState.value)
-        }
-    }
-
-    /**
-     * Dummy registration flow:
-     * - No live API call is made.
-     * - Delays for 3 seconds to simulate network submission.
-     * - Emits registration success and displays Lottie success state.
-     */
-    fun executeDummyRegistrationFlow(state: RegisterUiState = _uiState.value) {
-        if (_uiState.value.isSuccess) return
-
-        viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    isLoading = true,
-                    loadingMessage = "Submitting registration...",
-                    generalError = null,
-                    fieldErrors = emptyMap()
-                )
-            }
-
-            // 3-second simulation delay
-            delay(3000.milliseconds)
-
-            val dummyFbaId = "150252"
-            val dummyMessage = "Registration completed successfully! Welcome to PolicyBoss Pro."
-
-            // Save user session in DataStore
-            appDataManager.saveUserSession(
-                name = state.fullName.trim(),
-                mobile = state.mobile.trim(),
-                email = state.email.trim(),
-                fbaId = dummyFbaId,
-                ssId = dummyFbaId
-            )
-            appDataManager.saveLoginState(true)
-
-            _uiState.update {
-                it.copy(
-                    isLoading = false,
-                    loadingMessage = null,
-                    registeredFbaId = dummyFbaId,
-                    successMessage = dummyMessage,
-                    isSuccess = true,
-                    isSuccessDialogVisible = false
-                )
-            }
-
-            _event.emit(RegisterEvent.RegistrationSuccess(fbaId = dummyFbaId, message = dummyMessage))
-        }
+        executeRegistrationFlow(_uiState.value)
     }
 
     private fun executeRegistrationFlow(state: RegisterUiState) {
@@ -327,15 +271,11 @@ class RegisterViewModel @Inject constructor(
                     val fbaId = response.MasterData?.fbaId ?: ""
                     val message = response.displayMessage
 
-                    // Retain registered profile data in DataStore
-                    appDataManager.saveUserSession(
-                        name = state.fullName.trim(),
-                        mobile = state.mobile.trim(),
-                        email = state.email.trim(),
-                        fbaId = fbaId.takeIf { it.isNotBlank() },
-                        ssId = fbaId.takeIf { it.isNotBlank() }
-                    )
-                    appDataManager.saveLoginState(true)
+                    // Not logged in yet: the response has only the FBA id, while the app's API
+                    // calls need the ss_id that OTP login returns. The user logs in next.
+                    // Remember the number so Home shows the "Complete POSP set up" card once it logs in.
+                    // TODO(before release): the server decides this instead (see PospSetupVisibility).
+                    appDataManager.savePendingPospSetupMobile(state.mobile.trim())
 
                     _uiState.update {
                         it.copy(
@@ -384,14 +324,6 @@ class RegisterViewModel @Inject constructor(
         } catch (e: Exception) {
             dob
         }
-    }
-
-    companion object {
-        /**
-         * Toggle to switch between dummy registration flow (3s delay, no API call)
-         * and live API execution. Defaults to true as requested.
-         */
-        var USE_DUMMY_FLOW: Boolean = true
     }
 }
 

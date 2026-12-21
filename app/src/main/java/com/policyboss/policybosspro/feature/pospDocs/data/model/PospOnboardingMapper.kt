@@ -1,0 +1,190 @@
+package com.policyboss.policybosspro.feature.pospDocs.data.model
+
+import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStatus
+import com.policyboss.policybosspro.feature.pospDocs.model.PospMaritalStatus
+import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStep
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
+
+/**
+ * Reads the onboarding API's JSON. The field names are the ones the website's own script reads
+ * (posp_document_testing.js). A missing or odd value becomes "", never a crash or a made-up value.
+ * TODO(test user): check these against real responses.
+ */
+object PospOnboardingMapper {
+
+    private val uiDate: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu")
+    private val apiDate: DateTimeFormatter = DateTimeFormatter.ofPattern("dd-MM-uuuu")
+    private val knownDates = listOf("uuuu-MM-dd", "uuuu/MM/dd", "dd-MM-uuuu", "dd/MM/uuuu")
+        .map { DateTimeFormatter.ofPattern(it).withResolverStyle(ResolverStyle.STRICT) }
+
+    // ---- answers -----------------------------------------------------------------------------
+
+    /** "Success", or "SUCCESS" from check_pan_status. */
+    fun isSuccess(body: JsonElement): Boolean = body.text("Status").equals("Success", ignoreCase = true)
+
+    fun hasStatus(body: JsonElement): Boolean = body.text("Status").isNotEmpty()
+
+    /** The OTP calls answer in `Msg`, not `Status`. */
+    fun isOtpSent(body: JsonElement): Boolean = body.text("Msg").equals("Success", ignoreCase = true)
+
+    fun isTooLarge(body: JsonElement): Boolean = body.text("Error") == "Size"
+
+    fun isPanTaken(body: JsonElement): Boolean = body.text("Msg") == "PAN_ALREADY_EXIST"
+
+    // ---- data --------------------------------------------------------------------------------
+
+    fun panCard(body: JsonElement): PospPanCard {
+        val card = body.at("data", "result", "card_info")
+        return PospPanCard(
+            pan = card.text("card_number").uppercase(),
+            name = card.text("name_on_card"),
+            dob = toUiDate(card.text("date_of_birth")),
+            fatherName = card.text("father_name"),
+        )
+    }
+
+    fun panDetails(body: JsonElement): PospPanDetails {
+        val result = body.at("data", "result")
+        val address = result.at("user_address")
+        return PospPanDetails(
+            name = result.text("user_full_name"),
+            dob = toUiDate(result.text("user_dob")),
+            gender = result.text("user_gender"),
+            address = address.text("full"),
+            pincode = address.text("zip"),
+        )
+    }
+
+    fun cheque(body: JsonElement): PospCheque {
+        val result = body.at("data", "result")
+        return PospCheque(
+            accountNumber = result.text("account_number").takeUnless { it == "NA" }.orEmpty(),
+            ifsc = result.text("ifsc_code").takeUnless { it == "NA" }.orEmpty().uppercase(),
+        )
+    }
+
+    fun bankBranch(body: JsonElement): PospBankBranch {
+        val data = body.at("data")
+        val bank = data.at("result") as? JsonObject ?: data.at("Response_Core")
+        return PospBankBranch(bankName = bank.text("bank"), branch = bank.text("branch"), micr = bank.text("micr"))
+    }
+
+    fun beneficiaryName(body: JsonElement): String = body.at("data", "result").text("beneficiary_name")
+
+    /** The pincode API answers with a bare list. The same city can come more than once. */
+    fun cities(body: JsonElement): List<PospCity> = (body as? JsonArray).orEmpty()
+        .map { PospCity(city = it.text("City"), state = it.text("StateName")) }
+        .filter { it.city.isNotEmpty() }
+        .distinctBy { it.city.lowercase() }
+        .sortedBy { it.city.lowercase() }
+
+    fun documentRecords(body: JsonElement): List<PospDocumentRecord> =
+        (body.at("data") as? JsonArray).orEmpty().takeIf { isSuccess(body) }.orEmpty().map {
+            PospDocumentRecord(
+                docType = it.text("Doc_Type"),
+                status = it.text("Status"),
+                verifiedByApi = it.text("Verified_By_API"),
+                remark = it.text("Remark"),
+                hasFile = it.text("Doc_URL").isNotEmpty(),
+            )
+        }
+
+    /** Null when nothing is saved yet. TODO(test user): confirm this call returns all of these fields. */
+    fun savedDetails(body: JsonElement): PospSavedDetails? {
+        if (!isSuccess(body)) return null
+        val data = body.at("data")
+        val user = (data as? JsonArray)?.firstOrNull() ?: data as? JsonObject ?: return null
+        return PospSavedDetails(
+            userDob = toUiDate(user.text("DOB_On_PAN")),
+            hasNominee = user.text("Nominee_Relationship") !in NOT_SELECTED,
+            maritalStatus = PospMaritalStatus.entries.firstOrNull { it.label == user.text("Marital_Status") },
+            hasSalesExperience = yesNo(user.text("Is_Sale_Experience")),
+            isGstRegistered = yesNo(user.text("Is_GST_Registration")),
+            gstNumber = user.text("GST_Registration_Number"),
+            isPartnerPos = user.text("POSP_Sources") == "PARTNERPOS",
+            line1 = user.text("Present_Add1"),
+            line2 = user.text("Present_Add2"),
+            line3 = user.text("Present_Add3"),
+            pincode = user.text("Present_Pincode"),
+        )
+    }
+
+    private val NOT_SELECTED = setOf("", "Select", "NA")
+
+    private fun yesNo(value: String): Boolean? = when (value) {
+        "Yes" -> true
+        "No" -> false
+        else -> null
+    }
+
+    // ---- status ------------------------------------------------------------------------------
+
+    /** The website's labels: Pending + Yes = Verified, Pending + NA = Verification Pending, Pending + No = Invalid. */
+    fun status(record: PospDocumentRecord): PospDocStatus = when (record.status) {
+        "" -> PospDocStatus.NOT_STARTED
+        "Approved", "Verified" -> PospDocStatus.VERIFIED
+        "A-Reject", "V-Reject" -> PospDocStatus.REJECTED
+        "Pending" -> when {
+            // Logged, but the file never arrived: the upload after it failed
+            !record.hasFile -> PospDocStatus.NOT_STARTED
+            record.verifiedByApi == PospVerifiedByApi.YES.value -> PospDocStatus.VERIFIED
+            record.verifiedByApi == PospVerifiedByApi.NA.value -> PospDocStatus.VERIFICATION_PENDING
+            else -> PospDocStatus.INVALID
+        }
+        else -> PospDocStatus.VERIFICATION_PENDING
+    }
+
+    /** The document the API calls [docType]; the last entry wins, as on the website. */
+    private fun List<PospDocumentRecord>.latest(docType: PospDocType) = lastOrNull { it.docType == docType.name }
+
+    /**
+     * Status and remark of one step, or null for steps without a document (nominee, other details).
+     * A rejected GST certificate is the exception: it opens other details again.
+     * A Voter ID whose back side was rejected makes the whole address step rejected.
+     */
+    fun stepStatus(step: PospDocStep, records: List<PospDocumentRecord>): Pair<PospDocStatus, String?>? {
+        val docType = when (step) {
+            PospDocStep.SELF_PHOTO -> PospDocType.PROFILE
+            PospDocStep.EDUCATION -> PospDocType.QUALIFICATION
+            PospDocStep.PAN -> PospDocType.PAN
+            PospDocStep.ADDRESS -> PospDocType.ADDRESS_PROOF
+            PospDocStep.BANK -> PospDocType.POSP_ACC_DOC
+            PospDocStep.NOMINEE -> return null
+            PospDocStep.OTHER_DETAILS -> return records.latest(PospDocType.GST_CERTIFICATE)
+                ?.takeIf { status(it) == PospDocStatus.REJECTED }
+                ?.let { PospDocStatus.REJECTED to it.remark.ifBlank { null } }
+        }
+        val back = records.latest(PospDocType.ADDRESS_PROOF_BACK)
+            ?.takeIf { step == PospDocStep.ADDRESS && status(it) == PospDocStatus.REJECTED }
+        val record = back ?: records.latest(docType) ?: return PospDocStatus.NOT_STARTED to null
+        return status(record) to record.remark.ifBlank { null }
+    }
+
+    // ---- dates -------------------------------------------------------------------------------
+
+    /** Any format the APIs use → dd/MM/yyyy; "" when it is not a real date. */
+    fun toUiDate(value: String): String = parseDate(value)?.format(uiDate).orEmpty()
+
+    /** dd/MM/yyyy → the dd-MM-yyyy the API expects. */
+    fun toApiDate(value: String): String = parseDate(value)?.format(apiDate).orEmpty()
+
+    private fun parseDate(value: String): LocalDate? =
+        knownDates.firstNotNullOfOrNull { runCatching { LocalDate.parse(value.trim(), it) }.getOrNull() }
+
+    // ---- JSON --------------------------------------------------------------------------------
+
+    private fun JsonElement?.at(vararg keys: String): JsonElement? =
+        keys.fold(this) { element, key -> (element as? JsonObject)?.get(key) }
+
+    private fun JsonElement?.text(key: String): String =
+        ((this as? JsonObject)?.get(key) as? JsonPrimitive)
+            ?.takeUnless { it is JsonNull }?.content?.trim()
+            ?.takeUnless { it == "null" || it == "undefined" }.orEmpty()
+}
