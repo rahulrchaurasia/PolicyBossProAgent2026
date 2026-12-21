@@ -346,15 +346,30 @@ class PospDocsViewModelTest {
     @Test fun `pan is read, checked, verified and uploaded in the website's order`() = flowTest { vm ->
         vm.onPanFilePicked("p"); panTo(vm); runCurrent()
         assertEquals(PospVerifyStage.READ, vm.pan.value.stage); assertEquals("ABCPX1234Z", vm.pan.value.pan)
-        panTo(vm); runCurrent()
-        assertEquals("PAN NAME", vm.pan.value.name); assertTrue(vm.pan.value.isNameFromApi)
-        vm.onPanAction(PospDocsAction.OnTextChange(PospField.PAN_NAME, "x"))
-        assertEquals("A verified name can't be edited", "PAN NAME", vm.pan.value.name)
+        // Verify returns a complete, API-sourced identity (locked, nothing to confirm), so the step
+        // finishes in one go and auto-advances — like Self Photo — with no extra Submit tap.
         panTo(vm); runCurrent()
         assertEquals(listOf("readPan", "checkPan ABCPX1234Z", "verifyPan ABCPX1234Z", "log PAN Yes", "upload PAN"), repository.calls)
         val sent = repository.lastUpload as PospDocumentUpload.Pan
         assertEquals(listOf("ABCPX1234Z", "PAN NAME", "01/02/1990", "FATHER", "M"), listOf(sent.pan, sent.name, sent.dob, sent.fatherName, sent.gender))
         assertEquals(PospPanState(), vm.pan.value)
+        assertEquals(PospDocStatus.VERIFIED, vm.list.value.items.first { it.step == PospDocStep.PAN }.status)
+        assertEquals(PospDocsEvent.OpenStep(PospDocStep.ADDRESS), events.last())
+    }
+
+    @Test fun `pan with a missing dob waits for the user, and the api name stays locked`() = flowTest { vm ->
+        // Name came from the check but the date of birth did not, so the user must confirm before it finishes.
+        repository.panDetails = PospResult.Success(PospPanDetails("PAN NAME", "", "M", "", ""))
+        vm.onPanFilePicked("p"); panTo(vm); runCurrent()
+        panTo(vm); runCurrent()
+        assertEquals(PospVerifyStage.VERIFIED, vm.pan.value.stage)
+        assertTrue(vm.pan.value.isNameFromApi); assertEquals("PAN NAME", vm.pan.value.name)
+        vm.onPanAction(PospDocsAction.OnTextChange(PospField.PAN_NAME, "x"))
+        assertEquals("A verified name can't be edited", "PAN NAME", vm.pan.value.name)
+        assertTrue("Nothing uploads until the user completes it", repository.calls.none { it.startsWith("upload") })
+        vm.onPanAction(PospDocsAction.OnDateSelected(PospField.PAN_DOB, "01/02/1990"))
+        panTo(vm); runCurrent()
+        assertEquals("upload PAN", repository.calls.last())
         assertEquals(PospDocsEvent.OpenStep(PospDocStep.ADDRESS), events.last())
     }
 
@@ -390,8 +405,8 @@ class PospDocsViewModelTest {
     }
 
     @Test fun `bank is read, looked up, verified and uploaded`() = flowTest { vm ->
-        vm.onChequePicked("c"); bankTo(vm); runCurrent(); bankTo(vm); runCurrent()
-        assertTrue(vm.bank.value.isBankFromApi); assertEquals("Main Branch", vm.bank.value.branch)
+        vm.onChequePicked("c"); bankTo(vm); runCurrent()
+        // A known bank with a verified account has nothing left to confirm, so it finishes in one go.
         bankTo(vm); runCurrent()
         assertEquals(listOf("readCheque", "findBank ABCD0123456", "verifyAccount 1234567890 ABCD0123456", "log POSP_ACC_DOC Yes", "upload POSP_ACC_DOC"), repository.calls)
         val sent = repository.lastUpload as PospDocumentUpload.CancelledCheque

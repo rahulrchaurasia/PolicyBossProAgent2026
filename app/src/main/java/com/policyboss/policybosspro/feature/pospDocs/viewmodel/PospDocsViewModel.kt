@@ -441,16 +441,24 @@ class PospDocsViewModel @Inject constructor(
             if (result !is PospResult.Success) return@submit showPanFailure(result)
             val details = result.data
             panDetails = details
-            _pan.update {
-                it.copy(
-                    isLoading = false,
-                    stage = PospVerifyStage.VERIFIED,
-                    // What the check doesn't return is taken from the card, and stays editable
-                    name = details.name.ifBlank { panCard?.name.orEmpty() },
-                    dob = details.dob.ifBlank { panCard?.dob.orEmpty() },
-                    isNameFromApi = details.name.isNotBlank(),
-                    isDobFromApi = details.dob.isNotBlank(),
-                )
+            val verified = _pan.value.copy(
+                stage = PospVerifyStage.VERIFIED,
+                // What the check doesn't return is taken from the card, and stays editable
+                name = details.name.ifBlank { panCard?.name.orEmpty() },
+                dob = details.dob.ifBlank { panCard?.dob.orEmpty() },
+                isNameFromApi = details.name.isNotBlank(),
+                isDobFromApi = details.dob.isNotBlank(),
+            )
+            // When the server returned a complete, valid identity, finish in one go (like Self Photo),
+            // so the step reaches the list and auto-advances. Otherwise show the verified details for
+            // the user to confirm or complete, then they submit.
+            if (verified.isNameFromApi && verified.isDobFromApi && verified.fileUri != null &&
+                PospDocValidator.panDetails(verified).isEmpty()
+            ) {
+                _pan.value = verified
+                uploadAndFinishPan(verified)
+            } else {
+                _pan.update { verified.copy(isLoading = false) }
             }
         }
     }
@@ -458,30 +466,33 @@ class PospDocsViewModel @Inject constructor(
     private fun submitPan() {
         val state = _pan.value
         val errors = PospDocValidator.panDetails(state)
-        val uri = state.fileUri
-        if (errors.isNotEmpty() || uri == null) {
+        if (errors.isNotEmpty() || state.fileUri == null) {
             _pan.update { it.copy(errors = errors) }
             return
         }
-        submit {
-            _pan.update { it.copy(isLoading = true, errors = emptyMap(), notice = null) }
-            val file = files.read(uri) ?: return@submit showPanFileError(PospDocsMessages.CANNOT_OPEN_FILE)
-            val upload = PospDocumentUpload.Pan(
-                file = file,
-                pan = state.pan,
-                name = state.name,
-                dob = state.dob,
-                fatherName = panCard?.fatherName.orEmpty(),
-                gender = panDetails?.gender.orEmpty(),
-            )
-            val result = logAndUpload(uri, upload, PospVerifiedByApi.YES)
-            if (result !is PospResult.Success) return@submit showPanFailure(result)
-            files.deleteIfCameraPhoto(uri)
-            userDob = state.dob
-            panDetails?.let(::prefillAddress)
-            _pan.value = PospPanState()
-            finishStep(PospDocStep.PAN, PospDocStatus.VERIFIED)
-        }
+        submit { uploadAndFinishPan(state) }
+    }
+
+    /** Uploads the PAN card and finishes the step. Shared by the explicit Submit and the auto-finish after a clean verify. */
+    private suspend fun uploadAndFinishPan(state: PospPanState) {
+        val uri = state.fileUri ?: return showPanFileError(PospDocsMessages.CANNOT_OPEN_FILE)
+        _pan.update { it.copy(isLoading = true, errors = emptyMap(), notice = null) }
+        val file = files.read(uri) ?: return showPanFileError(PospDocsMessages.CANNOT_OPEN_FILE)
+        val upload = PospDocumentUpload.Pan(
+            file = file,
+            pan = state.pan,
+            name = state.name,
+            dob = state.dob,
+            fatherName = panCard?.fatherName.orEmpty(),
+            gender = panDetails?.gender.orEmpty(),
+        )
+        val result = logAndUpload(uri, upload, PospVerifiedByApi.YES)
+        if (result !is PospResult.Success) return showPanFailure(result)
+        files.deleteIfCameraPhoto(uri)
+        userDob = state.dob
+        panDetails?.let(::prefillAddress)
+        _pan.value = PospPanState()
+        finishStep(PospDocStep.PAN, PospDocStatus.VERIFIED)
     }
 
     private fun showPanFileError(text: String) =
@@ -726,15 +737,22 @@ class PospDocsViewModel @Inject constructor(
             if (account !is PospResult.Success) return@submit showBankFailure(account)
             accountHolder = account.data
             micr = branch?.micr.orEmpty()
-            _bank.update {
-                it.copy(
-                    isLoading = false,
-                    stage = PospVerifyStage.VERIFIED,
-                    bankName = branch?.bankName.orEmpty(),
-                    branch = branch?.branch.orEmpty(),
-                    isBankFromApi = branch != null,
-                    notice = if (isUnknown) PospDocsMessages.BANK_NOT_FOUND else null,
-                )
+            val verified = _bank.value.copy(
+                stage = PospVerifyStage.VERIFIED,
+                bankName = branch?.bankName.orEmpty(),
+                branch = branch?.branch.orEmpty(),
+                isBankFromApi = branch != null,
+                notice = if (isUnknown) PospDocsMessages.BANK_NOT_FOUND else null,
+            )
+            // Bank known and everything valid → finish in one go so the step reaches the list and
+            // auto-advances. An unknown bank needs the user to type its name/branch first.
+            if (verified.isBankFromApi && verified.fileUri != null &&
+                PospDocValidator.bankDetails(verified).isEmpty()
+            ) {
+                _bank.value = verified
+                uploadAndFinishBank(verified)
+            } else {
+                _bank.update { verified.copy(isLoading = false) }
             }
         }
     }
@@ -742,27 +760,30 @@ class PospDocsViewModel @Inject constructor(
     private fun submitBank() {
         val state = _bank.value
         val errors = PospDocValidator.bankDetails(state)
-        val uri = state.fileUri
-        if (errors.isNotEmpty() || uri == null) {
+        if (errors.isNotEmpty() || state.fileUri == null) {
             _bank.update { it.copy(errors = errors) }
             return
         }
-        submit {
-            _bank.update { it.copy(isLoading = true, errors = emptyMap(), notice = null) }
-            val file = files.read(uri) ?: return@submit showChequeError(PospDocsMessages.CANNOT_OPEN_FILE)
-            val upload = PospDocumentUpload.CancelledCheque(
-                file = file,
-                accountNumber = state.accountNumber,
-                ifsc = state.ifsc,
-                nameInBank = accountHolder,
-                bank = PospBankBranch(state.bankName.trim(), state.branch.trim(), micr),
-            )
-            val result = logAndUpload(uri, upload, PospVerifiedByApi.YES)
-            if (result !is PospResult.Success) return@submit showBankFailure(result)
-            files.deleteIfCameraPhoto(uri)
-            _bank.value = PospBankState()
-            finishStep(PospDocStep.BANK, PospDocStatus.VERIFIED)
-        }
+        submit { uploadAndFinishBank(state) }
+    }
+
+    /** Uploads the cheque and finishes the step. Shared by the explicit Submit and the auto-finish after a clean verify. */
+    private suspend fun uploadAndFinishBank(state: PospBankState) {
+        val uri = state.fileUri ?: return showChequeError(PospDocsMessages.CANNOT_OPEN_FILE)
+        _bank.update { it.copy(isLoading = true, errors = emptyMap(), notice = null) }
+        val file = files.read(uri) ?: return showChequeError(PospDocsMessages.CANNOT_OPEN_FILE)
+        val upload = PospDocumentUpload.CancelledCheque(
+            file = file,
+            accountNumber = state.accountNumber,
+            ifsc = state.ifsc,
+            nameInBank = accountHolder,
+            bank = PospBankBranch(state.bankName.trim(), state.branch.trim(), micr),
+        )
+        val result = logAndUpload(uri, upload, PospVerifiedByApi.YES)
+        if (result !is PospResult.Success) return showBankFailure(result)
+        files.deleteIfCameraPhoto(uri)
+        _bank.value = PospBankState()
+        finishStep(PospDocStep.BANK, PospDocStatus.VERIFIED)
     }
 
     private fun showChequeError(text: String) =
