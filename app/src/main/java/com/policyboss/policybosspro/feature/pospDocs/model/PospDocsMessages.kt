@@ -82,6 +82,8 @@ object PospDocsMessages {
         PospRejection.OTP_NOT_SENT -> "We couldn't send the code. Please try again."
         PospRejection.OTP_INCORRECT -> "That code isn't right. Check it and try again."
         PospRejection.NOT_SAVED -> "We couldn't save this. Please try again."
+        PospRejection.DOC_LOG_MISSING ->
+            "This account isn't set up for POSP document upload yet. Please complete POSP registration, or contact support."
         PospRejection.NOT_SIGNED_IN -> "We couldn't find your account details. Log in again."
     }
 }

@@ -38,6 +38,9 @@ object PospOnboardingMapper {
 
     fun isPanTaken(body: JsonElement): Boolean = body.text("Msg") == "PAN_ALREADY_EXIST"
 
+    /** Upload said the server has no document-log row to attach the file to. */
+    fun isDocLogMissing(body: JsonElement): Boolean = body.text("Msg").contains("Document log", ignoreCase = true)
+
     // ---- data --------------------------------------------------------------------------------
 
     fun panCard(body: JsonElement): PospPanCard {

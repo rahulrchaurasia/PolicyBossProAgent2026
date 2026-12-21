@@ -242,8 +242,13 @@ class PospDocumentsRepositoryImpl internal constructor(
                 fields = listOf("GST_Registration_Number" to upload.gstNumber, "Is_GST_Registration" to "Yes")
             }
         }
-        return sendFiles(upload.docType, files, fields, { uploadDocuments(it) }) {
-            it.orReject(PospRejection.NOT_SAVED) { }
+        return sendFiles(upload.docType, files, fields, { uploadDocuments(it) }) { body ->
+            when {
+                PospOnboardingMapper.isSuccess(body) -> success(Unit)
+                // Server has no document-log row to attach to (account not set up for POSP upload)
+                PospOnboardingMapper.isDocLogMissing(body) -> rejected(PospRejection.DOC_LOG_MISSING)
+                else -> rejected(PospRejection.NOT_SAVED)
+            }
         }
     }
 

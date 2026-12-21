@@ -30,6 +30,11 @@ enum class PospRejection {
     OTP_NOT_SENT,
     OTP_INCORRECT,
     NOT_SAVED,
+    /**
+     * Upload answered "Document log doesn't exist": the server has no document-log row to attach
+     * the file to. Seen when the account was not set up for POSP document upload on the server.
+     */
+    DOC_LOG_MISSING,
     /** No SSID or mobile saved: nothing was sent. */
     NOT_SIGNED_IN,
 }
