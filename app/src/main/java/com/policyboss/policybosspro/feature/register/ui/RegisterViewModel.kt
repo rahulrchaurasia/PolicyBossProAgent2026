@@ -11,7 +11,6 @@ import com.policyboss.policybosspro.feature.register.model.RegisterUiState
 import com.policyboss.policybosspro.feature.register.util.NameSplitter
 import com.policyboss.policybosspro.feature.register.util.RegisterValidator
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -21,7 +20,6 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Locale
 import javax.inject.Inject
-import kotlin.time.Duration.Companion.milliseconds
 
 @HiltViewModel
 class RegisterViewModel @Inject constructor(
@@ -221,61 +219,7 @@ class RegisterViewModel @Inject constructor(
             return
         }
 
-        if (USE_DUMMY_FLOW) {
-            executeDummyRegistrationFlow(_uiState.value)
-        } else {
-            executeRegistrationFlow(_uiState.value)
-        }
-    }
-
-    /**
-     * Dummy registration flow:
-     * - No live API call is made.
-     * - Delays for 3 seconds to simulate network submission.
-     * - Emits registration success and displays Lottie success state.
-     */
-    fun executeDummyRegistrationFlow(state: RegisterUiState = _uiState.value) {
-        if (_uiState.value.isSuccess) return
-
-        viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    isLoading = true,
-                    loadingMessage = "Submitting registration...",
-                    generalError = null,
-                    fieldErrors = emptyMap()
-                )
-            }
-
-            // 3-second simulation delay
-            delay(3000.milliseconds)
-
-            val dummyFbaId = "150252"
-            val dummyMessage = "Registration completed successfully! Welcome to PolicyBoss Pro."
-
-            // Save user session in DataStore
-            appDataManager.saveUserSession(
-                name = state.fullName.trim(),
-                mobile = state.mobile.trim(),
-                email = state.email.trim(),
-                fbaId = dummyFbaId,
-                ssId = dummyFbaId
-            )
-            appDataManager.saveLoginState(true)
-
-            _uiState.update {
-                it.copy(
-                    isLoading = false,
-                    loadingMessage = null,
-                    registeredFbaId = dummyFbaId,
-                    successMessage = dummyMessage,
-                    isSuccess = true,
-                    isSuccessDialogVisible = false
-                )
-            }
-
-            _event.emit(RegisterEvent.RegistrationSuccess(fbaId = dummyFbaId, message = dummyMessage))
-        }
+        executeRegistrationFlow(_uiState.value)
     }
 
     private fun executeRegistrationFlow(state: RegisterUiState) {
@@ -302,12 +246,13 @@ class RegisterViewModel @Inject constructor(
                 // Step 2: Prepare Registration Submission
                 _uiState.update { it.copy(loadingMessage = "Submitting registration...") }
 
-                val (firstName, lastName) = NameSplitter.splitFullName(state.fullName)
+                val (firstName, middleName, lastName) = splitNameForApi(state.fullName)
                 val apiDob = formatDobForApi(state.dob)
                 val salesUid = appDataManager.getUserSsId().ifBlank { "" }
 
                 val registrationRequest = RegistrationRequest(
                     FirstName = firstName,
+                    Middle_Name = middleName,
                     LastName = lastName,
                     Mobile_1 = state.mobile.trim(),
                     EmailId = state.email.trim(),
@@ -316,7 +261,10 @@ class RegisterViewModel @Inject constructor(
                     City = state.city.trim(),
                     Posp_PAN = state.pan.trim().uppercase(),
                     Gender = state.gender,
-                    Source = state.subscriptionType.ifBlank { "All-In-One(₹999)" },
+                    // Source/AppSource/Subsciption_Amount/posp_amount/ERP_Series/Is_Test_User
+                    // use the TPOS defaults on RegistrationRequest (matching the website).
+                    Subscription_Type = state.subscriptionType.ifBlank { "All-In-One(₹999)" },
+                    Is_Associated = if (state.isExistingAgent == true) "Yes" else "No",
                     field_sales_uid = salesUid
                 )
 
@@ -327,15 +275,11 @@ class RegisterViewModel @Inject constructor(
                     val fbaId = response.MasterData?.fbaId ?: ""
                     val message = response.displayMessage
 
-                    // Retain registered profile data in DataStore
-                    appDataManager.saveUserSession(
-                        name = state.fullName.trim(),
-                        mobile = state.mobile.trim(),
-                        email = state.email.trim(),
-                        fbaId = fbaId.takeIf { it.isNotBlank() },
-                        ssId = fbaId.takeIf { it.isNotBlank() }
-                    )
-                    appDataManager.saveLoginState(true)
+                    // Not logged in yet: the response has only the FBA id, while the app's API
+                    // calls need the ss_id that OTP login returns. The user logs in next.
+                    // Remember the number so Home shows the "Complete POSP set up" card once it logs in.
+                    // TODO(before release): the server decides this instead (see PospSetupVisibility).
+                    appDataManager.savePendingPospSetupMobile(state.mobile.trim())
 
                     _uiState.update {
                         it.copy(
@@ -375,7 +319,9 @@ class RegisterViewModel @Inject constructor(
         return try {
             if (dob.contains("/")) {
                 val inputFormat = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
-                val outputFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+                // Website's insert-fba-registration expects dd-MMM-yyyy, e.g. 01-Jan-1990.
+                // Locale.ENGLISH keeps the month abbreviation as Jan/Feb/… (not localized).
+                val outputFormat = SimpleDateFormat("dd-MMM-yyyy", Locale.ENGLISH)
                 val date = inputFormat.parse(dob)
                 if (date != null) outputFormat.format(date) else dob
             } else {
@@ -386,12 +332,23 @@ class RegisterViewModel @Inject constructor(
         }
     }
 
-    companion object {
-        /**
-         * Toggle to switch between dummy registration flow (3s delay, no API call)
-         * and live API execution. Defaults to true as requested.
-         */
-        var USE_DUMMY_FLOW: Boolean = true
+    /**
+     * Splits a full name into FirstName / Middle_Name / LastName, UPPERCASED, matching the
+     * website's submit_user_details(): first = first word, last = last word, middle = everything
+     * between. Single-word name → first only.
+     */
+    private fun splitNameForApi(fullName: String): Triple<String, String, String> {
+        val parts = fullName.trim().split("\\s+".toRegex()).filter { it.isNotBlank() }
+        return when {
+            parts.isEmpty() -> Triple("", "", "")
+            parts.size == 1 -> Triple(parts[0].uppercase(), "", "")
+            else -> {
+                val first = parts.first().uppercase()
+                val last = parts.last().uppercase()
+                val middle = parts.subList(1, parts.size - 1).joinToString(" ").uppercase()
+                Triple(first, middle, last)
+            }
+        }
     }
 }
 

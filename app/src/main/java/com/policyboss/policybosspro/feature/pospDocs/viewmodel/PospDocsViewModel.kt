@@ -1,0 +1,1058 @@
+package com.policyboss.policybosspro.feature.pospDocs.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.policyboss.policybosspro.core.datastore.AppDataManager
+import com.policyboss.policybosspro.core.network.ConnectivityObserver
+import com.policyboss.policybosspro.core.network.ErrorKind
+import com.policyboss.policybosspro.core.repository.posp.PospDocStepsLoader
+import com.policyboss.policybosspro.core.repository.posp.PospDocumentsRepository
+import com.policyboss.policybosspro.feature.pospDocs.data.PospFileReader
+import com.policyboss.policybosspro.feature.pospDocs.data.model.PospBankBranch
+import com.policyboss.policybosspro.feature.pospDocs.data.model.PospDocumentUpload
+import com.policyboss.policybosspro.feature.pospDocs.data.model.PospFile
+import com.policyboss.policybosspro.feature.pospDocs.data.model.PospPanCard
+import com.policyboss.policybosspro.feature.pospDocs.data.model.PospPanDetails
+import com.policyboss.policybosspro.feature.pospDocs.data.model.PospRejection
+import com.policyboss.policybosspro.feature.pospDocs.data.model.PospResult
+import com.policyboss.policybosspro.feature.pospDocs.data.model.PospSavedDetails
+import com.policyboss.policybosspro.feature.pospDocs.data.model.PospVerifiedByApi
+import com.policyboss.policybosspro.feature.pospDocs.model.PospBankState
+import com.policyboss.policybosspro.feature.pospDocs.util.PospAddressSplitter
+import com.policyboss.policybosspro.feature.pospDocs.data.model.PospProfileDetails
+import com.policyboss.policybosspro.feature.pospDocs.data.model.PospCity
+import com.policyboss.policybosspro.feature.pospDocs.data.model.PospAddressDetails
+import com.policyboss.policybosspro.feature.pospDocs.model.PospOtherDetailsState
+import com.policyboss.policybosspro.feature.pospDocs.model.PospNomineeState
+import com.policyboss.policybosspro.feature.pospDocs.model.PospAddressState
+import com.policyboss.policybosspro.feature.pospDocs.model.PospDocListItem
+import com.policyboss.policybosspro.feature.pospDocs.model.PospDocListState
+import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStatus
+import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStep
+import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsAction
+import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsEvent
+import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsMessages
+import com.policyboss.policybosspro.feature.pospDocs.model.PospEducationState
+import com.policyboss.policybosspro.feature.pospDocs.model.PospEmailState
+import com.policyboss.policybosspro.feature.pospDocs.model.PospField
+import com.policyboss.policybosspro.feature.pospDocs.model.PospNotice
+import com.policyboss.policybosspro.feature.pospDocs.model.PospPanState
+import com.policyboss.policybosspro.feature.pospDocs.model.PospSelfPhotoState
+import com.policyboss.policybosspro.feature.pospDocs.model.PospVerifyStage
+import com.policyboss.policybosspro.feature.pospDocs.util.PospDocValidator
+import com.policyboss.policybosspro.feature.register.util.RegisterValidator
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+/** One instance for the whole POSP documents flow, so going back and forth keeps what was entered. */
+@HiltViewModel
+class PospDocsViewModel @Inject constructor(
+    private val repository: PospDocumentsRepository,
+    private val files: PospFileReader,
+    private val appDataManager: AppDataManager,
+    private val connectivityObserver: ConnectivityObserver,
+) : ViewModel() {
+
+    private val _list = MutableStateFlow(PospDocListState(isLoading = true))
+    val list = _list.asStateFlow()
+
+    private val _email = MutableStateFlow(PospEmailState())
+    val email = _email.asStateFlow()
+
+    private val _photo = MutableStateFlow(PospSelfPhotoState())
+    val photo = _photo.asStateFlow()
+
+    private val _education = MutableStateFlow(PospEducationState())
+    val education = _education.asStateFlow()
+
+    private val _pan = MutableStateFlow(PospPanState())
+    val pan = _pan.asStateFlow()
+
+    private val _bank = MutableStateFlow(PospBankState())
+    val bank = _bank.asStateFlow()
+
+    private val _address = MutableStateFlow(PospAddressState())
+    val address = _address.asStateFlow()
+
+    private val _nominee = MutableStateFlow(PospNomineeState())
+    val nominee = _nominee.asStateFlow()
+
+    // PARTNERPOS users are not asked about GST; when the server doesn't say who is one, everyone is asked
+    private val _other = MutableStateFlow(PospOtherDetailsState())
+    val other = _other.asStateFlow()
+
+    private val _events = Channel<PospDocsEvent>(Channel.BUFFERED)
+    val events = _events.receiveAsFlow()
+
+    private val stepsLoader = PospDocStepsLoader(repository, appDataManager)
+    private var loadJob: Job? = null
+
+    /** False until the server has told which steps are done. */
+    private var hasStatuses = false
+    private var saved: PospSavedDetails? = null
+    private var listErrorKind: ErrorKind? = null
+
+    /** The one submit in progress; going back cancels it. */
+    private var submitJob: Job? = null
+    private var resendTimerJob: Job? = null
+
+    /** The file whose log entry is saved but whose upload isn't yet: a retry repeats only the upload. */
+    private var loggedFileKey: String? = null
+    private var stepAfterEmail: PospDocStep? = null
+
+    // Not shown on screen, but sent with the document
+    private var panCard: PospPanCard? = null
+    private var panDetails: PospPanDetails? = null
+    private var accountHolder = ""
+    private var micr = ""
+
+    /** From the PAN step; blank after a restart, and then the nominee's age is not compared. */
+    private var userDob = ""
+    private var pincodeJob: Job? = null
+    private var pincodeCities: List<PospCity> = emptyList()
+
+    /** GST number + certificate that is already uploaded, so a retry of the final save skips it. */
+    private var uploadedGst: String? = null
+
+    init {
+        // Also when Android restores the app on a later step, where the list never opens
+        loadStatuses()
+        viewModelScope.launch {
+            connectivityObserver.isConnected.distinctUntilChanged().collect { isConnected ->
+                // Network failures repeat by themselves; server failures wait for "Try again"
+                if (isConnected && listErrorKind in NETWORK_ERRORS) loadStatuses()
+            }
+        }
+    }
+
+    // ---- list --------------------------------------------------------------------------------
+
+    /** Called every time the list opens, because the server decides each status. */
+    fun loadStatuses() {
+        if (loadJob?.isActive == true) return
+        listErrorKind = null
+        _list.update { it.copy(isLoading = true, errorMessage = null) }
+        loadJob = viewModelScope.launch {
+            val result = stepsLoader.load()
+            listErrorKind = (result as? PospResult.Failed)?.error?.kind
+            if (result is PospResult.Success) {
+                hasStatuses = true
+                saved = result.data.saved
+                saved?.let { details ->
+                    if (userDob.isEmpty()) userDob = details.userDob
+                    _other.update { it.copy(isGstAsked = !details.isPartnerPos) }
+                }
+            }
+            _list.update { state ->
+                if (result is PospResult.Success) state.copy(isLoading = false, items = result.data.items)
+                else state.copy(isLoading = false, errorMessage = PospDocsMessages.notice(result).message)
+            }
+        }
+    }
+
+    fun onListAction(action: PospDocsAction) {
+        when (action) {
+            PospDocsAction.OnBackClick -> send(PospDocsEvent.Close)
+            PospDocsAction.OnRetryClick -> loadStatuses()
+            PospDocsAction.OnPrimaryClick -> if (_list.value.isAllSubmitted) send(PospDocsEvent.OpenUploaded)
+            else _list.value.nextStep?.let(::openStep)
+            is PospDocsAction.OnStepClick -> openStep(action.step)
+            else -> Unit
+        }
+    }
+
+    private fun openStep(step: PospDocStep) {
+        _list.update { it.copy(notice = null) }
+        when {
+            isDone(step) -> send(PospDocsEvent.ShowMessage(PospDocsMessages.ALREADY_SUBMITTED))
+            // Both are saved together, so the nominee has to be filled in first
+            step == PospDocStep.OTHER_DETAILS && !isNomineeReady() -> openStep(PospDocStep.NOMINEE)
+            else -> viewModelScope.launch {
+                prepare(step)
+                // Registration saves the email, so almost nobody sees the email screen
+                if (appDataManager.getUserEmail().isBlank()) {
+                    stepAfterEmail = step
+                    _email.update { it.copy(mobile = appDataManager.getUserMobile()) }
+                    _events.send(PospDocsEvent.OpenEmail)
+                } else {
+                    _events.send(PospDocsEvent.OpenStep(step))
+                }
+            }
+        }
+    }
+
+    /** Shows why a rejected document must be sent again, and fills in what the server already has. */
+    private fun prepare(step: PospDocStep) {
+        val item = _list.value.items.first { it.step == step }
+        val notice = item.takeIf { it.status == PospDocStatus.REJECTED }?.let { PospDocsMessages.sendAgain(it.remark) }
+        when (step) {
+            PospDocStep.SELF_PHOTO -> _photo.update { it.copy(notice = notice) }
+            PospDocStep.EDUCATION -> _education.update { it.copy(notice = notice) }
+            PospDocStep.PAN -> _pan.update { it.copy(notice = notice) }
+            PospDocStep.ADDRESS -> {
+                _address.update { it.copy(notice = notice) }
+                saved?.let { prefillAddress(it.line1, it.line2, it.line3, it.pincode) }
+            }
+            PospDocStep.BANK -> _bank.update { it.copy(notice = notice) }
+            PospDocStep.NOMINEE -> Unit
+            PospDocStep.OTHER_DETAILS -> _other.update { state ->
+                val details = saved
+                val next = state.copy(notice = notice)
+                // Only an untouched form is filled in
+                if (details == null || state.maritalStatus != null || state.hasSalesExperience != null || state.isGstRegistered != null) next
+                else next.copy(
+                    maritalStatus = details.maritalStatus,
+                    hasSalesExperience = details.hasSalesExperience,
+                    isGstRegistered = details.isGstRegistered,
+                    gstNumber = details.gstNumber,
+                )
+            }
+        }
+    }
+
+    private fun isDone(step: PospDocStep) = _list.value.items.any { it.step == step && it.status.isDone }
+
+    /** The step before, or the list when that one is already sent. */
+    private fun openPrevious(step: PospDocStep) {
+        val previous = PospDocStep.entries[step.ordinal - 1]
+        if (!isDone(previous)) openStep(previous) else send(PospDocsEvent.OpenList)
+    }
+
+    /** Goes on to the next step that needs the user. A document sent again leads back to the list. */
+    private fun finishStep(step: PospDocStep, status: PospDocStatus, notice: PospNotice? = null) {
+        val wasRejected = _list.value.items.any { it.step == step && it.status == PospDocStatus.REJECTED }
+        _list.update { state ->
+            state.copy(
+                items = state.items.map { if (it.step == step) it.copy(status = status, remark = null) else it },
+                notice = notice,
+            )
+        }
+        val list = _list.value
+        val next = list.items.firstOrNull { it.step > step && !it.status.isSubmitted }?.step
+        when {
+            notice != null || !hasStatuses || wasRejected -> send(PospDocsEvent.OpenList)
+            list.isAllSubmitted -> send(PospDocsEvent.OpenUploaded)
+            next != null -> openStep(next)
+            else -> send(PospDocsEvent.OpenList)
+        }
+    }
+
+    // ---- 1 self photo ------------------------------------------------------------------------
+
+    fun onPhotoPicked(uri: String) {
+        if (isSubmitting()) return
+        _photo.value.photoUri?.takeIf { it != uri }?.let(files::deleteIfCameraPhoto)
+        _photo.value = PospSelfPhotoState(photoUri = uri)
+    }
+
+    fun onPhotoAction(action: PospDocsAction) {
+        when (action) {
+            PospDocsAction.OnBackClick -> leaveStep { _photo.update { it.copy(isLoading = false) } }
+            PospDocsAction.OnPrimaryClick -> submitPhoto()
+            else -> Unit
+        }
+    }
+
+    private fun submitPhoto() {
+        val uri = _photo.value.photoUri ?: return
+        submit {
+            _photo.update { it.copy(isLoading = true, errors = emptyMap(), notice = null) }
+            val file = files.read(uri)
+            if (file == null) {
+                _photo.update { it.copy(isLoading = false, errors = mapOf(PospField.PHOTO to PospDocsMessages.CANNOT_OPEN_FILE)) }
+                return@submit
+            }
+            var isVerified = true
+            val result = repository.checkPhoto(file).let { check ->
+                // As on the website, a photo that isn't recognised is still uploaded, marked "No"
+                if (check == PospResult.Rejected(PospRejection.NOT_VERIFIED)) isVerified = false
+                else if (check !is PospResult.Success) return@let check
+                logAndUpload(uri, PospDocumentUpload.Photo(file), if (isVerified) PospVerifiedByApi.YES else PospVerifiedByApi.NO)
+            }
+            if (result !is PospResult.Success) {
+                _photo.update {
+                    val fileError = fileError(result)
+                    it.copy(
+                        isLoading = false,
+                        errors = fileError?.let { error -> mapOf(PospField.PHOTO to error) }.orEmpty(),
+                        notice = if (fileError == null) PospDocsMessages.notice(result) else null,
+                    )
+                }
+                return@submit
+            }
+            files.deleteIfCameraPhoto(uri)
+            _photo.value = PospSelfPhotoState()
+            if (isVerified) finishStep(PospDocStep.SELF_PHOTO, PospDocStatus.VERIFIED)
+            else finishStep(PospDocStep.SELF_PHOTO, PospDocStatus.INVALID, PospDocsMessages.PHOTO_NOT_VERIFIED)
+        }
+    }
+
+    // ---- 2 education -------------------------------------------------------------------------
+
+    fun onEducationFilePicked(uri: String) {
+        if (isSubmitting()) return
+        _education.value.fileUri?.takeIf { it != uri }?.let(files::deleteIfCameraPhoto)
+        _education.update { it.copy(fileUri = uri, errors = it.errors - PospField.EDUCATION_FILE, notice = null) }
+    }
+
+    fun onEducationAction(action: PospDocsAction) {
+        when (action) {
+            PospDocsAction.OnBackClick -> leaveStep { _education.update { it.copy(isLoading = false) } }
+            PospDocsAction.OnPreviousClick -> {
+                cancelSubmit { _education.update { it.copy(isLoading = false) } }
+                openPrevious(PospDocStep.EDUCATION)
+            }
+            PospDocsAction.OnPrimaryClick -> submitEducation()
+            is PospDocsAction.OnQualificationSelected -> if (!isSubmitting()) {
+                _education.update { it.copy(qualification = action.value, errors = it.errors - PospField.QUALIFICATION) }
+            }
+            else -> Unit
+        }
+    }
+
+    private fun submitEducation() {
+        val state = _education.value
+        val errors = PospDocValidator.education(state)
+        val uri = state.fileUri
+        val qualification = state.qualification
+        if (errors.isNotEmpty() || uri == null || qualification == null) {
+            _education.update { it.copy(errors = errors) }
+            return
+        }
+        submit {
+            _education.update { it.copy(isLoading = true, errors = emptyMap(), notice = null) }
+            val file: PospFile? = files.read(uri)
+            if (file == null) {
+                _education.update { it.copy(isLoading = false, errors = mapOf(PospField.EDUCATION_FILE to PospDocsMessages.CANNOT_OPEN_FILE)) }
+                return@submit
+            }
+            val error = PospDocValidator.fileSize(file.sizeBytes)
+            if (error != null) {
+                // Checked before the log call, which would otherwise record a file that never arrives
+                _education.update { it.copy(isLoading = false, errors = mapOf(PospField.EDUCATION_FILE to error)) }
+                return@submit
+            }
+            // No API checks a certificate: a person does, so it is logged as NA
+            val result = logAndUpload(uri, PospDocumentUpload.Education(file, qualification), PospVerifiedByApi.NA)
+            if (result !is PospResult.Success) {
+                _education.update {
+                    val fileError = fileError(result)
+                    it.copy(
+                        isLoading = false,
+                        errors = fileError?.let { text -> mapOf(PospField.EDUCATION_FILE to text) }.orEmpty(),
+                        notice = if (fileError == null) PospDocsMessages.notice(result) else null,
+                    )
+                }
+                return@submit
+            }
+            files.deleteIfCameraPhoto(uri)
+            _education.value = PospEducationState()
+            finishStep(PospDocStep.EDUCATION, PospDocStatus.VERIFICATION_PENDING)
+        }
+    }
+
+    // ---- 3 PAN: read the card → check the number → submit ----------------------------------------
+
+    fun onPanFilePicked(uri: String) {
+        if (isSubmitting()) return
+        _pan.value.fileUri?.takeIf { it != uri }?.let(files::deleteIfCameraPhoto)
+        panCard = null
+        panDetails = null
+        _pan.update { it.withFile(uri) }
+    }
+
+    fun onPanAction(action: PospDocsAction) {
+        when (action) {
+            PospDocsAction.OnBackClick -> leaveStep { _pan.update { it.copy(isLoading = false) } }
+            PospDocsAction.OnPreviousClick -> {
+                cancelSubmit { _pan.update { it.copy(isLoading = false) } }
+                openPrevious(PospDocStep.PAN)
+            }
+            PospDocsAction.OnPrimaryClick -> when (_pan.value.stage) {
+                PospVerifyStage.NOT_READ -> readPanCard()
+                PospVerifyStage.READ -> verifyPan()
+                PospVerifyStage.VERIFIED -> submitPan()
+            }
+            is PospDocsAction.OnTextChange -> if (!isSubmitting()) {
+                _pan.update {
+                    when {
+                        action.field == PospField.PAN_NUMBER -> it.withPan(action.value)
+                        action.field == PospField.PAN_NAME && !it.isNameFromApi ->
+                            it.copy(name = action.value, errors = it.errors - PospField.PAN_NAME)
+                        else -> it
+                    }
+                }
+            }
+            is PospDocsAction.OnDateSelected -> if (!isSubmitting() && !_pan.value.isDobFromApi) {
+                _pan.update { it.copy(dob = action.value, errors = it.errors - PospField.PAN_DOB) }
+            }
+            else -> Unit
+        }
+    }
+
+    private fun readPanCard() {
+        val uri = _pan.value.fileUri ?: return
+        submit {
+            _pan.update { it.copy(isLoading = true, errors = emptyMap(), notice = null) }
+            val file = files.read(uri) ?: return@submit showPanFileError(PospDocsMessages.CANNOT_OPEN_FILE)
+            val result = repository.readPan(file)
+            when {
+                result is PospResult.Success -> {
+                    panCard = result.data
+                    val number = result.data.pan
+                    _pan.update {
+                        it.copy(
+                            isLoading = false,
+                            stage = PospVerifyStage.READ,
+                            pan = number,
+                            // A misread number is shown for the user to correct
+                            errors = PospDocValidator.pan(number)?.let { text -> mapOf(PospField.PAN_NUMBER to text) }.orEmpty(),
+                        )
+                    }
+                }
+                // As on the website, the user can go on by typing the number
+                result == PospResult.Rejected(PospRejection.NOT_READABLE) ->
+                    _pan.update { it.copy(isLoading = false, stage = PospVerifyStage.READ, notice = PospDocsMessages.PAN_NOT_READ) }
+                else -> showPanFailure(result)
+            }
+        }
+    }
+
+    private fun verifyPan() {
+        val number = _pan.value.pan
+        PospDocValidator.pan(number)?.let { error ->
+            _pan.update { it.copy(errors = mapOf(PospField.PAN_NUMBER to error)) }
+            return
+        }
+        submit {
+            _pan.update { it.copy(isLoading = true, errors = emptyMap(), notice = null) }
+            val available = repository.checkPanAvailable(number)
+            if (available !is PospResult.Success) return@submit showPanFailure(available)
+            val result = repository.verifyPan(number)
+            if (result !is PospResult.Success) return@submit showPanFailure(result)
+            val details = result.data
+            panDetails = details
+            _pan.update {
+                it.copy(
+                    isLoading = false,
+                    stage = PospVerifyStage.VERIFIED,
+                    // What the check doesn't return is taken from the card, and stays editable
+                    name = details.name.ifBlank { panCard?.name.orEmpty() },
+                    dob = details.dob.ifBlank { panCard?.dob.orEmpty() },
+                    isNameFromApi = details.name.isNotBlank(),
+                    isDobFromApi = details.dob.isNotBlank(),
+                )
+            }
+        }
+    }
+
+    private fun submitPan() {
+        val state = _pan.value
+        val errors = PospDocValidator.panDetails(state)
+        val uri = state.fileUri
+        if (errors.isNotEmpty() || uri == null) {
+            _pan.update { it.copy(errors = errors) }
+            return
+        }
+        submit {
+            _pan.update { it.copy(isLoading = true, errors = emptyMap(), notice = null) }
+            val file = files.read(uri) ?: return@submit showPanFileError(PospDocsMessages.CANNOT_OPEN_FILE)
+            val upload = PospDocumentUpload.Pan(
+                file = file,
+                pan = state.pan,
+                name = state.name,
+                dob = state.dob,
+                fatherName = panCard?.fatherName.orEmpty(),
+                gender = panDetails?.gender.orEmpty(),
+            )
+            val result = logAndUpload(uri, upload, PospVerifiedByApi.YES)
+            if (result !is PospResult.Success) return@submit showPanFailure(result)
+            files.deleteIfCameraPhoto(uri)
+            userDob = state.dob
+            panDetails?.let(::prefillAddress)
+            _pan.value = PospPanState()
+            finishStep(PospDocStep.PAN, PospDocStatus.VERIFIED)
+        }
+    }
+
+    private fun showPanFileError(text: String) =
+        _pan.update { it.copy(isLoading = false, errors = mapOf(PospField.PAN_FILE to text)) }
+
+    private fun showPanFailure(result: PospResult<*>) {
+        fileError(result)?.let { return showPanFileError(it) }
+        val notice = when ((result as? PospResult.Rejected)?.reason) {
+            PospRejection.PAN_ALREADY_REGISTERED -> PospDocsMessages.PAN_ALREADY_REGISTERED
+            PospRejection.NOT_VERIFIED -> PospDocsMessages.PAN_NOT_VERIFIED
+            else -> PospDocsMessages.notice(result)
+        }
+        _pan.update { it.copy(isLoading = false, notice = notice) }
+    }
+
+    // ---- 4 address ---------------------------------------------------------------------------
+
+    /** As on the website, the address registered with the PAN is a starting point the user can change. */
+    private fun prefillAddress(details: PospPanDetails) {
+        val (line1, line2, line3) = PospAddressSplitter.split(details.address)
+        prefillAddress(line1, line2, line3, details.pincode)
+    }
+
+    /** Never over something the user typed. */
+    private fun prefillAddress(line1: String, line2: String, line3: String, pincode: String) {
+        val isUntouched = _address.value.let { it.line1.isEmpty() && it.pincode.isEmpty() }
+        if (!isUntouched || isDone(PospDocStep.ADDRESS)) return
+        _address.update { it.copy(line1 = line1, line2 = line2, line3 = line3) }
+        if (PospDocValidator.pincode(pincode) == null) changePincode(pincode)
+    }
+
+    fun onAddressFilePicked(field: PospField, uri: String) {
+        if (isSubmitting()) return
+        val old = if (field == PospField.PROOF_BACK) _address.value.backUri else _address.value.frontUri
+        old?.takeIf { it != uri }?.let(files::deleteIfCameraPhoto)
+        _address.update {
+            val next = it.copy(errors = it.errors - field, notice = null)
+            if (field == PospField.PROOF_BACK) next.copy(backUri = uri) else next.copy(frontUri = uri)
+        }
+    }
+
+    fun onAddressAction(action: PospDocsAction) {
+        when (action) {
+            PospDocsAction.OnBackClick -> leaveStep { _address.update { it.copy(isLoading = false) } }
+            PospDocsAction.OnPreviousClick -> {
+                cancelSubmit { _address.update { it.copy(isLoading = false) } }
+                openPrevious(PospDocStep.ADDRESS)
+            }
+            PospDocsAction.OnPrimaryClick -> submitAddress()
+            else -> if (!isSubmitting()) editAddress(action)
+        }
+    }
+
+    private fun editAddress(action: PospDocsAction) {
+        when (action) {
+            is PospDocsAction.OnAddressProofSelected -> {
+                val oldBack = _address.value.backUri
+                _address.update { it.withProof(action.value) }
+                if (_address.value.backUri == null) oldBack?.let(files::deleteIfCameraPhoto)
+            }
+            is PospDocsAction.OnCitySelected -> _address.update { state ->
+                val city = pincodeCities.firstOrNull { it.city == action.value } ?: return@update state
+                state.copy(city = city.city, state = city.state, errors = state.errors - PospField.CITY)
+            }
+            is PospDocsAction.OnTextChange -> if (action.field == PospField.PINCODE) {
+                // Keep only digits so a pasted "400 001" still drives the city lookup.
+                changePincode(action.value.filterNot { it.isWhitespace() })
+            } else {
+                _address.update {
+                    val next = it.copy(errors = it.errors - action.field)
+                    when (action.field) {
+                        PospField.ADDRESS_1 -> next.copy(line1 = action.value)
+                        PospField.ADDRESS_2 -> next.copy(line2 = action.value)
+                        PospField.ADDRESS_3 -> next.copy(line3 = action.value)
+                        else -> it
+                    }
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    private fun changePincode(value: String) {
+        if (value == _address.value.pincode) return
+        pincodeJob?.cancel()
+        pincodeCities = emptyList()
+        _address.update { it.withPincode(value).copy(isPincodeLoading = false) }
+        if (value.length == PINCODE_LENGTH) findCities()
+    }
+
+    private fun findCities() {
+        val pincode = _address.value.pincode
+        PospDocValidator.pincode(pincode)?.let { error ->
+            _address.update { it.copy(errors = it.errors + (PospField.PINCODE to error)) }
+            return
+        }
+        pincodeJob?.cancel()
+        pincodeJob = viewModelScope.launch {
+            _address.update { it.copy(isPincodeLoading = true, errors = it.errors - PospField.PINCODE) }
+            val result = repository.findCities(pincode)
+            _address.update {
+                if (result !is PospResult.Success) {
+                    val error = PospDocsMessages.notice(result).message
+                    return@update it.copy(isPincodeLoading = false, errors = it.errors + (PospField.PINCODE to error))
+                }
+                pincodeCities = result.data
+                val only = result.data.singleOrNull()
+                it.copy(
+                    isPincodeLoading = false,
+                    cityOptions = result.data.map(PospCity::city),
+                    city = only?.city.orEmpty(),
+                    state = only?.state.orEmpty(),
+                    errors = it.errors - PospField.CITY,
+                )
+            }
+        }
+    }
+
+    private fun submitAddress() {
+        val state = _address.value
+        if (state.isPincodeLoading) return
+        val errors = PospDocValidator.address(state)
+        val front = state.frontUri
+        val proof = state.proof
+        if (errors.isNotEmpty() || front == null || proof == null) {
+            _address.update { it.copy(errors = errors) }
+            // The lookup failed earlier (e.g. no internet): Submit tries it again
+            if (errors.keys == setOf(PospField.CITY) && pincodeCities.isEmpty()) findCities()
+            return
+        }
+        submit {
+            _address.update { it.copy(isLoading = true, errors = emptyMap(), notice = null) }
+            val frontFile = files.read(front)
+                ?: return@submit showProofError(PospField.PROOF_FRONT, PospDocsMessages.CANNOT_OPEN_FILE)
+            val backFile = state.backUri?.let { uri ->
+                files.read(uri) ?: return@submit showProofError(PospField.PROOF_BACK, PospDocsMessages.CANNOT_OPEN_FILE)
+            }
+            // Checked before anything is saved or logged
+            PospDocValidator.fileSize(frontFile.sizeBytes)?.let { return@submit showProofError(PospField.PROOF_FRONT, it) }
+            backFile?.let { PospDocValidator.fileSize(it.sizeBytes) }
+                ?.let { return@submit showProofError(PospField.PROOF_BACK, it) }
+
+            val details = with(state) { PospAddressDetails(line1, line2, line3, pincode, city, this.state, proof) }
+            var result = repository.saveAddress(details)
+            if (result is PospResult.Success) {
+                val upload = PospDocumentUpload.AddressProof(proof, frontFile, backFile)
+                // Nobody but a person checks an address proof, so it is logged as NA
+                result = logAndUpload("$front|${state.backUri}", upload, PospVerifiedByApi.NA)
+            }
+            if (result !is PospResult.Success) {
+                val notice = PospDocsMessages.notice(result)
+                _address.update { it.copy(isLoading = false, notice = notice) }
+                return@submit
+            }
+            listOfNotNull(front, state.backUri).forEach(files::deleteIfCameraPhoto)
+            _address.value = PospAddressState()
+            finishStep(PospDocStep.ADDRESS, PospDocStatus.VERIFICATION_PENDING)
+        }
+    }
+
+    private fun showProofError(field: PospField, text: String) =
+        _address.update { it.copy(isLoading = false, errors = mapOf(field to text)) }
+
+    // ---- 5 bank: read the cheque → check the account → submit -------------------------------------
+
+    fun onChequePicked(uri: String) {
+        if (isSubmitting()) return
+        _bank.value.fileUri?.takeIf { it != uri }?.let(files::deleteIfCameraPhoto)
+        _bank.update { it.withFile(uri) }
+    }
+
+    fun onBankAction(action: PospDocsAction) {
+        when (action) {
+            PospDocsAction.OnBackClick -> leaveStep { _bank.update { it.copy(isLoading = false) } }
+            PospDocsAction.OnPreviousClick -> {
+                cancelSubmit { _bank.update { it.copy(isLoading = false) } }
+                openPrevious(PospDocStep.BANK)
+            }
+            PospDocsAction.OnPrimaryClick -> when (_bank.value.stage) {
+                PospVerifyStage.NOT_READ -> readCheque()
+                PospVerifyStage.READ -> verifyAccount()
+                PospVerifyStage.VERIFIED -> submitBank()
+            }
+            is PospDocsAction.OnTextChange -> if (!isSubmitting()) _bank.update { it.with(action.field, action.value) }
+            else -> Unit
+        }
+    }
+
+    private fun PospBankState.with(field: PospField, value: String): PospBankState = when {
+        // Store the account as digits only, and the IFSC upper-cased, so the lookups and submit get clean values.
+        field == PospField.ACCOUNT_NUMBER -> withAccountNumber(value.filterNot { it.isWhitespace() || it == '-' })
+        field == PospField.IFSC -> withIfsc(value.trim().uppercase())
+        isBankFromApi -> this
+        field == PospField.BANK_NAME -> copy(bankName = value, errors = errors - field)
+        field == PospField.BANK_BRANCH -> copy(branch = value, errors = errors - field)
+        else -> this
+    }
+
+    private fun readCheque() {
+        val uri = _bank.value.fileUri ?: return
+        submit {
+            _bank.update { it.copy(isLoading = true, errors = emptyMap(), notice = null) }
+            val file = files.read(uri) ?: return@submit showChequeError(PospDocsMessages.CANNOT_OPEN_FILE)
+            val result = repository.readCheque(file)
+            when {
+                result is PospResult.Success -> _bank.update {
+                    val cheque = result.data
+                    val isComplete = cheque.accountNumber.isNotEmpty() && cheque.ifsc.isNotEmpty()
+                    it.copy(
+                        isLoading = false,
+                        stage = PospVerifyStage.READ,
+                        accountNumber = cheque.accountNumber,
+                        ifsc = cheque.ifsc,
+                        notice = if (isComplete) null else PospDocsMessages.CHEQUE_NOT_READ,
+                    )
+                }
+                result == PospResult.Rejected(PospRejection.NOT_READABLE) ->
+                    _bank.update { it.copy(isLoading = false, stage = PospVerifyStage.READ, notice = PospDocsMessages.CHEQUE_NOT_READ) }
+                else -> showBankFailure(result)
+            }
+        }
+    }
+
+    private fun verifyAccount() {
+        val state = _bank.value
+        val errors = listOfNotNull(
+            PospDocValidator.accountNumber(state.accountNumber)?.let { PospField.ACCOUNT_NUMBER to it },
+            PospDocValidator.ifsc(state.ifsc)?.let { PospField.IFSC to it },
+        ).toMap()
+        if (errors.isNotEmpty()) {
+            _bank.update { it.copy(errors = errors) }
+            return
+        }
+        submit {
+            _bank.update { it.copy(isLoading = true, errors = emptyMap(), notice = null) }
+            val lookup = repository.findBank(state.ifsc)
+            // As on the website, an unknown bank is typed by the user; the account is checked either way
+            val isUnknown = lookup == PospResult.Rejected(PospRejection.BANK_NOT_FOUND)
+            if (lookup !is PospResult.Success && !isUnknown) return@submit showBankFailure(lookup)
+            val branch = (lookup as? PospResult.Success)?.data
+            val account = repository.verifyBankAccount(state.accountNumber, state.ifsc)
+            if (account !is PospResult.Success) return@submit showBankFailure(account)
+            accountHolder = account.data
+            micr = branch?.micr.orEmpty()
+            _bank.update {
+                it.copy(
+                    isLoading = false,
+                    stage = PospVerifyStage.VERIFIED,
+                    bankName = branch?.bankName.orEmpty(),
+                    branch = branch?.branch.orEmpty(),
+                    isBankFromApi = branch != null,
+                    notice = if (isUnknown) PospDocsMessages.BANK_NOT_FOUND else null,
+                )
+            }
+        }
+    }
+
+    private fun submitBank() {
+        val state = _bank.value
+        val errors = PospDocValidator.bankDetails(state)
+        val uri = state.fileUri
+        if (errors.isNotEmpty() || uri == null) {
+            _bank.update { it.copy(errors = errors) }
+            return
+        }
+        submit {
+            _bank.update { it.copy(isLoading = true, errors = emptyMap(), notice = null) }
+            val file = files.read(uri) ?: return@submit showChequeError(PospDocsMessages.CANNOT_OPEN_FILE)
+            val upload = PospDocumentUpload.CancelledCheque(
+                file = file,
+                accountNumber = state.accountNumber,
+                ifsc = state.ifsc,
+                nameInBank = accountHolder,
+                bank = PospBankBranch(state.bankName.trim(), state.branch.trim(), micr),
+            )
+            val result = logAndUpload(uri, upload, PospVerifiedByApi.YES)
+            if (result !is PospResult.Success) return@submit showBankFailure(result)
+            files.deleteIfCameraPhoto(uri)
+            _bank.value = PospBankState()
+            finishStep(PospDocStep.BANK, PospDocStatus.VERIFIED)
+        }
+    }
+
+    private fun showChequeError(text: String) =
+        _bank.update { it.copy(isLoading = false, errors = mapOf(PospField.CHEQUE to text)) }
+
+    private fun showBankFailure(result: PospResult<*>) {
+        fileError(result)?.let { return showChequeError(it) }
+        val isUnverified = result == PospResult.Rejected(PospRejection.NOT_VERIFIED)
+        val notice = if (isUnverified) PospDocsMessages.ACCOUNT_NOT_VERIFIED else PospDocsMessages.notice(result)
+        _bank.update { it.copy(isLoading = false, notice = notice) }
+    }
+
+    // ---- 6 nominee: kept here until step 7 saves both ----------------------------------------------
+
+    fun onNomineeAction(action: PospDocsAction) {
+        when (action) {
+            PospDocsAction.OnBackClick -> send(PospDocsEvent.OpenList)
+            PospDocsAction.OnPreviousClick -> openPrevious(PospDocStep.NOMINEE)
+            PospDocsAction.OnPrimaryClick -> {
+                val errors = PospDocValidator.nominee(_nominee.value, userDob)
+                _nominee.update { it.copy(errors = errors) }
+                if (errors.isEmpty()) openStep(PospDocStep.OTHER_DETAILS)
+            }
+            is PospDocsAction.OnNomineeRelationSelected -> _nominee.update { it.withRelation(action.value) }
+            is PospDocsAction.OnTextChange -> if (action.field == PospField.NOMINEE_NAME) {
+                _nominee.update { it.copy(name = action.value, errors = it.errors - action.field) }
+            }
+            is PospDocsAction.OnDateSelected ->
+                _nominee.update { it.copy(dob = action.value, errors = it.errors - PospField.NOMINEE_DOB) }
+            else -> Unit
+        }
+    }
+
+    /** Filled in now, or on the server already (then only other details are sent again). */
+    private fun isNomineeReady() = isDone(PospDocStep.NOMINEE) || isNomineeFilled()
+
+    private fun isNomineeFilled() = PospDocValidator.nominee(_nominee.value, userDob).isEmpty()
+
+    // ---- 7 other details, and the final save -----------------------------------------------------
+
+    fun onGstFilePicked(uri: String) {
+        if (isSubmitting()) return
+        _other.value.gstFileUri?.takeIf { it != uri }?.let(files::deleteIfCameraPhoto)
+        _other.update { it.copy(gstFileUri = uri, errors = it.errors - PospField.GST_FILE, notice = null) }
+    }
+
+    fun onOtherDetailsAction(action: PospDocsAction) {
+        when (action) {
+            PospDocsAction.OnBackClick -> leaveStep { _other.update { it.copy(isLoading = false) } }
+            PospDocsAction.OnPreviousClick -> {
+                cancelSubmit { _other.update { it.copy(isLoading = false) } }
+                openPrevious(PospDocStep.OTHER_DETAILS)
+            }
+            PospDocsAction.OnPrimaryClick -> submitOtherDetails()
+            else -> if (!isSubmitting()) editOtherDetails(action)
+        }
+    }
+
+    private fun editOtherDetails(action: PospDocsAction) {
+        when (action) {
+            is PospDocsAction.OnMaritalStatusSelected ->
+                _other.update { it.copy(maritalStatus = action.value, errors = it.errors - PospField.MARITAL_STATUS) }
+            is PospDocsAction.OnSalesExperienceSelected ->
+                _other.update { it.copy(hasSalesExperience = action.value, errors = it.errors - PospField.SALES_EXPERIENCE) }
+            is PospDocsAction.OnGstSelected -> {
+                if (!action.value) _other.value.gstFileUri?.let(files::deleteIfCameraPhoto)
+                _other.update { it.withGst(action.value) }
+            }
+            is PospDocsAction.OnTextChange -> if (action.field == PospField.GST_NUMBER) {
+                _other.update { it.copy(gstNumber = action.value, errors = it.errors - action.field) }
+            }
+            is PospDocsAction.OnConsentChange ->
+                _other.update { it.copy(hasConsent = action.value, errors = it.errors - PospField.CONSENT) }
+            else -> Unit
+        }
+    }
+
+    private fun submitOtherDetails() {
+        val state = _other.value
+        val errors = PospDocValidator.otherDetails(state)
+        val nominee = _nominee.value
+        val relation = nominee.relation
+        val maritalStatus = state.maritalStatus
+        val hasSalesExperience = state.hasSalesExperience
+        if (errors.isNotEmpty() || maritalStatus == null || hasSalesExperience == null) {
+            _other.update { it.copy(errors = errors) }
+            return
+        }
+        if (!isNomineeReady()) return openStep(PospDocStep.NOMINEE)
+        submit {
+            _other.update { it.copy(isLoading = true, errors = emptyMap(), notice = null) }
+            val gstFile = state.gstFileUri?.takeIf { state.needsGstDetails }
+            if (gstFile != null && !uploadGst(gstFile, state.gstNumber)) return@submit
+            val result = repository.saveProfileDetails(
+                PospProfileDetails(
+                    nomineeRelation = relation,
+                    nomineeName = nominee.name,
+                    nomineeDob = nominee.dob,
+                    maritalStatus = maritalStatus,
+                    hasSalesExperience = hasSalesExperience,
+                    isGstRegistered = state.isGstRegistered.takeIf { state.isGstAsked },
+                )
+            )
+            if (result !is PospResult.Success) {
+                _other.update { it.copy(isLoading = false, notice = PospDocsMessages.notice(result)) }
+                return@submit
+            }
+            gstFile?.let(files::deleteIfCameraPhoto)
+            uploadedGst = null
+            _nominee.value = PospNomineeState()
+            _other.update { PospOtherDetailsState(isGstAsked = it.isGstAsked) }
+            // Keeps both steps done after a restart, even if the server doesn't send them back
+            appDataManager.markPospDetailsSaved()
+            _list.update { list ->
+                list.copy(items = list.items.map { if (it.step == PospDocStep.NOMINEE) it.copy(status = PospDocStatus.SAVED) else it })
+            }
+            finishStep(PospDocStep.OTHER_DETAILS, PospDocStatus.SAVED)
+        }
+    }
+
+    /** False when it failed; the reason is then on the screen. */
+    private suspend fun uploadGst(uri: String, number: String): Boolean {
+        val key = "$uri|$number"
+        if (uploadedGst == key) return true
+        val file = files.read(uri)
+        val fileError = if (file == null) PospDocsMessages.CANNOT_OPEN_FILE else PospDocValidator.fileSize(file.sizeBytes)
+        if (file == null || fileError != null) {
+            _other.update { it.copy(isLoading = false, errors = mapOf(PospField.GST_FILE to fileError.orEmpty())) }
+            return false
+        }
+        val result = logAndUpload(uri, PospDocumentUpload.GstCertificate(file, number), PospVerifiedByApi.NA)
+        if (result !is PospResult.Success) {
+            _other.update { it.copy(isLoading = false, notice = PospDocsMessages.notice(result)) }
+            return false
+        }
+        uploadedGst = key
+        return true
+    }
+
+    fun onUploadedAction(action: PospDocsAction) {
+        when (action) {
+            PospDocsAction.OnBackClick -> send(PospDocsEvent.OpenList)
+            // TODO(KYC phase): needs microphone support in the app and the HyperVerge setup
+            PospDocsAction.OnProceedToKycClick -> send(PospDocsEvent.ShowMessage(PospDocsMessages.KYC_COMING_SOON))
+            else -> Unit
+        }
+    }
+
+    // ---- email, only when none is saved --------------------------------------------------------
+
+    fun onEmailAction(action: PospDocsAction) {
+        when (action) {
+            PospDocsAction.OnBackClick -> {
+                val wasOtpShown = _email.value.isOtpSent
+                cancelSubmit {
+                    resendTimerJob?.cancel()
+                    _email.update { it.copy(isOtpSent = false, isLoading = false, isResending = false, otp = "", otpError = null) }
+                }
+                if (!wasOtpShown) send(PospDocsEvent.OpenList)
+            }
+            is PospDocsAction.OnTextChange -> if (!isSubmitting()) {
+                _email.value = PospEmailState(email = action.value, mobile = _email.value.mobile)
+            }
+            PospDocsAction.OnPrimaryClick -> if (_email.value.isVerified) submit { saveEmail() } else sendCode()
+            is PospDocsAction.OnOtpChange -> onOtpChange(action.otp)
+            PospDocsAction.OnResendOtpClick -> resendCode()
+            else -> Unit
+        }
+    }
+
+    private fun sendCode() {
+        val error = RegisterValidator.validateEmail(_email.value.email)
+        if (error != null) {
+            _email.update { it.copy(errors = mapOf(PospField.EMAIL to error)) }
+            return
+        }
+        submit {
+            _email.update { it.copy(isLoading = true, errors = emptyMap(), notice = null) }
+            val result = repository.sendOtp(_email.value.email)
+            if (result is PospResult.Success) {
+                _email.update { it.copy(isLoading = false, isOtpSent = true, otp = "", otpError = null, resendMessage = null) }
+                startResendTimer()
+            } else {
+                _email.update { it.copy(isLoading = false, notice = PospDocsMessages.notice(result)) }
+            }
+        }
+    }
+
+    private fun onOtpChange(text: String) {
+        if (isSubmitting()) return
+        val otp = text.filter(Char::isDigit).take(OTP_LENGTH)
+        _email.update { it.copy(otp = otp, otpError = null) }
+        if (otp.length < OTP_LENGTH) return
+        submit {
+            _email.update { it.copy(isLoading = true) }
+            when (val result = repository.verifyOtp(otp)) {
+                is PospResult.Success -> saveEmail()
+                else -> _email.update { it.copy(isLoading = false, otpError = PospDocsMessages.notice(result).message) }
+            }
+        }
+    }
+
+    private suspend fun saveEmail() {
+        _email.update { it.copy(isLoading = true, isVerified = true, notice = null) }
+        val address = _email.value.email
+        if (repository.saveEmail(address) !is PospResult.Success) {
+            resendTimerJob?.cancel()
+            _email.update { it.copy(isLoading = false, isOtpSent = false, otp = "", notice = PospDocsMessages.EMAIL_NOT_SAVED) }
+            return
+        }
+        appDataManager.saveUserEmail(address)
+        resendTimerJob?.cancel()
+        _email.value = PospEmailState()
+        _events.send(stepAfterEmail?.let(PospDocsEvent::OpenStep) ?: PospDocsEvent.OpenList)
+    }
+
+    private fun resendCode() {
+        if (_email.value.resendSeconds > 0) return
+        submit {
+            _email.update { it.copy(isResending = true, otp = "", otpError = null, resendMessage = null) }
+            val result = repository.resendOtp(_email.value.email)
+            if (result is PospResult.Success) {
+                _email.update { it.copy(isResending = false, resendMessage = PospDocsMessages.CODE_SENT_AGAIN) }
+                startResendTimer()
+            } else {
+                _email.update { it.copy(isResending = false, otpError = PospDocsMessages.notice(result).message) }
+            }
+        }
+    }
+
+    private fun startResendTimer() {
+        resendTimerJob?.cancel()
+        resendTimerJob = viewModelScope.launch {
+            for (seconds in RESEND_SECONDS downTo 0) {
+                _email.update { it.copy(resendSeconds = seconds) }
+                delay(1_000)
+            }
+        }
+    }
+
+    // ---- shared ------------------------------------------------------------------------------
+
+    private fun isSubmitting() = submitJob?.isActive == true
+
+    private fun submit(block: suspend () -> Unit) {
+        if (isSubmitting()) return
+        submitJob = viewModelScope.launch { block() }
+    }
+
+    private fun cancelSubmit(reset: () -> Unit) {
+        submitJob?.cancel()
+        submitJob = null
+        reset()
+    }
+
+    private fun leaveStep(reset: () -> Unit) {
+        cancelSubmit(reset)
+        send(PospDocsEvent.OpenList)
+    }
+
+    private suspend fun logAndUpload(fileKey: String, upload: PospDocumentUpload, verified: PospVerifiedByApi): PospResult<Unit> {
+        if (loggedFileKey != fileKey) {
+            val log = repository.logDocument(upload, verified)
+            if (log !is PospResult.Success) return log
+            loggedFileKey = fileKey
+        }
+        return repository.uploadDocument(upload).also { if (it is PospResult.Success) loggedFileKey = null }
+    }
+
+    /** The message when the file itself is the problem, so it shows under the upload box. */
+    private fun fileError(result: PospResult<*>): String? = (result as? PospResult.Rejected)?.reason
+        ?.takeIf { it == PospRejection.FILE_EMPTY || it == PospRejection.FILE_TOO_LARGE }
+        ?.let(PospDocsMessages::rejection)
+
+    private fun send(event: PospDocsEvent) {
+        viewModelScope.launch { _events.send(event) }
+    }
+
+    override fun onCleared() {
+        // Photos of the user and their documents must not stay behind on the phone
+        listOfNotNull(
+            _photo.value.photoUri, _education.value.fileUri, _pan.value.fileUri, _address.value.frontUri,
+            _address.value.backUri, _bank.value.fileUri, _other.value.gstFileUri,
+        ).forEach(files::deleteIfCameraPhoto)
+    }
+
+    private companion object {
+        val NETWORK_ERRORS = setOf(ErrorKind.NO_INTERNET, ErrorKind.TIMEOUT)
+        const val OTP_LENGTH = 4
+        const val PINCODE_LENGTH = 6
+        const val RESEND_SECONDS = 59
+    }
+}

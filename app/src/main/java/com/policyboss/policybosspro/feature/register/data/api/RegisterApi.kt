@@ -6,11 +6,12 @@ import com.policyboss.policybosspro.feature.register.data.model.RegistrationApiR
 import com.policyboss.policybosspro.feature.register.data.model.RegistrationRequest
 import retrofit2.Response
 import retrofit2.http.Body
-import retrofit2.http.Header
 import retrofit2.http.Headers
 import retrofit2.http.POST
 
 interface RegisterApi {
+
+    // The `token` header comes from @Headers only; a @Header parameter as well would send it twice.
 
     /**
      * API 1: Check POSP Data Availability
@@ -20,8 +21,7 @@ interface RegisterApi {
     @Headers("token: ${NetworkConstants.DEFAULT_TOKEN}")
     @POST("onboarding/check_posp_data_availability")
     suspend fun checkDataAvailability(
-        @Body request: CheckPospDataRequest,
-        @Header("token") token: String = NetworkConstants.DEFAULT_TOKEN
+        @Body request: CheckPospDataRequest
     ): Response<RegistrationApiResponse>
 
     /**
@@ -32,8 +32,7 @@ interface RegisterApi {
     @Headers("token: ${NetworkConstants.DEFAULT_TOKEN}")
     @POST("quote/Postfm/insert-fba-registration")
     suspend fun submitRegistration(
-        @Body request: RegistrationRequest,
-        @Header("token") token: String = NetworkConstants.DEFAULT_TOKEN
+        @Body request: RegistrationRequest
     ): Response<RegistrationApiResponse>
 }
 

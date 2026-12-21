@@ -86,7 +86,8 @@ fun RegisterScreen(
         // Date of Birth Dialog
         if (uiState.isDatePickerVisible) {
             AppDatePickerDialog(
-                dateConstraint = DateConstraint.PastOnly,
+                // POSP must be 18+ (as on the website): caps the pickable date at today − 18 years
+                dateConstraint = DateConstraint.AtLeastAge(18),
                 onDateSelected = viewModel::onDobChange,
                 onDismiss = { viewModel.onToggleDatePicker(false) }
             )

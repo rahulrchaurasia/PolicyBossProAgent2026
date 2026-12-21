@@ -1,0 +1,516 @@
+package com.policyboss.policybosspro.feature.pospDocs
+
+import com.policyboss.policybosspro.core.repository.posp.PospDocumentsRepository
+import com.policyboss.policybosspro.feature.pospDocs.data.PospFileReader
+import com.policyboss.policybosspro.feature.pospDocs.data.model.*
+import com.policyboss.policybosspro.feature.pospDocs.model.*
+import com.policyboss.policybosspro.feature.pospDocs.viewmodel.PospDocsViewModel
+import com.policyboss.policybosspro.core.datastore.AppDataManager
+import com.policyboss.policybosspro.core.network.ConnectivityObserver
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.*
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.policyboss.policybosspro.core.network.ErrorKind
+import com.policyboss.policybosspro.core.network.ErrorMessages
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.*
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import java.io.File
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class PospDocsViewModelTest {
+
+    private val dispatcher = StandardTestDispatcher()
+    private val repository = FakePospDocumentsRepository()
+    private val online = MutableStateFlow(true)
+    private val deleted = mutableListOf<String>()
+    private var fileSize = 10L
+    private val files = object : PospFileReader {
+        override suspend fun read(uriText: String) =
+            if (uriText == "gone") null else PospFile("a.jpg", "image/jpeg", fileSize) { ByteArray(1).inputStream() }
+        override fun deleteIfCameraPhoto(uriText: String) { deleted += uriText }
+    }
+    private val connectivity = object : ConnectivityObserver {
+        override val isConnected: Flow<Boolean> = online
+        override fun isCurrentlyConnected() = online.value
+    }
+    private val storeJob = Job()
+    private val storeFile = File.createTempFile("posp", ".preferences_pb").also { it.delete() }
+    private val data = AppDataManager(
+        PreferenceDataStoreFactory.create(scope = CoroutineScope(dispatcher + storeJob)) { storeFile }
+    )
+    private val events = mutableListOf<PospDocsEvent>()
+
+    @Before fun setUp() = Dispatchers.setMain(dispatcher)
+    @After fun tearDown() { storeJob.cancel(); Dispatchers.resetMain(); storeFile.delete() }
+
+    private fun flowTest(email: String = "a@b.com", body: suspend TestScope.(PospDocsViewModel) -> Unit) = runTest(dispatcher) {
+        data.saveUserMobile("9000000000"); data.saveUserEmail(email)
+        val vm = PospDocsViewModel(repository, files, data, connectivity)
+        backgroundScope.launch { vm.events.collect { events += it } }
+        vm.loadStatuses(); runCurrent()
+        repository.calls.clear()
+        body(vm)
+    }
+
+    private val failed = PospResult.Failed(ErrorMessages.of(ErrorKind.TIMEOUT))
+    private fun record(type: String, verified: String, status: String = "Pending") = PospDocumentRecord(type, status, verified, "", true)
+
+    @Test fun `photo is checked, logged, uploaded, then education opens`() = flowTest { vm ->
+        vm.onListAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        vm.onPhotoPicked("p"); vm.onPhotoAction(PospDocsAction.OnPrimaryClick); vm.onPhotoAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(listOf("checkPhoto", "log PROFILE Yes", "upload PROFILE"), repository.calls)
+        assertEquals(listOf(PospDocsEvent.OpenStep(PospDocStep.SELF_PHOTO), PospDocsEvent.OpenStep(PospDocStep.EDUCATION)), events)
+        assertEquals(PospDocStatus.VERIFIED, vm.list.value.items.first().status)
+        assertEquals(listOf("p"), deleted)
+        assertEquals(PospSelfPhotoState(), vm.photo.value)
+    }
+
+    @Test fun `an unverified photo is uploaded as No and explained on the list`() = flowTest { vm ->
+        repository.photo = PospResult.Rejected(PospRejection.NOT_VERIFIED)
+        vm.onPhotoPicked("p"); vm.onPhotoAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(listOf("checkPhoto", "log PROFILE No", "upload PROFILE"), repository.calls)
+        assertEquals(listOf<PospDocsEvent>(PospDocsEvent.OpenList), events)
+        assertEquals(PospDocsMessages.PHOTO_NOT_VERIFIED, vm.list.value.notice)
+        assertEquals("Continue goes on, not back to the photo", PospDocStep.EDUCATION, vm.list.value.nextStep)
+    }
+
+    @Test fun `a failed check sends nothing more and keeps the photo`() = flowTest { vm ->
+        repository.photo = failed
+        vm.onPhotoPicked("p"); vm.onPhotoAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(listOf("checkPhoto"), repository.calls)
+        assertEquals("p", vm.photo.value.photoUri); assertNotNull(vm.photo.value.notice); assertFalse(vm.photo.value.isLoading)
+        assertTrue(deleted.isEmpty())
+    }
+
+    @Test fun `retry after a failed upload does not log again`() = flowTest { vm ->
+        vm.onEducationFilePicked("e"); vm.onEducationAction(PospDocsAction.OnQualificationSelected(PospQualification.TENTH))
+        repository.upload = failed
+        vm.onEducationAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertNotNull(vm.education.value.notice); assertEquals(PospQualification.TENTH, vm.education.value.qualification)
+        repository.upload = PospResult.Success(Unit)
+        vm.onEducationAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(listOf("log QUALIFICATION NA", "upload QUALIFICATION", "upload QUALIFICATION"), repository.calls)
+        assertEquals(PospDocsEvent.OpenStep(PospDocStep.PAN), events.last())
+    }
+
+    @Test fun `another file after a failed upload is logged again`() = flowTest { vm ->
+        vm.onEducationFilePicked("e"); vm.onEducationAction(PospDocsAction.OnQualificationSelected(PospQualification.TENTH))
+        repository.upload = failed
+        vm.onEducationAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        vm.onEducationFilePicked("e2"); vm.onEducationAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(2, repository.calls.count { it.startsWith("log") })
+    }
+
+    @Test fun `missing, unreadable and large files send nothing`() = flowTest { vm ->
+        vm.onEducationAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(setOf(PospField.EDUCATION_FILE, PospField.QUALIFICATION), vm.education.value.errors.keys)
+        vm.onEducationAction(PospDocsAction.OnQualificationSelected(PospQualification.TENTH))
+        vm.onEducationFilePicked("gone"); vm.onEducationAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(PospDocsMessages.CANNOT_OPEN_FILE, vm.education.value.errors[PospField.EDUCATION_FILE])
+        fileSize = 3L * 1024 * 1024
+        vm.onEducationFilePicked("big"); vm.onEducationAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertTrue(vm.education.value.errors[PospField.EDUCATION_FILE]!!.contains("2 MB"))
+        assertTrue(repository.calls.isEmpty())
+    }
+
+    @Test fun `going back cancels the upload`() = flowTest { vm ->
+        repository.uploadDelay = 5_000
+        vm.onPhotoPicked("p"); vm.onPhotoAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertTrue(vm.photo.value.isLoading)
+        vm.onPhotoAction(PospDocsAction.OnBackClick); advanceTimeBy(10_000); runCurrent()
+        assertFalse(vm.photo.value.isLoading)
+        assertEquals(listOf<PospDocsEvent>(PospDocsEvent.OpenList), events)
+    }
+
+    @Test fun `a step that is already sent only shows a message`() = flowTest { vm ->
+        repository.statuses = PospResult.Success(listOf(record("PROFILE", "Yes")))
+        vm.loadStatuses(); runCurrent()
+        vm.onListAction(PospDocsAction.OnStepClick(PospDocStep.SELF_PHOTO)); runCurrent()
+        assertEquals(listOf<PospDocsEvent>(PospDocsEvent.ShowMessage(PospDocsMessages.ALREADY_SUBMITTED)), events)
+    }
+
+    private fun text(field: PospField, value: String) = PospDocsAction.OnTextChange(field, value)
+
+    private fun fillAddress(vm: PospDocsViewModel, proof: PospAddressProof = PospAddressProof.PASSPORT) {
+        vm.onAddressAction(PospDocsAction.OnAddressProofSelected(proof))
+        vm.onAddressFilePicked(PospField.PROOF_FRONT, "front")
+        vm.onAddressAction(text(PospField.ADDRESS_1, "1 Street")); vm.onAddressAction(text(PospField.PINCODE, "400001"))
+    }
+
+    @Test fun `address is saved before its proof goes up, and a retry does not log twice`() = flowTest { vm ->
+        fillAddress(vm); runCurrent()
+        assertEquals("Mumbai", vm.address.value.city); assertEquals("Maharashtra", vm.address.value.state)
+        repository.upload = failed
+        vm.onAddressAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertNotNull(vm.address.value.notice)
+        repository.upload = PospResult.Success(Unit)
+        vm.onAddressAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(
+            listOf("findCities 400001", "saveAddress", "log ADDRESS_PROOF NA", "upload ADDRESS_PROOF", "saveAddress", "upload ADDRESS_PROOF"),
+            repository.calls
+        )
+        assertEquals(PospDocsEvent.OpenStep(PospDocStep.BANK), events.last())
+    }
+
+    @Test fun `nothing is uploaded when the address can't be saved`() = flowTest { vm ->
+        repository.addressSave = PospResult.Rejected(PospRejection.NOT_SAVED)
+        fillAddress(vm); runCurrent(); vm.onAddressAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(listOf("findCities 400001", "saveAddress"), repository.calls)
+    }
+
+    @Test fun `voter id needs its back side, another proof drops it`() = flowTest { vm ->
+        fillAddress(vm, PospAddressProof.VOTER_ID); runCurrent()
+        vm.onAddressAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(setOf(PospField.PROOF_BACK), vm.address.value.errors.keys)
+        vm.onAddressFilePicked(PospField.PROOF_BACK, "back")
+        vm.onAddressAction(PospDocsAction.OnAddressProofSelected(PospAddressProof.PASSPORT))
+        assertEquals(listOf("back"), deleted)
+        vm.onAddressAction(PospDocsAction.OnAddressProofSelected(PospAddressProof.VOTER_ID)); vm.onAddressFilePicked(PospField.PROOF_BACK, "back2")
+        vm.onAddressAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertNotNull((repository.lastUpload as PospDocumentUpload.AddressProof).back)
+    }
+
+    @Test fun `several cities are picked, and a failed lookup is repeated by submit`() = flowTest { vm ->
+        repository.cities = failed
+        fillAddress(vm); runCurrent()
+        assertNotNull(vm.address.value.errors[PospField.PINCODE])
+        repository.cities = PospResult.Success(listOf(PospCity("Mumbai", "MH"), PospCity("Thane", "MH2")))
+        vm.onAddressAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(listOf("Mumbai", "Thane"), vm.address.value.cityOptions); assertEquals("", vm.address.value.city)
+        vm.onAddressAction(PospDocsAction.OnCitySelected("Thane"))
+        assertEquals("MH2", vm.address.value.state)
+        vm.onAddressAction(text(PospField.PINCODE, "40000"))
+        assertEquals("", vm.address.value.city)
+    }
+
+    @Test fun `the pan address fills the form, but never over typed text`() = flowTest { vm ->
+        repository.panDetails = PospResult.Success(PospPanDetails("N", "01/02/1990", "M", "12, Some Street", "400001"))
+        vm.onPanFilePicked("p"); repeat(3) { panTo(vm); runCurrent() }
+        assertEquals("12  Some Street", vm.address.value.line1); assertEquals("Mumbai", vm.address.value.city)
+    }
+
+    private fun fillNominee(vm: PospDocsViewModel) {
+        vm.onNomineeAction(PospDocsAction.OnNomineeRelationSelected(PospNomineeRelation.MOTHER))
+        vm.onNomineeAction(text(PospField.NOMINEE_NAME, "Nom")); vm.onNomineeAction(PospDocsAction.OnDateSelected(PospField.NOMINEE_DOB, "05/06/1960"))
+    }
+
+    private fun fillOther(vm: PospDocsViewModel, gst: Boolean) = listOf(
+        PospDocsAction.OnMaritalStatusSelected(PospMaritalStatus.SINGLE), PospDocsAction.OnSalesExperienceSelected(false),
+        PospDocsAction.OnGstSelected(gst), PospDocsAction.OnConsentChange(true),
+    ).forEach(vm::onOtherDetailsAction)
+
+    @Test fun `other details wait for the nominee`() = flowTest { vm ->
+        vm.onListAction(PospDocsAction.OnStepClick(PospDocStep.OTHER_DETAILS)); runCurrent()
+        assertEquals(listOf<PospDocsEvent>(PospDocsEvent.OpenStep(PospDocStep.NOMINEE)), events)
+        vm.onNomineeAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(1, events.size)
+        fillNominee(vm); vm.onNomineeAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(PospDocsEvent.OpenStep(PospDocStep.OTHER_DETAILS), events.last())
+        assertTrue(repository.calls.isEmpty())
+    }
+
+    @Test fun `the final save sends the nominee, and missing documents lead back to the list`() = flowTest { vm ->
+        fillNominee(vm); fillOther(vm, gst = false)
+        vm.onOtherDetailsAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(listOf("saveProfile"), repository.calls)
+        val sent = repository.lastProfile!!
+        assertEquals(listOf(PospNomineeRelation.MOTHER, "Nom", "05/06/1960", false), listOf(sent.nomineeRelation, sent.nomineeName, sent.nomineeDob, sent.isGstRegistered))
+        assertEquals(PospDocsEvent.OpenList, events.last())
+        assertEquals(2, vm.list.value.items.count { it.status == PospDocStatus.SAVED })
+    }
+
+    @Test fun `the last save finishes the flow, even with an unverified photo`() = flowTest { vm ->
+        repository.statuses = PospResult.Success(
+            listOf("PROFILE" to "No", "QUALIFICATION" to "NA", "PAN" to "Yes", "ADDRESS_PROOF" to "NA", "POSP_ACC_DOC" to "Yes").map { record(it.first, it.second) }
+        )
+        vm.loadStatuses(); runCurrent(); fillNominee(vm); fillOther(vm, gst = false)
+        vm.onOtherDetailsAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(PospDocsEvent.OpenUploaded, events.last())
+        vm.onUploadedAction(PospDocsAction.OnProceedToKycClick); runCurrent()
+        assertEquals(PospDocsEvent.ShowMessage(PospDocsMessages.KYC_COMING_SOON), events.last())
+        vm.onListAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(PospDocsEvent.OpenUploaded, events.last())
+    }
+
+    @Test fun `gst goes up first, and only once when the save is repeated`() = flowTest { vm ->
+        fillNominee(vm); fillOther(vm, gst = true)
+        vm.onOtherDetailsAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(setOf(PospField.GST_NUMBER, PospField.GST_FILE), vm.other.value.errors.keys)
+        vm.onOtherDetailsAction(text(PospField.GST_NUMBER, "27ABCPX1234Z1Z5")); vm.onGstFilePicked("g")
+        repository.profileSave = failed
+        vm.onOtherDetailsAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertNotNull(vm.other.value.notice)
+        repository.profileSave = PospResult.Success(Unit)
+        vm.onOtherDetailsAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(listOf("log GST_CERTIFICATE NA", "upload GST_CERTIFICATE", "saveProfile", "saveProfile"), repository.calls)
+    }
+
+    private fun saved(
+        nominee: Boolean = true, partner: Boolean = false, dob: String = "", pincode: String = "",
+        marital: PospMaritalStatus? = PospMaritalStatus.MARRIED,
+    ) = PospSavedDetails(dob, nominee, marital, true, true, "27ABCPX1234Z1Z5", partner, "1 OLD STREET", "", "", pincode)
+
+    private fun rejected(type: String, remark: String) = PospDocumentRecord(type, "A-Reject", "Yes", remark, true)
+    private val allSent = listOf("PROFILE", "QUALIFICATION", "PAN", "ADDRESS_PROOF", "POSP_ACC_DOC").map { record(it, "Yes") }
+    private fun PospDocsViewModel.status(step: PospDocStep) = list.value.items.first { it.step == step }.status
+
+    @Test fun `after a restart the saved last steps stay done`() = flowTest { vm ->
+        data.saveUserSsId("101")
+        fillNominee(vm); fillOther(vm, gst = false)
+        vm.onOtherDetailsAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        repository.statuses = PospResult.Success(allSent)
+        val restarted = PospDocsViewModel(repository, files, data, connectivity); runCurrent()
+        assertTrue(restarted.list.value.isAllSubmitted)
+        data.saveUserSsId("202")
+        val otherUser = PospDocsViewModel(repository, files, data, connectivity); runCurrent()
+        assertEquals(PospDocStatus.NOT_STARTED, otherUser.status(PospDocStep.NOMINEE))
+    }
+
+    @Test fun `the server's saved details count too, half of them don't`() = flowTest { vm ->
+        repository.saved = PospResult.Success(saved(marital = null)); vm.loadStatuses(); runCurrent()
+        assertEquals(PospDocStatus.NOT_STARTED, vm.status(PospDocStep.OTHER_DETAILS))
+        repository.saved = PospResult.Success(saved(partner = true)); vm.loadStatuses(); runCurrent()
+        assertEquals(PospDocStatus.SAVED, vm.status(PospDocStep.OTHER_DETAILS))
+        assertEquals(false, vm.other.value.isGstAsked)
+    }
+
+    @Test fun `the list still opens when the saved details fail`() = flowTest { vm ->
+        repository.saved = failed; repository.statuses = PospResult.Success(allSent)
+        vm.loadStatuses(); runCurrent()
+        assertNull(vm.list.value.errorMessage)
+        vm.onListAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(PospDocsEvent.OpenStep(PospDocStep.NOMINEE), events.last())
+    }
+
+    @Test fun `without any status the flow goes back to the list, not to a step that may be done`() = flowTest { _ ->
+        repository.statuses = failed
+        val restored = PospDocsViewModel(repository, files, data, connectivity); runCurrent()
+        val sent = mutableListOf<PospDocsEvent>()
+        backgroundScope.launch { restored.events.collect { sent += it } }
+        restored.onPhotoPicked("p"); restored.onPhotoAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(listOf<PospDocsEvent>(PospDocsEvent.OpenList), sent)
+    }
+
+    @Test fun `a rejected photo shows the reason, is sent again, and leads back to the list`() = flowTest { vm ->
+        data.saveUserSsId("101"); data.markPospDetailsSaved()
+        repository.statuses = PospResult.Success(allSent.drop(1) + rejected("PROFILE", "Face is dark"))
+        vm.loadStatuses(); runCurrent(); repository.calls.clear()
+        vm.onListAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(PospDocsEvent.OpenStep(PospDocStep.SELF_PHOTO), events.last())
+        assertEquals("Face is dark", vm.photo.value.notice?.message)
+        vm.onPhotoPicked("p"); vm.onPhotoAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(listOf("checkPhoto", "log PROFILE Yes", "upload PROFILE"), repository.calls)
+        assertEquals(PospDocsEvent.OpenList, events.last())
+    }
+
+    @Test fun `a rejected address starts from the saved one`() = flowTest { vm ->
+        repository.saved = PospResult.Success(saved(pincode = "400001"))
+        repository.statuses = PospResult.Success(allSent + rejected("ADDRESS_PROOF", ""))
+        vm.loadStatuses(); runCurrent()
+        vm.onListAction(PospDocsAction.OnStepClick(PospDocStep.ADDRESS)); runCurrent()
+        assertEquals("1 OLD STREET", vm.address.value.line1); assertEquals("Mumbai", vm.address.value.city)
+        assertNotNull(vm.address.value.notice)
+    }
+
+    @Test fun `a rejected gst certificate is sent again without the nominee`() = flowTest { vm ->
+        repository.saved = PospResult.Success(saved())
+        repository.statuses = PospResult.Success(allSent + rejected("GST_CERTIFICATE", "Wrong page"))
+        vm.loadStatuses(); runCurrent(); repository.calls.clear()
+        vm.onListAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(PospDocsEvent.OpenStep(PospDocStep.OTHER_DETAILS), events.last())
+        assertEquals("27ABCPX1234Z1Z5", vm.other.value.gstNumber)
+        vm.onGstFilePicked("g"); vm.onOtherDetailsAction(PospDocsAction.OnConsentChange(true))
+        vm.onOtherDetailsAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(listOf("log GST_CERTIFICATE NA", "upload GST_CERTIFICATE", "saveProfile"), repository.calls)
+        assertNull(repository.lastProfile!!.nomineeRelation)
+        assertEquals(PospDocsEvent.OpenList, events.last())
+    }
+
+    @Test fun `the nominee's age is checked with the saved birth date`() = flowTest { vm ->
+        repository.saved = PospResult.Success(saved(nominee = false, dob = "01/02/1970")); vm.loadStatuses(); runCurrent()
+        fillNominee(vm); vm.onNomineeAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(setOf(PospField.NOMINEE_DOB), vm.nominee.value.errors.keys)
+    }
+
+    private fun panTo(vm: PospDocsViewModel) = vm.onPanAction(PospDocsAction.OnPrimaryClick)
+    private fun bankTo(vm: PospDocsViewModel) = vm.onBankAction(PospDocsAction.OnPrimaryClick)
+
+    @Test fun `pan is read, checked, verified and uploaded in the website's order`() = flowTest { vm ->
+        vm.onPanFilePicked("p"); panTo(vm); runCurrent()
+        assertEquals(PospVerifyStage.READ, vm.pan.value.stage); assertEquals("ABCPX1234Z", vm.pan.value.pan)
+        panTo(vm); runCurrent()
+        assertEquals("PAN NAME", vm.pan.value.name); assertTrue(vm.pan.value.isNameFromApi)
+        vm.onPanAction(PospDocsAction.OnTextChange(PospField.PAN_NAME, "x"))
+        assertEquals("A verified name can't be edited", "PAN NAME", vm.pan.value.name)
+        panTo(vm); runCurrent()
+        assertEquals(listOf("readPan", "checkPan ABCPX1234Z", "verifyPan ABCPX1234Z", "log PAN Yes", "upload PAN"), repository.calls)
+        val sent = repository.lastUpload as PospDocumentUpload.Pan
+        assertEquals(listOf("ABCPX1234Z", "PAN NAME", "01/02/1990", "FATHER", "M"), listOf(sent.pan, sent.name, sent.dob, sent.fatherName, sent.gender))
+        assertEquals(PospPanState(), vm.pan.value)
+        assertEquals(PospDocsEvent.OpenStep(PospDocStep.ADDRESS), events.last())
+    }
+
+    @Test fun `a registered or unverified pan never goes further`() = flowTest { vm ->
+        vm.onPanFilePicked("p"); panTo(vm); runCurrent(); repository.calls.clear()
+        repository.panAvailable = PospResult.Rejected(PospRejection.PAN_ALREADY_REGISTERED)
+        panTo(vm); runCurrent()
+        assertEquals(listOf("checkPan ABCPX1234Z"), repository.calls)
+        assertEquals(PospDocsMessages.PAN_ALREADY_REGISTERED, vm.pan.value.notice)
+        repository.panAvailable = PospResult.Success(Unit)
+        repository.panDetails = PospResult.Rejected(PospRejection.NOT_VERIFIED)
+        repeat(2) { panTo(vm); runCurrent() }
+        assertEquals(PospDocsMessages.PAN_NOT_VERIFIED, vm.pan.value.notice)
+        assertEquals(PospVerifyStage.READ, vm.pan.value.stage)
+        assertTrue(repository.calls.none { it.startsWith("log") })
+    }
+
+    @Test fun `an unreadable pan card can be typed, and editing needs a new check`() = flowTest { vm ->
+        repository.panCard = PospResult.Rejected(PospRejection.NOT_READABLE)
+        repository.panDetails = PospResult.Success(PospPanDetails("", "", "", "", ""))
+        vm.onPanFilePicked("p"); panTo(vm); runCurrent()
+        assertEquals(PospDocsMessages.PAN_NOT_READ, vm.pan.value.notice); repository.calls.clear()
+        vm.onPanAction(PospDocsAction.OnTextChange(PospField.PAN_NUMBER, "ABCCX1234Z")); panTo(vm); runCurrent()
+        assertNotNull("A company PAN is refused on the phone", vm.pan.value.errors[PospField.PAN_NUMBER])
+        assertTrue(repository.calls.isEmpty())
+        vm.onPanAction(PospDocsAction.OnTextChange(PospField.PAN_NUMBER, "ABCPX1234Z")); panTo(vm); runCurrent()
+        panTo(vm); runCurrent()
+        assertEquals(setOf(PospField.PAN_NAME, PospField.PAN_DOB), vm.pan.value.errors.keys)
+        vm.onPanAction(PospDocsAction.OnTextChange(PospField.PAN_NAME, "Typed")); vm.onPanAction(PospDocsAction.OnDateSelected(PospField.PAN_DOB, "01/02/1990"))
+        vm.onPanAction(PospDocsAction.OnTextChange(PospField.PAN_NUMBER, "ABCPX1234Y"))
+        assertEquals(PospVerifyStage.READ, vm.pan.value.stage); assertEquals("", vm.pan.value.name)
+        assertTrue(repository.calls.none { it.startsWith("upload") })
+    }
+
+    @Test fun `bank is read, looked up, verified and uploaded`() = flowTest { vm ->
+        vm.onChequePicked("c"); bankTo(vm); runCurrent(); bankTo(vm); runCurrent()
+        assertTrue(vm.bank.value.isBankFromApi); assertEquals("Main Branch", vm.bank.value.branch)
+        bankTo(vm); runCurrent()
+        assertEquals(listOf("readCheque", "findBank ABCD0123456", "verifyAccount 1234567890 ABCD0123456", "log POSP_ACC_DOC Yes", "upload POSP_ACC_DOC"), repository.calls)
+        val sent = repository.lastUpload as PospDocumentUpload.CancelledCheque
+        assertEquals("ACCOUNT NAME", sent.nameInBank); assertEquals(PospBankBranch("Test Bank", "Main Branch", "400"), sent.bank)
+        assertEquals(PospDocStatus.VERIFIED, vm.list.value.items.first { it.step == PospDocStep.BANK }.status)
+    }
+
+    @Test fun `an unknown bank is typed, an unverified account goes no further`() = flowTest { vm ->
+        repository.cheque = PospResult.Success(PospCheque("1234567890", ""))
+        repository.bank = PospResult.Rejected(PospRejection.BANK_NOT_FOUND)
+        vm.onChequePicked("c"); bankTo(vm); runCurrent()
+        assertEquals(PospDocsMessages.CHEQUE_NOT_READ, vm.bank.value.notice)
+        bankTo(vm); runCurrent()
+        assertEquals(setOf(PospField.IFSC), vm.bank.value.errors.keys)
+        vm.onBankAction(PospDocsAction.OnTextChange(PospField.IFSC, "ABCD0123456"))
+        repository.account = PospResult.Rejected(PospRejection.NOT_VERIFIED)
+        bankTo(vm); runCurrent()
+        assertEquals(PospDocsMessages.ACCOUNT_NOT_VERIFIED, vm.bank.value.notice); assertEquals(PospVerifyStage.READ, vm.bank.value.stage)
+        repository.account = PospResult.Success("N")
+        bankTo(vm); runCurrent(); bankTo(vm); runCurrent()
+        assertEquals(setOf(PospField.BANK_NAME, PospField.BANK_BRANCH), vm.bank.value.errors.keys)
+        vm.onBankAction(PospDocsAction.OnTextChange(PospField.BANK_NAME, "My Bank ")); vm.onBankAction(PospDocsAction.OnTextChange(PospField.BANK_BRANCH, "City"))
+        bankTo(vm); runCurrent()
+        assertEquals(PospBankBranch("My Bank", "City", ""), (repository.lastUpload as PospDocumentUpload.CancelledCheque).bank)
+    }
+
+    @Test fun `no internet during the lookup is not an unknown bank`() = flowTest { vm ->
+        repository.bank = failed
+        vm.onChequePicked("c"); bankTo(vm); runCurrent(); bankTo(vm); runCurrent()
+        assertTrue(repository.calls.none { it.startsWith("verifyAccount") }); assertNotNull(vm.bank.value.notice)
+    }
+
+    @Test fun `list reloads by itself after no internet, not after a server error`() = flowTest { vm ->
+        repository.statuses = PospResult.Failed(ErrorMessages.of(ErrorKind.SERVER_UNAVAILABLE))
+        vm.loadStatuses(); runCurrent(); online.value = false; runCurrent(); online.value = true; runCurrent()
+        assertEquals(1, repository.calls.count { it == "statuses" }); assertNotNull(vm.list.value.errorMessage)
+        repository.statuses = PospResult.Failed(ErrorMessages.of(ErrorKind.NO_INTERNET))
+        vm.loadStatuses(); runCurrent(); online.value = false; runCurrent()
+        repository.statuses = PospResult.Success(emptyList())
+        online.value = true; runCurrent()
+        assertEquals(3, repository.calls.count { it == "statuses" }); assertNull(vm.list.value.errorMessage)
+    }
+
+    @Test fun `without a saved email the code comes first, then the step`() = flowTest(email = "") { vm ->
+        vm.onListAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(listOf<PospDocsEvent>(PospDocsEvent.OpenEmail), events)
+        vm.onEmailAction(PospDocsAction.OnTextChange(PospField.EMAIL, "bad")); vm.onEmailAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertTrue(repository.calls.isEmpty())
+        vm.onEmailAction(PospDocsAction.OnTextChange(PospField.EMAIL, "n@b.com")); vm.onEmailAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(59, vm.email.value.resendSeconds)
+        vm.onEmailAction(PospDocsAction.OnResendOtpClick); runCurrent()
+        repository.otp = PospResult.Rejected(PospRejection.OTP_INCORRECT)
+        vm.onEmailAction(PospDocsAction.OnOtpChange("1111")); runCurrent()
+        assertNotNull(vm.email.value.otpError)
+        repository.otp = PospResult.Success(Unit); repository.emailSave = failed
+        vm.onEmailAction(PospDocsAction.OnOtpChange("2222")); runCurrent()
+        assertTrue(vm.email.value.isVerified); assertEquals("", data.getUserEmail())
+        repository.emailSave = PospResult.Success(Unit)
+        vm.onEmailAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(listOf("sendOtp n@b.com", "verifyOtp 1111", "verifyOtp 2222", "saveEmail n@b.com", "saveEmail n@b.com"), repository.calls)
+        assertEquals("n@b.com", data.getUserEmail())
+        assertEquals(PospDocsEvent.OpenStep(PospDocStep.SELF_PHOTO), events.last())
+    }
+}
+
+/** Answers from memory and records the calls, in order. */
+class FakePospDocumentsRepository : PospDocumentsRepository {
+    val calls = mutableListOf<String>()
+    var statuses: PospResult<List<PospDocumentRecord>> = PospResult.Success(emptyList())
+    var photo: PospResult<Unit> = PospResult.Success(Unit)
+    var log: PospResult<Unit> = PospResult.Success(Unit)
+    var upload: PospResult<Unit> = PospResult.Success(Unit)
+    var otp: PospResult<Unit> = PospResult.Success(Unit)
+    var emailSave: PospResult<Unit> = PospResult.Success(Unit)
+    var uploadDelay = 0L
+    var panCard: PospResult<PospPanCard> = PospResult.Success(PospPanCard("ABCPX1234Z", "CARD NAME", "01/02/1990", "FATHER"))
+    var panAvailable: PospResult<Unit> = PospResult.Success(Unit)
+    var panDetails: PospResult<PospPanDetails> = PospResult.Success(PospPanDetails("PAN NAME", "01/02/1990", "M", "", ""))
+    var cheque: PospResult<PospCheque> = PospResult.Success(PospCheque("1234567890", "ABCD0123456"))
+    var bank: PospResult<PospBankBranch> = PospResult.Success(PospBankBranch("Test Bank", "Main Branch", "400"))
+    var account: PospResult<String> = PospResult.Success("ACCOUNT NAME")
+    var lastUpload: PospDocumentUpload? = null
+    var cities: PospResult<List<PospCity>> = PospResult.Success(listOf(PospCity("Mumbai", "Maharashtra")))
+    var addressSave: PospResult<Unit> = PospResult.Success(Unit)
+    var profileSave: PospResult<Unit> = PospResult.Success(Unit)
+    var lastAddress: PospAddressDetails? = null
+    var lastProfile: PospProfileDetails? = null
+
+    var saved: PospResult<PospSavedDetails?> = PospResult.Success(null)
+
+    override suspend fun getSavedDetails() = saved.also { calls += "details" }
+    override suspend fun getDocumentStatuses() = statuses.also { calls += "statuses" }
+    override suspend fun sendOtp(email: String) = PospResult.Success(Unit).also { calls += "sendOtp $email" }
+    override suspend fun resendOtp(email: String) = PospResult.Success(Unit).also { calls += "resendOtp" }
+    override suspend fun verifyOtp(otp: String) = this.otp.also { calls += "verifyOtp $otp" }
+    override suspend fun saveEmail(email: String) = emailSave.also { calls += "saveEmail $email" }
+    override suspend fun checkPhoto(file: PospFile) = photo.also { calls += "checkPhoto" }
+    override suspend fun logDocument(upload: PospDocumentUpload, verified: PospVerifiedByApi) =
+        log.also { calls += "log ${upload.docType} ${verified.value}" }
+    override suspend fun uploadDocument(upload: PospDocumentUpload): PospResult<Unit> {
+        calls += "upload ${upload.docType}"
+        lastUpload = upload
+        delay(uploadDelay)
+        return this.upload
+    }
+    override suspend fun readPan(file: PospFile) = panCard.also { calls += "readPan" }
+    override suspend fun checkPanAvailable(pan: String) = panAvailable.also { calls += "checkPan $pan" }
+    override suspend fun verifyPan(pan: String) = panDetails.also { calls += "verifyPan $pan" }
+    override suspend fun readCheque(file: PospFile) = cheque.also { calls += "readCheque" }
+    override suspend fun findBank(ifsc: String) = bank.also { calls += "findBank $ifsc" }
+    override suspend fun verifyBankAccount(accountNumber: String, ifsc: String) =
+        account.also { calls += "verifyAccount $accountNumber $ifsc" }
+    override suspend fun findCities(pincode: String) = cities.also { calls += "findCities $pincode" }
+    override suspend fun saveAddress(address: PospAddressDetails) = addressSave.also {
+        calls += "saveAddress"
+        lastAddress = address
+    }
+    override suspend fun saveProfileDetails(details: PospProfileDetails) = profileSave.also {
+        calls += "saveProfile"
+        lastProfile = details
+    }
+}

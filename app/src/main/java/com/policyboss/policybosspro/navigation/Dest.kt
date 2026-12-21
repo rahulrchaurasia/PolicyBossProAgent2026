@@ -48,6 +48,9 @@ sealed class Dest {
     @Serializable
     data object PrivilegeGraph : Dest()
 
+    @Serializable
+    data object PospDocsGraph : Dest()
+
     //endregion
 
     // =====================================
@@ -134,6 +137,37 @@ sealed class Dest {
     data object SyncContactDashboard : Dest()
     //endregion
 
+
+    // --- POSP documents ---
+    @Serializable
+    data object PospDocList : Dest()
+
+    @Serializable
+    data object PospEmail : Dest()
+
+    @Serializable
+    data object PospSelfPhoto : Dest()
+
+    @Serializable
+    data object PospEducation : Dest()
+
+    @Serializable
+    data object PospPan : Dest()
+
+    @Serializable
+    data object PospBank : Dest()
+
+    @Serializable
+    data object PospAddress : Dest()
+
+    @Serializable
+    data object PospNominee : Dest()
+
+    @Serializable
+    data object PospOtherDetails : Dest()
+
+    @Serializable
+    data object PospDocsUploaded : Dest()
 
     @Serializable
     object CashlessGarage : Dest()

@@ -52,6 +52,7 @@ class AppDataManager @Inject constructor(
             ignoreUnknownKeys = true
             isLenient = true
             encodeDefaults = true
+            coerceInputValues = true
         }
 
         private val KEY_AUTH_TOKEN = stringPreferencesKey("key_auth_token")
@@ -72,6 +73,12 @@ class AppDataManager @Inject constructor(
         private val KEY_PENDING_HOME_TOUR = booleanPreferencesKey("key_pending_home_tour")
         private val KEY_HOME_TOUR_COMPLETED = booleanPreferencesKey("key_home_tour_completed")
         private val KEY_LEAD_DASH_URL = stringPreferencesKey("key_lead_dash_url")
+
+        private val KEY_POSP_DETAILS_SAVED_SSID = stringPreferencesKey("key_posp_details_saved_ssid")
+
+        // TODO(before release): temporary local rule for the Home "Complete POSP set up" card.
+        // The server will decide who sees it; remove this key then.
+        private val KEY_POSP_SETUP_PENDING_MOBILE = stringPreferencesKey("key_posp_setup_pending_mobile")
     }
 
     /**
@@ -310,6 +317,34 @@ class AppDataManager @Inject constructor(
 
     suspend fun saveAuthToken(token: String) {
         dataStore.edit { pref -> pref[KEY_AUTH_TOKEN] = token }
+    }
+
+    /**
+     * Mobile number registered as a POSP through this app's Register screen, or "" if none.
+     * Kept across logout on purpose: it belongs to that number, not to the current session.
+     * TODO(before release): replace with the server's decision (see [PospSetupVisibility]).
+     */
+    val pendingPospSetupMobile: Flow<String> = prefFlow.map { pref ->
+        pref[KEY_POSP_SETUP_PENDING_MOBILE] ?: ""
+    }
+
+    suspend fun savePendingPospSetupMobile(mobile: String) {
+        dataStore.edit { pref -> pref[KEY_POSP_SETUP_PENDING_MOBILE] = mobile }
+    }
+
+    /** True when this phone saved the logged-in user's nominee and other details. Only the ssid is kept. */
+    suspend fun isPospDetailsSaved(): Boolean {
+        val ssId = getUserSsId()
+        return ssId.isNotBlank() && ssId != "0" && dataStore.data.first()[KEY_POSP_DETAILS_SAVED_SSID] == ssId
+    }
+
+    suspend fun markPospDetailsSaved() {
+        val ssId = getUserSsId()
+        dataStore.edit { pref -> pref[KEY_POSP_DETAILS_SAVED_SSID] = ssId }
+    }
+
+    suspend fun clearPendingPospSetupMobile() {
+        dataStore.edit { pref -> pref.remove(KEY_POSP_SETUP_PENDING_MOBILE) }
     }
 
     suspend fun saveUserMobile(mobile: String) {
