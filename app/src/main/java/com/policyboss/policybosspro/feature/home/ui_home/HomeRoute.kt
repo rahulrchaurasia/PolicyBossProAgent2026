@@ -65,13 +65,6 @@ fun HomeRoute(
 
                 is HomeUiEvent.NavigateToPospDocs -> onNavigateToPospDocs()
 
-
-                is HomeUiEvent.NavigateToWebView -> {
-                    onNavigateToWebView(event.url, event.title)
-                }
-
-                is HomeUiEvent.NavigateToPospDocs -> onNavigateToPospDocs()
-
                 is HomeUiEvent.ShowSnackbar -> {
                     snackbarHostState.showSnackbar(event.message)
                 }
