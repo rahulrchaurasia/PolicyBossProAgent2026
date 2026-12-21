@@ -317,10 +317,8 @@ object MotorQuoteFilterData {
     )
 
     val additionalCoverItems = listOf(
-        LiabilityCoverItem("owner_driver_pa", "Owner Driver PA Cover"),
-        LiabilityCoverItem("paid_driver_liability", "Paid Driver Legal Liability"),
-        LiabilityCoverItem("paid_driver_pa", "Paid Driver PA Cover"),
-        LiabilityCoverItem("limited_tp_damage", "Limited 3rd Party Damage of 6,000")
+        LiabilityCoverItem("owner_driver_pa", "Mandatory Personal Accident Cover For Owner-Insured"),
+        LiabilityCoverItem("ll_occupants", "Legal Liability For Occupants")
     )
 
     val liabilityItems = additionalCoverItems

@@ -211,10 +211,16 @@ private fun buildBreakupSnapshot(
         odNcbDiscount = amount(pOd, fOd, "od_disc_ncb"),
         odElectricalAccessories = amount(pOd, fOd, "od_elect_access"),
         odNonElectricalAccessories = amount(pOd, fOd, "od_non_elect_access"),
+        odCngLpg = amount(pOd, fOd, "od_cng_lpg"),
+        odAntiTheftDiscount = amount(pOd, fOd, "od_disc_anti_theft"),
+        odVoluntaryDiscount = amount(pOd, fOd, "od_disc_vol_deduct"),
         tpFinalPremium = amount(pLiab, fLiab, "tp_final_premium"),
         tpBasic = amount(pLiab, fLiab, "tp_basic"),
+        tpCngLpg = amount(pLiab, fLiab, "tp_cng_lpg"),
         tpOwnerDriverPa = amount(pLiab, fLiab, "tp_cover_owner_driver_pa"),
         tpPaidDriverLl = amount(pLiab, fLiab, "tp_cover_paid_driver_ll"),
+        tpOccupantsLl = amount(pLiab, fLiab, "tp_cover_occupants_ll"),
+        tpOccupantsPa = amount(pLiab, fLiab, "tp_cover_occupants_pa"),
         tpEmployeeLl = amount(pLiab, fLiab, "tp_cover_employee_ll"),
         tpPaidDriverPa = amount(pLiab, fLiab, "tp_cover_paid_driver_pa"),
         tpUnnamedPassengerPa = amount(pLiab, fLiab, "tp_cover_unnamed_passenger_pa"),
@@ -223,6 +229,7 @@ private fun buildBreakupSnapshot(
             .roundToInt().coerceAtLeast(0),
         addonItems = addonItems,
         addonTotalPremium = addonTotal,
+        netPremium = ((primary?.netPremium ?: fallback?.netPremium) ?: 0.0).roundToInt().coerceAtLeast(0),
         serviceTax = ((primary?.serviceTax ?: fallback?.serviceTax) ?: 0.0).roundToInt().coerceAtLeast(0),
         finalPremium = ((primary?.finalPremium ?: fallback?.finalPremium) ?: 0.0).roundToInt().coerceAtLeast(0)
     )
@@ -320,18 +327,29 @@ private fun parseAdditionalCoverPrices(
     val result = mutableMapOf<String, Int>()
     positiveFromMaps(breakup?.liability, planBreakup?.liability, "tp_cover_owner_driver_pa")
         ?.let { result["owner_driver_pa"] = it }
+    positiveFromMaps(breakup?.liability, planBreakup?.liability, "tp_cover_occupants_ll")
+        ?.let { result["ll_occupants"] = it }
     positiveFromMaps(breakup?.liability, planBreakup?.liability, "tp_cover_paid_driver_ll")
         ?.let { result["paid_driver_liability"] = it }
     positiveFromMaps(breakup?.liability, planBreakup?.liability, "tp_cover_paid_driver_pa")
         ?.let { result["paid_driver_pa"] = it }
     positiveFromMaps(breakup?.liability, planBreakup?.liability, "tp_cover_tppd")
         ?.let { result["limited_tp_damage"] = it }
-    positiveFromMaps(breakup?.liability, planBreakup?.liability, "tp_cover_unnamed_passenger_pa")
+    (positiveFromMaps(breakup?.liability, planBreakup?.liability, "tp_cover_occupants_pa")
+        ?: positiveFromMaps(breakup?.liability, planBreakup?.liability, "tp_cover_unnamed_passenger_pa"))
         ?.let { result["unnamed_passenger"] = it }
     positiveFromMaps(breakup?.ownDamage, planBreakup?.ownDamage, "od_elect_access")
         ?.let { result["electrical_accessories"] = it }
     positiveFromMaps(breakup?.ownDamage, planBreakup?.ownDamage, "od_non_elect_access")
         ?.let { result["non_electrical_accessories"] = it }
+    positiveFromMaps(breakup?.ownDamage, planBreakup?.ownDamage, "od_disc_anti_theft")
+        ?.let { result["anti_theft_device"] = it }
+    positiveFromMaps(breakup?.ownDamage, planBreakup?.ownDamage, "od_disc_vol_deduct")
+        ?.let { result["voluntary_excess"] = it }
+    positiveFromMaps(breakup?.ownDamage, planBreakup?.ownDamage, "od_disc_garage")
+        ?.let { result["garage_benefit"] = it }
+    positiveFromMaps(breakup?.ownDamage, planBreakup?.ownDamage, "od_disc_payd")
+        ?.let { result["pay_as_you_drive"] = it }
     return result
 }
 

@@ -427,12 +427,12 @@ private fun LegacyIdvCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "IDV Range :",
+                    text = "IDV From :",
                     style = MaterialTheme.typography.bodyCompactMedium,
                     color = AppColors.TextSecondary
                 )
                 Text(
-                    text = "₹$minIdvStr to ₹$maxIdvStr",
+                    text = "₹$minIdvStr To : ₹$maxIdvStr",
                     style = MaterialTheme.typography.bodyCompactSemiBold,
                     color = AppColors.TextSecondary
                 )
@@ -1064,7 +1064,7 @@ private fun QuoteIdvAndZextraCard(
                                 fontWeight = FontWeight.Normal
                             )
                         ) {
-                            append("IDV Range: ")
+                            append("IDV From : ")
                         }
                         withStyle(
                             SpanStyle(
@@ -1072,7 +1072,7 @@ private fun QuoteIdvAndZextraCard(
                                 fontWeight = FontWeight.SemiBold
                             )
                         ) {
-                            append("₹$minIdvStr to ₹$maxIdvStr")
+                            append("₹$minIdvStr To : ₹$maxIdvStr")
                         }
                     },
                     style = MaterialTheme.typography.bodyCompactMedium.copy(fontSize = 12.sp),
@@ -1289,13 +1289,18 @@ private fun AdditionalCoverBreakdownSection(
     modifier: Modifier = Modifier
 ) {
     val rows = listOf(
-        "owner_driver_pa" to "Owner Driver PA Cover:",
+        "owner_driver_pa" to "Mandatory Personal Accident Cover For Owner-Insured:",
+        "ll_occupants" to "Legal Liability for Occupant:",
         "paid_driver_liability" to "Paid Driver Legal Liability:",
         "paid_driver_pa" to "Paid Driver PA Cover:",
         "limited_tp_damage" to "Limited 3rd Party Damage of 6,000:",
-        "unnamed_passenger" to "Un-Named Passenger Cover:",
+        "unnamed_passenger" to "Personal Accident for Occupants:",
         "electrical_accessories" to "Electrical Accessories:",
-        "non_electrical_accessories" to "Non-Electrical Accessories:"
+        "non_electrical_accessories" to "Non-Electrical Accessories:",
+        "anti_theft_device" to "Anti Theft Device:",
+        "voluntary_excess" to "Voluntary Excess:",
+        "garage_benefit" to "Garage Benefit:",
+        "pay_as_you_drive" to "Pay As You Drive:"
     )
     val visibleRows = if (selectedAdditionalCoverKeys.isEmpty()) {
         rows

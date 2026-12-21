@@ -75,6 +75,8 @@ fun buildPremiumInitiateRequest(
             input.paOwnerDriverSi
         },
         isLlpd = input.isLlpd.yesNo(),
+        isLlOccupants = input.isLlOccupants.yesNo(),
+        isPaOccupants = input.isPaOccupants.yesNo(),
         isAntitheftFit = input.isAntitheftFit.yesNo(),
         isGarageBenefit = input.isGarageBenefit.yesNo(),
         payAsYouDrive = input.payAsYouDrive.yesNo(),

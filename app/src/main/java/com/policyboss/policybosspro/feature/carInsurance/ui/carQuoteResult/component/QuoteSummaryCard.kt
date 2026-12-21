@@ -368,20 +368,12 @@ fun QuoteSummaryBodyCard(
                 }
             )
 
-            // 2b. Single-line Active CPA Status Card right below Zextra banner (shown when Zextra is OFF)
-            AnimatedVisibility(
-                visible = !isZextraSelected,
-                enter = fadeIn(tween(200)) + expandVertically(),
-                exit = fadeOut(tween(150)) + shrinkVertically()
-            ) {
-                Column {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    CpaStatusCard(
-                        noticeText = uiState.cpaNoticeText,
-                        onEditClick = { onAction(NewCarAction.OnShowRemoveZextraSheet(true)) }
-                    )
-                }
-            }
+            // 2b. Single-line Active CPA Status Card right below Zextra banner (always visible)
+            Spacer(modifier = Modifier.height(10.dp))
+            CpaStatusCard(
+                noticeText = uiState.cpaNoticeText,
+                onEditClick = { onAction(NewCarAction.OnShowRemoveZextraSheet(true)) }
+            )
 
             // 3. Embedded Blue Vahan Data Child Card
             val isNewCar = uiState.entryMode == CarEntryMode.NEW_CAR
@@ -663,9 +655,9 @@ private fun ZextraSwitchBannerCard(
 }
 
 /**
- * Single-line card placed directly below [ZextraSwitchBannerCard] when Zextra is OFF,
- * showing the active CPA state (`No CPA` / `Insurer CPA`) and a trailing edit icon to
- * reopen [RemoveZextraBundleBottomSheet].
+ * Single-line card placed directly below [ZextraSwitchBannerCard] (always visible),
+ * showing the active CPA state (`Zextra Bundle` / `Insurer CPA` / `No CPA`) and a trailing
+ * edit icon to reopen [RemoveZextraBundleBottomSheet].
  */
 @Composable
 private fun CpaStatusCard(

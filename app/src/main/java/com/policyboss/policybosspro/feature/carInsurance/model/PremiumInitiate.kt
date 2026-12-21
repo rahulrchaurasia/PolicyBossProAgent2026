@@ -28,6 +28,8 @@ data class PremiumInitiateInput(
     val isBundleCpaRsa: Boolean = false,
     val isZextraPaymentDone: Boolean = false,
     val isLlpd: Boolean = false,
+    val isLlOccupants: Boolean = false,
+    val isPaOccupants: Boolean = false,
     val isOptedStandaloneCpa: Boolean = false,
     val paPaidDriverSi: String = "0",
     val isTppd: Boolean = false,
@@ -86,6 +88,11 @@ fun NewCarUiState.toPremiumInitiateInput(vehicle: VehicleInfoDomain): PremiumIni
         isBundleCpaRsa = !isCompany && cpaCoverageOption == CpaCoverageOption.ZEXTRA_SWITCH,
         isZextraPaymentDone = false,
         isLlpd = if (isOdOnlyFilter) false else appliedQuoteFilter.selectedLiabilityCoverIds.contains("paid_driver_liability"),
+        isLlOccupants = if (isOdOnlyFilter) false else appliedQuoteFilter.selectedLiabilityCoverIds.contains("ll_occupants"),
+        isPaOccupants = if (isOdOnlyFilter) false else {
+            !appliedQuoteFilter.selectedUnNamedPassengerCover.isNullOrBlank() &&
+                !appliedQuoteFilter.selectedUnNamedPassengerCover.equals("No", ignoreCase = true)
+        },
         isOptedStandaloneCpa = cpaCoverageOption != CpaCoverageOption.NO_CPA,
         paPaidDriverSi = if (!isOdOnlyFilter && appliedQuoteFilter.selectedLiabilityCoverIds.contains("paid_driver_pa")) {
             "100000"

@@ -417,6 +417,9 @@ data class NewCarUiState(
                 if (!isCompany && appliedQuoteFilter.selectedLiabilityCoverIds.contains("owner_driver_pa")) {
                     add("owner_driver_pa")
                 }
+                if (appliedQuoteFilter.selectedLiabilityCoverIds.contains("ll_occupants")) {
+                    add("ll_occupants")
+                }
                 if (appliedQuoteFilter.selectedLiabilityCoverIds.contains("paid_driver_liability")) {
                     add("paid_driver_liability")
                 }
@@ -438,6 +441,18 @@ data class NewCarUiState(
                 }
                 if (appliedQuoteFilter.isNonElectricalActive) {
                     add("non_electrical_accessories")
+                }
+                if (appliedQuoteFilter.antiTheftDevice) {
+                    add("anti_theft_device")
+                }
+                if (appliedQuoteFilter.voluntaryExcess != "No") {
+                    add("voluntary_excess")
+                }
+                if (appliedQuoteFilter.garageBenefit) {
+                    add("garage_benefit")
+                }
+                if (appliedQuoteFilter.payAsYouDrive) {
+                    add("pay_as_you_drive")
                 }
             }
         }

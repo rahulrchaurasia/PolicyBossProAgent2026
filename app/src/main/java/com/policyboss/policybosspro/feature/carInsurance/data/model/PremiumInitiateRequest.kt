@@ -36,6 +36,8 @@ data class PremiumInitiateRequest(
     @SerialName("registration_no") val registrationNo: String,
     @SerialName("regno_rtocode") val regnoRtoCode: String,
     @SerialName("is_llpd") val isLlpd: String = NO,
+    @SerialName("is_ll_occupants") val isLlOccupants: String = NO,
+    @SerialName("is_pa_occupants") val isPaOccupants: String = NO,
     @SerialName("is_antitheft_fit") val isAntitheftFit: String = NO,
     @SerialName("is_garage_benefit") val isGarageBenefit: String = NO,
     @SerialName("pay_as_you_drive") val payAsYouDrive: String = NO,
