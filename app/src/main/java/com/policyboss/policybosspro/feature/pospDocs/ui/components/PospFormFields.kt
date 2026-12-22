@@ -27,8 +27,7 @@ import com.policyboss.policybosspro.feature.pospDocs.util.PospDocValidator
 import com.policyboss.policybosspro.ui.components.datePicker.AppDatePickerDialog
 import com.policyboss.policybosspro.ui.components.datePicker.ClickableDateField
 import com.policyboss.policybosspro.ui.components.datePicker.DateConstraint
-import com.policyboss.policybosspro.ui.components.dropDown.DropdownOption
-import com.policyboss.policybosspro.ui.components.dropDown.GenericM3Dropdown
+import com.policyboss.policybosspro.R
 import com.policyboss.policybosspro.ui.components.radio.AppRadioButtonOption
 import com.policyboss.policybosspro.ui.components.text.FormLabel
 import com.policyboss.policybosspro.ui.components.textfield.AppOutlinedTextField
@@ -128,6 +127,11 @@ fun PospPanField(
     }
 }
 
+/**
+ * A single-select field. The box matches the other form fields; tapping it opens a modal
+ * bottom sheet ([PospSingleSelectSheet]) with the options, the current one checked.
+ * [optionSupportingText] adds a hint line under each option (used for address-proof types).
+ */
 @Composable
 fun <T> PospDropdown(
     label: String,
@@ -138,19 +142,34 @@ fun <T> PospDropdown(
     modifier: Modifier = Modifier,
     placeholder: String = "Select",
     error: String? = null,
+    optionSupportingText: ((T) -> String?)? = null,
 ) {
+    var sheetOpen by rememberSaveable { mutableStateOf(false) }
     Column(modifier = modifier) {
         FormLabel(label)
-        GenericM3Dropdown(
-            label = "",
-            items = options.map { DropdownOption(it, optionLabel(it)) },
-            selectedItem = selected?.let { DropdownOption(it, optionLabel(it)) },
-            onItemSelected = { onSelected(it.value) },
+        ClickableDateField(
+            value = selected?.let(optionLabel).orEmpty(),
+            onClick = { sheetOpen = true },
             placeholder = placeholder,
-            shape = FieldShape,
-            height = FieldHeight
+            contentDescription = label,
+            iconRes = R.drawable.ic_chevron_down,
+            isError = error != null,
         )
         PospFieldError(error)
+    }
+    if (sheetOpen) {
+        PospSingleSelectSheet(
+            title = label,
+            options = options,
+            selected = selected,
+            optionLabel = optionLabel,
+            optionSupportingText = optionSupportingText,
+            onSelect = {
+                onSelected(it)
+                sheetOpen = false
+            },
+            onDismiss = { sheetOpen = false },
+        )
     }
 }
 

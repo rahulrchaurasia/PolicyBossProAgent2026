@@ -83,7 +83,8 @@ private fun AddressProofSection(state: PospAddressState, onAction: (PospDocsActi
         optionLabel = { it.label },
         onSelected = { onAction(PospDocsAction.OnAddressProofSelected(it)) },
         placeholder = "Select address proof",
-        error = state.errors[PospField.PROOF_TYPE]
+        error = state.errors[PospField.PROOF_TYPE],
+        optionSupportingText = { it.note },
     )
     val proof = state.proof ?: return
     proof.note?.let { PospIrdaiInfoBox(title = it) }
