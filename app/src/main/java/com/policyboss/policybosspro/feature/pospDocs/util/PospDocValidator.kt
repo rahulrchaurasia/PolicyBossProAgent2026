@@ -9,7 +9,9 @@ import com.policyboss.policybosspro.feature.pospDocs.model.PospNomineeRelation
 import com.policyboss.policybosspro.feature.pospDocs.model.PospNomineeState
 import com.policyboss.policybosspro.feature.pospDocs.model.PospOtherDetailsState
 import com.policyboss.policybosspro.feature.pospDocs.model.PospPanState
+import com.policyboss.policybosspro.ui.components.datePicker.DateConstraint
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.ResolverStyle
 
@@ -101,6 +103,36 @@ object PospDocValidator {
         return if (tooClose) "Check this date. There must be at least 15 years between parent and child." else null
     }
 
+    /**
+     * Calendar limits for the nominee's birthdate, so an invalid date can't be picked in the
+     * first place. Kept in step with [nomineeDob]; falls back to past-or-today when the user's own
+     * date is unknown or the relation carries no age rule (Spouse), and for Self it isn't shown.
+     */
+    fun nomineeDobConstraint(
+        relation: PospNomineeRelation?,
+        userDob: String,
+        today: LocalDate = LocalDate.now(),
+    ): DateConstraint {
+        val user = parseDate(userDob) ?: return DateConstraint.PastOrToday
+        return when {
+            // Parent is at least 15 years older: latest allowed date is the user's DOB minus 15 years.
+            relation?.isParent == true -> DateConstraint.Between(
+                user.minusYears(100).utcMillis(),
+                user.minusYears(PARENT_CHILD_GAP_YEARS).utcMillis(),
+            )
+            // Child is at least 15 years younger: earliest allowed date is the user's DOB plus 15 years.
+            relation?.isChild == true -> {
+                val earliest = user.plusYears(PARENT_CHILD_GAP_YEARS)
+                if (earliest.isAfter(today)) DateConstraint.PastOrToday
+                else DateConstraint.Between(earliest.utcMillis(), today.utcMillis())
+            }
+            else -> DateConstraint.PastOrToday
+        }
+    }
+
+    private fun LocalDate.utcMillis(): Long =
+        atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+
     // ---- whole steps -------------------------------------------------------------------------
 
     fun education(state: PospEducationState): PospErrors = errorsOf(
@@ -112,6 +144,13 @@ object PospDocValidator {
         PospField.PAN_FILE to requiredFile(state.fileUri, "Upload your PAN card."),
         PospField.PAN_NUMBER to pan(state.pan),
         PospField.PAN_NAME to ("Enter the name on your PAN.".takeIf { state.name.isBlank() }),
+        PospField.PAN_DOB to adultDob(state.dob),
+    )
+
+    /** Manual submit after verification failed: PAN + DOB only, as the website asks (name is not collected). */
+    fun panManual(state: PospPanState): PospErrors = errorsOf(
+        PospField.PAN_FILE to requiredFile(state.fileUri, "Upload your PAN card."),
+        PospField.PAN_NUMBER to pan(state.pan),
         PospField.PAN_DOB to adultDob(state.dob),
     )
 

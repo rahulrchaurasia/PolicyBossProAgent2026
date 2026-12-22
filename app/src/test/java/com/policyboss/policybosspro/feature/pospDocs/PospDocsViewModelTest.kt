@@ -209,9 +209,16 @@ class PospDocsViewModelTest {
 
     @Test fun `other details wait for the nominee`() = flowTest { vm ->
         vm.onListAction(PospDocsAction.OnStepClick(PospDocStep.OTHER_DETAILS)); runCurrent()
-        assertEquals(listOf<PospDocsEvent>(PospDocsEvent.OpenStep(PospDocStep.NOMINEE)), events)
+        // A hint explains the redirect, then it opens the nominee step.
+        assertEquals(
+            listOf<PospDocsEvent>(
+                PospDocsEvent.ShowMessage(PospDocsMessages.NOMINEE_FIRST),
+                PospDocsEvent.OpenStep(PospDocStep.NOMINEE),
+            ),
+            events,
+        )
         vm.onNomineeAction(PospDocsAction.OnPrimaryClick); runCurrent()
-        assertEquals(1, events.size)
+        assertEquals(2, events.size)
         fillNominee(vm); vm.onNomineeAction(PospDocsAction.OnPrimaryClick); runCurrent()
         assertEquals(PospDocsEvent.OpenStep(PospDocStep.OTHER_DETAILS), events.last())
         assertTrue(repository.calls.isEmpty())
@@ -374,18 +381,38 @@ class PospDocsViewModelTest {
         assertEquals(PospDocsEvent.OpenStep(PospDocStep.ADDRESS), events.last())
     }
 
-    @Test fun `a registered or unverified pan never goes further`() = flowTest { vm ->
+    @Test fun `a registered pan is a hard stop, an unverified one opens manual entry`() = flowTest { vm ->
         vm.onPanFilePicked("p"); panTo(vm); runCurrent(); repository.calls.clear()
+        // Already registered to someone else: a hard stop, no manual override.
         repository.panAvailable = PospResult.Rejected(PospRejection.PAN_ALREADY_REGISTERED)
         panTo(vm); runCurrent()
         assertEquals(listOf("checkPan ABCPX1234Z"), repository.calls)
         assertEquals(PospDocsMessages.PAN_ALREADY_REGISTERED, vm.pan.value.notice)
+        assertFalse(vm.pan.value.showManualEntry)
+        // Verification couldn't confirm it (service down / not matched): offer manual entry, don't block.
         repository.panAvailable = PospResult.Success(Unit)
         repository.panDetails = PospResult.Rejected(PospRejection.NOT_VERIFIED)
-        repeat(2) { panTo(vm); runCurrent() }
+        panTo(vm); runCurrent()
         assertEquals(PospDocsMessages.PAN_NOT_VERIFIED, vm.pan.value.notice)
+        assertTrue(vm.pan.value.showManualEntry)
         assertEquals(PospVerifyStage.READ, vm.pan.value.stage)
-        assertTrue(repository.calls.none { it.startsWith("log") })
+        assertTrue("nothing is uploaded until the user submits manually", repository.calls.none { it.startsWith("log") })
+    }
+
+    @Test fun `manual pan submit uploads as pending and advances`() = flowTest { vm ->
+        repository.panCard = PospResult.Rejected(PospRejection.NOT_READABLE)
+        repository.panDetails = PospResult.Rejected(PospRejection.NOT_VERIFIED)   // auto verify fails
+        vm.onPanFilePicked("p"); panTo(vm); runCurrent()                          // read (typed)
+        vm.onPanAction(PospDocsAction.OnTextChange(PospField.PAN_NUMBER, "ABCPX1234Z"))
+        panTo(vm); runCurrent()                                                   // verify fails -> manual sheet
+        assertTrue(vm.pan.value.showManualEntry)
+        vm.onPanAction(PospDocsAction.OnDateSelected(PospField.PAN_DOB, "01/02/1990"))
+        vm.onPanAction(PospDocsAction.OnManualPanSubmit); runCurrent()
+        assertEquals("log PAN No", repository.calls.first { it.startsWith("log") })   // uploaded unverified
+        assertEquals("upload PAN", repository.calls.last())
+        assertEquals(PospDocStatus.VERIFICATION_PENDING, vm.list.value.items.first { it.step == PospDocStep.PAN }.status)
+        assertEquals(PospDocsEvent.OpenStep(PospDocStep.ADDRESS), events.last())    // advances like a clean verify
+        assertEquals(PospPanState(), vm.pan.value)                                  // sheet closed, step reset
     }
 
     @Test fun `an unreadable pan card can be typed, and editing needs a new check`() = flowTest { vm ->

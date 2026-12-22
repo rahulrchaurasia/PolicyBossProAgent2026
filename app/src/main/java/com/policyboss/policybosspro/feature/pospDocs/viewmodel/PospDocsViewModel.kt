@@ -175,7 +175,10 @@ class PospDocsViewModel @Inject constructor(
         when {
             isDone(step) -> send(PospDocsEvent.ShowMessage(PospDocsMessages.ALREADY_SUBMITTED))
             // Both are saved together, so the nominee has to be filled in first
-            step == PospDocStep.OTHER_DETAILS && !isNomineeReady() -> openStep(PospDocStep.NOMINEE)
+            step == PospDocStep.OTHER_DETAILS && !isNomineeReady() -> {
+                send(PospDocsEvent.ShowMessage(PospDocsMessages.NOMINEE_FIRST))
+                openStep(PospDocStep.NOMINEE)
+            }
             else -> viewModelScope.launch {
                 prepare(step)
                 // Registration saves the email, so almost nobody sees the email screen
@@ -385,6 +388,9 @@ class PospDocsViewModel @Inject constructor(
             is PospDocsAction.OnTextChange -> if (!isSubmitting()) {
                 _pan.update {
                     when {
+                        // In the manual-entry sheet the number is edited in place; it must not reset the step.
+                        action.field == PospField.PAN_NUMBER && it.showManualEntry ->
+                            it.copy(pan = action.value, errors = it.errors - PospField.PAN_NUMBER)
                         action.field == PospField.PAN_NUMBER -> it.withPan(action.value)
                         action.field == PospField.PAN_NAME && !it.isNameFromApi ->
                             it.copy(name = action.value, errors = it.errors - PospField.PAN_NAME)
@@ -394,6 +400,10 @@ class PospDocsViewModel @Inject constructor(
             }
             is PospDocsAction.OnDateSelected -> if (!isSubmitting() && !_pan.value.isDobFromApi) {
                 _pan.update { it.copy(dob = action.value, errors = it.errors - PospField.PAN_DOB) }
+            }
+            PospDocsAction.OnManualPanSubmit -> manualSubmitPan()
+            PospDocsAction.OnDismissPanFailure -> if (!isSubmitting()) {
+                _pan.update { it.copy(showManualEntry = false) }
             }
             else -> Unit
         }
@@ -438,9 +448,9 @@ class PospDocsViewModel @Inject constructor(
         submit {
             _pan.update { it.copy(isLoading = true, errors = emptyMap(), notice = null) }
             val available = repository.checkPanAvailable(number)
-            if (available !is PospResult.Success) return@submit showPanFailure(available)
+            if (available !is PospResult.Success) return@submit onPanVerifyFailed(available)
             val result = repository.verifyPan(number)
-            if (result !is PospResult.Success) return@submit showPanFailure(result)
+            if (result !is PospResult.Success) return@submit onPanVerifyFailed(result)
             val details = result.data
             panDetails = details
             val current = _pan.value
@@ -477,8 +487,40 @@ class PospDocsViewModel @Inject constructor(
         submit { uploadAndFinishPan(state) }
     }
 
-    /** Uploads the PAN card and finishes the step. Shared by the explicit Submit and the auto-finish after a clean verify. */
-    private suspend fun uploadAndFinishPan(state: PospPanState) {
+    /**
+     * Automatic verification could not confirm the PAN. A PAN already registered to someone else is a
+     * hard stop; anything else (service down, not matched) opens the manual PAN + DOB sheet, from which
+     * the user submits the card for manual verification — as on the website.
+     */
+    private fun onPanVerifyFailed(result: PospResult<*>) {
+        fileError(result)?.let { return showPanFileError(it) }
+        if ((result as? PospResult.Rejected)?.reason == PospRejection.PAN_ALREADY_REGISTERED) {
+            _pan.update { it.copy(isLoading = false, notice = PospDocsMessages.PAN_ALREADY_REGISTERED) }
+            return
+        }
+        _pan.update {
+            it.copy(isLoading = false, showManualEntry = true, notice = PospDocsMessages.PAN_NOT_VERIFIED)
+        }
+    }
+
+    /** Manual submit from the failure sheet: PAN + DOB only, uploaded as pending for the back office. */
+    private fun manualSubmitPan() {
+        val state = _pan.value
+        val errors = PospDocValidator.panManual(state)
+        if (errors.isNotEmpty()) {
+            _pan.update { it.copy(errors = errors) }
+            return
+        }
+        submit { uploadAndFinishPan(state, PospVerifiedByApi.NO, PospDocStatus.VERIFICATION_PENDING) }
+    }
+
+    /** Uploads the PAN card and finishes the step. Shared by the explicit Submit, the auto-finish after a
+     * clean verify (verified), and the manual sheet after a verify failure (pending). */
+    private suspend fun uploadAndFinishPan(
+        state: PospPanState,
+        verifiedByApi: PospVerifiedByApi = PospVerifiedByApi.YES,
+        status: PospDocStatus = PospDocStatus.VERIFIED,
+    ) {
         val uri = state.fileUri ?: return showPanFileError(PospDocsMessages.CANNOT_OPEN_FILE)
         _pan.update { it.copy(isLoading = true, errors = emptyMap(), notice = null) }
         val file = files.read(uri) ?: return showPanFileError(PospDocsMessages.CANNOT_OPEN_FILE)
@@ -490,13 +532,13 @@ class PospDocsViewModel @Inject constructor(
             fatherName = panCard?.fatherName.orEmpty(),
             gender = panDetails?.gender.orEmpty(),
         )
-        val result = logAndUpload(uri, upload, PospVerifiedByApi.YES)
+        val result = logAndUpload(uri, upload, verifiedByApi)
         if (result !is PospResult.Success) return showPanFailure(result)
         files.deleteIfCameraPhoto(uri)
         userDob = state.dob
         panDetails?.let(::prefillAddress)
         _pan.value = PospPanState()
-        finishStep(PospDocStep.PAN, PospDocStatus.VERIFIED)
+        finishStep(PospDocStep.PAN, status)
     }
 
     private fun showPanFileError(text: String) =
@@ -811,7 +853,8 @@ class PospDocsViewModel @Inject constructor(
                 _nominee.update { it.copy(errors = errors) }
                 if (errors.isEmpty()) openStep(PospDocStep.OTHER_DETAILS)
             }
-            is PospDocsAction.OnNomineeRelationSelected -> _nominee.update { it.withRelation(action.value) }
+            is PospDocsAction.OnNomineeRelationSelected ->
+                _nominee.update { it.withRelation(action.value).copy(userDob = userDob) }
             is PospDocsAction.OnTextChange -> if (action.field == PospField.NOMINEE_NAME) {
                 _nominee.update { it.copy(name = action.value, errors = it.errors - action.field) }
             }

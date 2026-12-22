@@ -75,6 +75,8 @@ data class PospPanState(
     val isLoading: Boolean = false,
     val errors: PospErrors = emptyMap(),
     val notice: PospNotice? = null,
+    /** Automatic verification failed; show the manual PAN + DOB sheet, as on the website. */
+    val showManualEntry: Boolean = false,
 ) {
     /** A changed number is no longer verified, and the details fetched for the old one go. */
     fun withPan(value: String): PospPanState =
@@ -167,13 +169,15 @@ data class PospNomineeState(
     val relation: PospNomineeRelation? = null,
     val name: String = "",
     val dob: String = "",
+    /** The POSP's own date of birth, used only to bound the nominee's birthdate picker. */
+    val userDob: String = "",
     val errors: PospErrors = emptyMap(),
 ) {
     val needsDetails: Boolean get() = relation != null && relation != PospNomineeRelation.SELF
 
     /** As on the website, another relation means another person: name and date are cleared. */
     fun withRelation(value: PospNomineeRelation): PospNomineeState =
-        if (value == relation) this else PospNomineeState(relation = value)
+        if (value == relation) this else PospNomineeState(relation = value, userDob = userDob)
 }
 
 @Immutable

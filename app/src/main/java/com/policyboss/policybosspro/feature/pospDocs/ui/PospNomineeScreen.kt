@@ -66,6 +66,7 @@ fun PospNomineeScreen(
                     label = "Birthdate",
                     value = state.dob,
                     onDateSelected = { onAction(PospDocsAction.OnDateSelected(PospField.NOMINEE_DOB, it)) },
+                    constraint = PospDocValidator.nomineeDobConstraint(state.relation, state.userDob),
                     error = state.errors[PospField.NOMINEE_DOB]
                 )
             }

@@ -1,7 +1,15 @@
 package com.policyboss.policybosspro.feature.pospDocs.ui
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -18,8 +26,13 @@ import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospPanField
 import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospSingleDocumentUploadScreen
 import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospTextField
 import com.policyboss.policybosspro.feature.pospDocs.util.PospDocValidator
+import com.policyboss.policybosspro.ui.components.button.PrimaryCTAButton
 import com.policyboss.policybosspro.ui.components.datePicker.DateConstraint
+import com.policyboss.policybosspro.ui.theme.AppColors
 import com.policyboss.policybosspro.ui.theme.PolicyBossTheme
+import com.policyboss.policybosspro.ui.theme.bodyMediumNormal
+import com.policyboss.policybosspro.ui.theme.labelMediumSemiBold
+import com.policyboss.policybosspro.ui.theme.titleMediumBold
 
 /**
  * Step 3: read the card, check the number, then submit. "Valid" shows only after the number is verified.
@@ -66,21 +79,20 @@ fun PospPanScreen(
                 isValid = isVerified,
                 error = state.errors[PospField.PAN_NUMBER]
             )
-            // The name comes from the check, so it appears only once the PAN is verified.
-            if (isVerified) {
-                Spacer(modifier = Modifier.height(16.dp))
-                PospTextField(
-                    label = "Full name",
-                    value = state.name,
-                    onValueChange = { onAction(PospDocsAction.OnTextChange(PospField.PAN_NAME, it)) },
-                    placeholder = "Name as on your PAN",
-                    readOnly = state.isNameFromApi,
-                    capitalization = KeyboardCapitalization.Words,
-                    error = state.errors[PospField.PAN_NAME]
-                )
-            }
-            // Date of birth is asked next to the PAN (as on the website), so a manually entered
-            // card still captures it. A verified date from the check locks the field.
+        }
+        // Name and date of birth come from the check, so they are confirmed only once the PAN is verified.
+        // When verification fails, PAN + DOB are collected in the manual-entry sheet instead (see below).
+        if (isVerified) {
+            Spacer(modifier = Modifier.height(16.dp))
+            PospTextField(
+                label = "Full name",
+                value = state.name,
+                onValueChange = { onAction(PospDocsAction.OnTextChange(PospField.PAN_NAME, it)) },
+                placeholder = "Name as on your PAN",
+                readOnly = state.isNameFromApi,
+                capitalization = KeyboardCapitalization.Words,
+                error = state.errors[PospField.PAN_NAME]
+            )
             Spacer(modifier = Modifier.height(16.dp))
             PospDateField(
                 label = "Date of birth",
@@ -89,6 +101,70 @@ fun PospPanScreen(
                 constraint = DateConstraint.AtLeastAge(PospDocValidator.MIN_AGE_YEARS.toInt()),
                 enabled = !state.isDobFromApi,
                 error = state.errors[PospField.PAN_DOB]
+            )
+        }
+    }
+    // Automatic verification failed: collect PAN + DOB manually and submit for back-office verification.
+    if (state.showManualEntry) {
+        PospPanFailureSheet(state = state, onAction = onAction)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PospPanFailureSheet(
+    state: PospPanState,
+    onAction: (PospDocsAction) -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = { onAction(PospDocsAction.OnDismissPanFailure) },
+        sheetState = sheetState,
+        containerColor = AppColors.Surface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+        ) {
+            Text(
+                text = "PAN verification failed",
+                style = MaterialTheme.typography.titleMediumBold,
+                color = AppColors.TextPrimary,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "We couldn't verify your PAN automatically. Enter your PAN number and date of " +
+                    "birth to submit it for manual verification.",
+                style = MaterialTheme.typography.bodyMediumNormal,
+                color = AppColors.TextSecondary,
+            )
+            Spacer(modifier = Modifier.height(20.dp))
+            PospPanField(
+                value = state.pan,
+                onValueChange = { onAction(PospDocsAction.OnTextChange(PospField.PAN_NUMBER, it)) },
+                error = state.errors[PospField.PAN_NUMBER],
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            PospDateField(
+                label = "Date of birth",
+                value = state.dob,
+                onDateSelected = { onAction(PospDocsAction.OnDateSelected(PospField.PAN_DOB, it)) },
+                constraint = DateConstraint.AtLeastAge(PospDocValidator.MIN_AGE_YEARS.toInt()),
+                enabled = !state.isDobFromApi,
+                error = state.errors[PospField.PAN_DOB],
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+            PrimaryCTAButton(
+                text = if (state.isLoading) "Please wait" else "Submit for verification",
+                onClick = { onAction(PospDocsAction.OnManualPanSubmit) },
+                enabled = !state.isLoading,
+                showArrow = false,
+                textStyle = MaterialTheme.typography.labelMediumSemiBold,
+                containerColor = AppColors.PrimaryBlue,
+                contentColor = AppColors.White,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }

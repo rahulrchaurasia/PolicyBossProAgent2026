@@ -1,7 +1,10 @@
 package com.policyboss.policybosspro.feature.pospDocs
 
+import androidx.compose.material3.ExperimentalMaterial3Api
 import com.policyboss.policybosspro.feature.pospDocs.model.*
 import com.policyboss.policybosspro.feature.pospDocs.util.PospDocValidator as V
+import com.policyboss.policybosspro.ui.components.datePicker.DateConstraint
+import com.policyboss.policybosspro.ui.components.datePicker.toSelectableDates
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -9,6 +12,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
+import java.time.ZoneOffset
 
 class PospDocValidatorTest {
 
@@ -33,16 +37,17 @@ class PospDocValidatorTest {
     }
 
     @Test fun `account number`() {
-        ok(V.accountNumber("12345"))
-        ok(V.accountNumber("12345678901234567890"))
-        bad(V.accountNumber("1234"))
-        bad(V.accountNumber("123456789012345678901"))
-        bad(V.accountNumber("000000"))
+        ok(V.accountNumber("123456789"))           // 9 digits (minimum)
+        ok(V.accountNumber("123456789012345678"))  // 18 digits (maximum)
+        ok(V.accountNumber("1234-5678-9012"))      // spaces and dashes are stripped
+        bad(V.accountNumber("12345678"))           // 8 digits, too short
+        bad(V.accountNumber("1234567890123456789")) // 19 digits, too long
+        bad(V.accountNumber("000000000"))          // all zeros
     }
 
     @Test fun `ifsc, pincode and gst formats`() {
-        ok(V.ifsc("ABCD0123456")); ok(V.ifsc("ABCD0A1B2C3"))
-        bad(V.ifsc("ABCD1123456")); bad(V.ifsc("abcd0123456")); bad(V.ifsc("ABCD012345"))
+        ok(V.ifsc("ABCD0123456")); ok(V.ifsc("ABCD0A1B2C3")); ok(V.ifsc("abcd0123456")) // case is normalized
+        bad(V.ifsc("ABCD1123456")); bad(V.ifsc("ABCD012345")) // 5th char must be 0 / too short
         ok(V.pincode("400001")); bad(V.pincode("012345")); bad(V.pincode("4000"))
         ok(V.gstNumber("27ABCPX1234Z1Z5")); bad(V.gstNumber("27ABCPX1234Z1A5")); bad(V.gstNumber(""))
     }
@@ -68,6 +73,28 @@ class PospDocValidatorTest {
         ok(V.nomineeDob("01/01/1991", PospNomineeRelation.SPOUSE, user, today))
         bad(V.nomineeDob("20/12/2026", PospNomineeRelation.SPOUSE, user, today)) // future
         ok(V.nomineeDob("01/01/1989", PospNomineeRelation.MOTHER, "", today)) // own date unknown
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Test fun `the nominee date picker is bounded to the same 15-year rule`() {
+        val user = "01/01/1990"
+        fun canPick(relation: PospNomineeRelation?, date: String): Boolean {
+            val millis = LocalDate.parse(date, java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu"))
+                .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            return V.nomineeDobConstraint(relation, user, today).toSelectableDates().isSelectableDate(millis)
+        }
+        // Parent: no later than the user's DOB minus 15 years.
+        assertTrue(canPick(PospNomineeRelation.MOTHER, "01/01/1975"))
+        assertFalse(canPick(PospNomineeRelation.FATHER, "02/01/1975"))
+        // Child: no earlier than the user's DOB plus 15 years, up to today.
+        assertTrue(canPick(PospNomineeRelation.SON, "01/01/2005"))
+        assertFalse(canPick(PospNomineeRelation.DAUGHTER, "31/12/2004"))
+        assertFalse(canPick(PospNomineeRelation.SON, "20/12/2026")) // after today (2026-12-19)
+        // Spouse has no age rule; only the future is blocked.
+        assertTrue(canPick(PospNomineeRelation.SPOUSE, "01/01/1991"))
+        assertFalse(canPick(PospNomineeRelation.SPOUSE, "01/01/2099"))
+        // Without the user's own date there is nothing to bound against: past or today only.
+        assertTrue(V.nomineeDobConstraint(PospNomineeRelation.MOTHER, "", today) is DateConstraint.PastOrToday)
     }
 
     @Test fun `nominee self needs no name or date`() {
