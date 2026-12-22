@@ -4,6 +4,7 @@ import com.policyboss.policybosspro.feature.pospDocs.data.model.PospAddressDetai
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospBankBranch
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospCheque
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospCity
+import com.policyboss.policybosspro.feature.pospDocs.data.model.PospDocType
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospDocumentRecord
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospDocumentUpload
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospFile
@@ -52,6 +53,9 @@ interface PospDocumentsRepository {
 
     suspend fun logDocument(upload: PospDocumentUpload, verified: PospVerifiedByApi): PospResult<Unit>
     suspend fun uploadDocument(upload: PospDocumentUpload): PospResult<Unit>
+
+    /** Removes an uploaded document from the server, so the step can be filled in again. */
+    suspend fun removeDocument(docType: PospDocType): PospResult<Unit>
 
     suspend fun saveAddress(address: PospAddressDetails): PospResult<Unit>
     suspend fun saveProfileDetails(details: PospProfileDetails): PospResult<Unit>

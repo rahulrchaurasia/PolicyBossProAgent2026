@@ -42,7 +42,10 @@ fun PospEducationScreen(
         ),
         fileError = state.errors[PospField.EDUCATION_FILE],
         notice = state.notice,
-        isLoading = state.isLoading
+        isLoading = state.isLoading,
+        docUrl = state.docUrl,
+        onDownloadDoc = { onAction(PospDocsAction.OnDownloadDocClick) },
+        onRemoveDoc = { onAction(PospDocsAction.OnRemoveDocClick) },
     ) {
         Spacer(modifier = Modifier.height(16.dp))
         PospDropdown(

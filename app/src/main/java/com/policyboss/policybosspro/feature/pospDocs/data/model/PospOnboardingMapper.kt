@@ -95,7 +95,7 @@ object PospOnboardingMapper {
                 status = it.text("Status"),
                 verifiedByApi = it.text("Verified_By_API"),
                 remark = it.text("Remark"),
-                hasFile = it.text("Doc_URL").isNotEmpty(),
+                docUrl = it.text("Doc_URL"),
             )
         }
 
@@ -147,6 +147,21 @@ object PospOnboardingMapper {
     /** The document the API calls [docType]; the last entry wins, as on the website. */
     private fun List<PospDocumentRecord>.latest(docType: PospDocType) = lastOrNull { it.docType == docType.name }
 
+    /** The document a step uploads, or null for a step with no document (nominee). Shared by status, remove and download. */
+    fun docTypeFor(step: PospDocStep): PospDocType? = when (step) {
+        PospDocStep.SELF_PHOTO -> PospDocType.PROFILE
+        PospDocStep.EDUCATION -> PospDocType.QUALIFICATION
+        PospDocStep.PAN -> PospDocType.PAN
+        PospDocStep.ADDRESS -> PospDocType.ADDRESS_PROOF
+        PospDocStep.BANK -> PospDocType.POSP_ACC_DOC
+        PospDocStep.NOMINEE -> null
+        PospDocStep.OTHER_DETAILS -> PospDocType.GST_CERTIFICATE
+    }
+
+    /** The uploaded file's URL for a step, "" when there is none. For the address, the front proof. */
+    fun stepDocUrl(step: PospDocStep, records: List<PospDocumentRecord>): String =
+        docTypeFor(step)?.let { records.latest(it)?.docUrl }.orEmpty()
+
     /**
      * Status and remark of one step, or null for steps without a document (nominee, other details).
      * A rejected GST certificate is the exception: it opens other details again.
@@ -154,15 +169,11 @@ object PospOnboardingMapper {
      */
     fun stepStatus(step: PospDocStep, records: List<PospDocumentRecord>): Pair<PospDocStatus, String?>? {
         val docType = when (step) {
-            PospDocStep.SELF_PHOTO -> PospDocType.PROFILE
-            PospDocStep.EDUCATION -> PospDocType.QUALIFICATION
-            PospDocStep.PAN -> PospDocType.PAN
-            PospDocStep.ADDRESS -> PospDocType.ADDRESS_PROOF
-            PospDocStep.BANK -> PospDocType.POSP_ACC_DOC
             PospDocStep.NOMINEE -> return null
             PospDocStep.OTHER_DETAILS -> return records.latest(PospDocType.GST_CERTIFICATE)
                 ?.takeIf { status(it) == PospDocStatus.REJECTED }
                 ?.let { PospDocStatus.REJECTED to it.remark.ifBlank { null } }
+            else -> docTypeFor(step)!!
         }
         val back = records.latest(PospDocType.ADDRESS_PROOF_BACK)
             ?.takeIf { step == PospDocStep.ADDRESS && status(it) == PospDocStatus.REJECTED }

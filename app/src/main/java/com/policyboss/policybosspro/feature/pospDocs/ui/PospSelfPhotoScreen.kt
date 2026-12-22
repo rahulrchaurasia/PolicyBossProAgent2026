@@ -52,7 +52,10 @@ fun PospSelfPhotoScreen(
         isPortrait = true,
         fileError = state.errors[PospField.PHOTO],
         notice = state.notice,
-        isLoading = state.isLoading
+        isLoading = state.isLoading,
+        docUrl = state.docUrl,
+        onDownloadDoc = { onAction(PospDocsAction.OnDownloadDocClick) },
+        onRemoveDoc = { onAction(PospDocsAction.OnRemoveDocClick) },
     ) {
         if (state.photoUri != null) {
             Text(

@@ -41,6 +41,6 @@ class PospDocStepsLoader(
     private fun items(records: List<PospDocumentRecord>, isDetailsSaved: Boolean) = PospDocStep.entries.map { step ->
         val (status, remark) = PospOnboardingMapper.stepStatus(step, records)
             ?: ((if (isDetailsSaved) PospDocStatus.SAVED else PospDocStatus.NOT_STARTED) to null)
-        PospDocListItem(step, status, remark)
+        PospDocListItem(step, status, remark, docUrl = PospOnboardingMapper.stepDocUrl(step, records))
     }
 }

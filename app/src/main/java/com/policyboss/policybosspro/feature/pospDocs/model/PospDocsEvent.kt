@@ -11,5 +11,8 @@ sealed interface PospDocsEvent {
 
     /** Leaves the documents flow. */
     data object Close : PospDocsEvent
+
+    /** Opens an uploaded document's URL to view or download it. */
+    data class OpenUrl(val url: String) : PospDocsEvent
     data class ShowMessage(val text: String) : PospDocsEvent
 }

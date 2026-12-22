@@ -61,7 +61,8 @@ class PospDocsViewModelTest {
     }
 
     private val failed = PospResult.Failed(ErrorMessages.of(ErrorKind.TIMEOUT))
-    private fun record(type: String, verified: String, status: String = "Pending") = PospDocumentRecord(type, status, verified, "", true)
+    private fun record(type: String, verified: String, status: String = "Pending") =
+        PospDocumentRecord(type, status, verified, "", "https://files.example/$type.jpg")
 
     @Test fun `photo is checked, logged, uploaded, then education opens`() = flowTest { vm ->
         vm.onListAction(PospDocsAction.OnPrimaryClick); runCurrent()
@@ -130,11 +131,42 @@ class PospDocsViewModelTest {
         assertEquals(listOf<PospDocsEvent>(PospDocsEvent.OpenList), events)
     }
 
-    @Test fun `a step that is already sent only shows a message`() = flowTest { vm ->
+    @Test fun `a sent document reopens so it can be viewed, downloaded or removed`() = flowTest { vm ->
         repository.statuses = PospResult.Success(listOf(record("PROFILE", "Yes")))
         vm.loadStatuses(); runCurrent()
         vm.onListAction(PospDocsAction.OnStepClick(PospDocStep.SELF_PHOTO)); runCurrent()
-        assertEquals(listOf<PospDocsEvent>(PospDocsEvent.ShowMessage(PospDocsMessages.ALREADY_SUBMITTED)), events)
+        assertEquals(PospDocsEvent.OpenStep(PospDocStep.SELF_PHOTO), events.last())
+        assertEquals("https://files.example/PROFILE.jpg", vm.photo.value.docUrl)
+    }
+
+    @Test fun `downloading a sent document opens its url`() = flowTest { vm ->
+        repository.statuses = PospResult.Success(listOf(record("PROFILE", "Yes")))
+        vm.loadStatuses(); runCurrent()
+        vm.onListAction(PospDocsAction.OnStepClick(PospDocStep.SELF_PHOTO)); runCurrent()
+        vm.onPhotoAction(PospDocsAction.OnDownloadDocClick); runCurrent()
+        assertEquals(PospDocsEvent.OpenUrl("https://files.example/PROFILE.jpg"), events.last())
+    }
+
+    @Test fun `removing a document deletes it on the server and clears the step`() = flowTest { vm ->
+        repository.statuses = PospResult.Success(listOf(record("PROFILE", "Yes")))
+        vm.loadStatuses(); runCurrent()
+        vm.onListAction(PospDocsAction.OnStepClick(PospDocStep.SELF_PHOTO)); runCurrent()
+        repository.calls.clear()
+        vm.onPhotoAction(PospDocsAction.OnRemoveDocClick); runCurrent()
+        assertTrue(repository.calls.contains("remove PROFILE"))
+        assertTrue(repository.calls.contains("statuses"))
+        assertEquals("", vm.photo.value.docUrl)
+        assertNull(vm.photo.value.photoUri)
+    }
+
+    @Test fun `a failed remove keeps the document and shows a notice`() = flowTest { vm ->
+        repository.statuses = PospResult.Success(listOf(record("PROFILE", "Yes")))
+        vm.loadStatuses(); runCurrent()
+        vm.onListAction(PospDocsAction.OnStepClick(PospDocStep.SELF_PHOTO)); runCurrent()
+        repository.remove = failed
+        vm.onPhotoAction(PospDocsAction.OnRemoveDocClick); runCurrent()
+        assertNotNull(vm.photo.value.notice)
+        assertEquals("https://files.example/PROFILE.jpg", vm.photo.value.docUrl)
     }
 
     private fun text(field: PospField, value: String) = PospDocsAction.OnTextChange(field, value)
@@ -265,7 +297,8 @@ class PospDocsViewModelTest {
         marital: PospMaritalStatus? = PospMaritalStatus.MARRIED,
     ) = PospSavedDetails(dob, nominee, marital, true, true, "27ABCPX1234Z1Z5", partner, "1 OLD STREET", "", "", pincode)
 
-    private fun rejected(type: String, remark: String) = PospDocumentRecord(type, "A-Reject", "Yes", remark, true)
+    private fun rejected(type: String, remark: String) =
+        PospDocumentRecord(type, "A-Reject", "Yes", remark, "https://files.example/$type.jpg")
     private val allSent = listOf("PROFILE", "QUALIFICATION", "PAN", "ADDRESS_PROOF", "POSP_ACC_DOC").map { record(it, "Yes") }
     private fun PospDocsViewModel.status(step: PospDocStep) = list.value.items.first { it.step == step }.status
 
@@ -536,8 +569,10 @@ class FakePospDocumentsRepository : PospDocumentsRepository {
     var lastProfile: PospProfileDetails? = null
 
     var saved: PospResult<PospSavedDetails?> = PospResult.Success(null)
+    var remove: PospResult<Unit> = PospResult.Success(Unit)
 
     override suspend fun getSavedDetails() = saved.also { calls += "details" }
+    override suspend fun removeDocument(docType: PospDocType) = remove.also { calls += "remove $docType" }
     override suspend fun getDocumentStatuses() = statuses.also { calls += "statuses" }
     override suspend fun sendOtp(email: String) = PospResult.Success(Unit).also { calls += "sendOtp $email" }
     override suspend fun resendOtp(email: String) = PospResult.Success(Unit).also { calls += "resendOtp" }

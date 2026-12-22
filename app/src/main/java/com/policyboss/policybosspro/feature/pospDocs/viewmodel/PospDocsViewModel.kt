@@ -9,7 +9,9 @@ import com.policyboss.policybosspro.core.repository.posp.PospDocStepsLoader
 import com.policyboss.policybosspro.core.repository.posp.PospDocumentsRepository
 import com.policyboss.policybosspro.feature.pospDocs.data.PospFileReader
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospBankBranch
+import com.policyboss.policybosspro.feature.pospDocs.data.model.PospDocType
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospDocumentUpload
+import com.policyboss.policybosspro.feature.pospDocs.data.model.PospOnboardingMapper
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospFile
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospPanCard
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospPanDetails
@@ -101,6 +103,13 @@ class PospDocsViewModel @Inject constructor(
     private var saved: PospSavedDetails? = null
     private var listErrorKind: ErrorKind? = null
 
+    /**
+     * Once the whole documentation is finalised (verified/approved on the server), a submitted
+     * document can no longer be viewed, downloaded or removed from its step.
+     * TODO(KYC): set from the server's overall approval flag once that call lands; false means editable.
+     */
+    private val isLocked = false
+
     /** The one submit in progress; going back cancels it. */
     private var submitJob: Job? = null
     private var resendTimerJob: Job? = null
@@ -173,7 +182,9 @@ class PospDocsViewModel @Inject constructor(
     private fun openStep(step: PospDocStep) {
         _list.update { it.copy(notice = null) }
         when {
-            isDone(step) -> send(PospDocsEvent.ShowMessage(PospDocsMessages.ALREADY_SUBMITTED))
+            // Once the whole set is finalised the documents lock; until then a done step reopens
+            // so the user can view, download or remove it (see manage mode on the step screen).
+            isDone(step) && isLocked -> send(PospDocsEvent.ShowMessage(PospDocsMessages.ALREADY_SUBMITTED))
             // Both are saved together, so the nominee has to be filled in first
             step == PospDocStep.OTHER_DETAILS && !isNomineeReady() -> {
                 send(PospDocsEvent.ShowMessage(PospDocsMessages.NOMINEE_FIRST))
@@ -198,14 +209,14 @@ class PospDocsViewModel @Inject constructor(
         val item = _list.value.items.first { it.step == step }
         val notice = item.takeIf { it.status == PospDocStatus.REJECTED }?.let { PospDocsMessages.sendAgain(it.remark) }
         when (step) {
-            PospDocStep.SELF_PHOTO -> _photo.update { it.copy(notice = notice) }
-            PospDocStep.EDUCATION -> _education.update { it.copy(notice = notice) }
-            PospDocStep.PAN -> _pan.update { it.copy(notice = notice) }
+            PospDocStep.SELF_PHOTO -> _photo.update { it.copy(notice = notice, docUrl = item.docUrl) }
+            PospDocStep.EDUCATION -> _education.update { it.copy(notice = notice, docUrl = item.docUrl) }
+            PospDocStep.PAN -> _pan.update { it.copy(notice = notice, docUrl = item.docUrl) }
             PospDocStep.ADDRESS -> {
                 _address.update { it.copy(notice = notice) }
                 saved?.let { prefillAddress(it.line1, it.line2, it.line3, it.pincode) }
             }
-            PospDocStep.BANK -> _bank.update { it.copy(notice = notice) }
+            PospDocStep.BANK -> _bank.update { it.copy(notice = notice, docUrl = item.docUrl) }
             PospDocStep.NOMINEE -> Unit
             PospDocStep.OTHER_DETAILS -> _other.update { state ->
                 val details = saved
@@ -249,6 +260,53 @@ class PospDocsViewModel @Inject constructor(
         }
     }
 
+    // ---- manage an uploaded document (download / remove / re-upload) --------------------------
+
+    /** Opens the uploaded file so the user can view or download it. */
+    private fun downloadDoc(url: String) {
+        if (url.isNotBlank()) send(PospDocsEvent.OpenUrl(url))
+    }
+
+    /** Removes the step's uploaded document, then refreshes so the step can be filled in again. */
+    private fun removeDoc(step: PospDocStep) {
+        val docType = PospOnboardingMapper.docTypeFor(step) ?: return
+        setStepLoading(step, true)
+        submit {
+            when (val result = repository.removeDocument(docType)) {
+                is PospResult.Success -> {
+                    resetStep(step)
+                    loadStatuses()
+                }
+                else -> setStepNotice(step, PospDocsMessages.notice(result))
+            }
+        }
+    }
+
+    private fun setStepLoading(step: PospDocStep, loading: Boolean) = when (step) {
+        PospDocStep.SELF_PHOTO -> _photo.update { it.copy(isLoading = loading) }
+        PospDocStep.EDUCATION -> _education.update { it.copy(isLoading = loading) }
+        PospDocStep.PAN -> _pan.update { it.copy(isLoading = loading) }
+        PospDocStep.BANK -> _bank.update { it.copy(isLoading = loading) }
+        else -> Unit
+    }
+
+    private fun setStepNotice(step: PospDocStep, notice: PospNotice) = when (step) {
+        PospDocStep.SELF_PHOTO -> _photo.update { it.copy(isLoading = false, notice = notice) }
+        PospDocStep.EDUCATION -> _education.update { it.copy(isLoading = false, notice = notice) }
+        PospDocStep.PAN -> _pan.update { it.copy(isLoading = false, notice = notice) }
+        PospDocStep.BANK -> _bank.update { it.copy(isLoading = false, notice = notice) }
+        else -> Unit
+    }
+
+    /** Back to an empty step after a remove, so the user can upload a new file. */
+    private fun resetStep(step: PospDocStep) = when (step) {
+        PospDocStep.SELF_PHOTO -> _photo.value = PospSelfPhotoState()
+        PospDocStep.EDUCATION -> _education.value = PospEducationState()
+        PospDocStep.PAN -> _pan.value = PospPanState()
+        PospDocStep.BANK -> _bank.value = PospBankState()
+        else -> Unit
+    }
+
     // ---- 1 self photo ------------------------------------------------------------------------
 
     fun onPhotoPicked(uri: String) {
@@ -261,6 +319,8 @@ class PospDocsViewModel @Inject constructor(
         when (action) {
             PospDocsAction.OnBackClick -> leaveStep { _photo.update { it.copy(isLoading = false) } }
             PospDocsAction.OnPrimaryClick -> submitPhoto()
+            PospDocsAction.OnDownloadDocClick -> downloadDoc(_photo.value.docUrl)
+            PospDocsAction.OnRemoveDocClick -> removeDoc(PospDocStep.SELF_PHOTO)
             else -> Unit
         }
     }
@@ -318,6 +378,8 @@ class PospDocsViewModel @Inject constructor(
             is PospDocsAction.OnQualificationSelected -> if (!isSubmitting()) {
                 _education.update { it.copy(qualification = action.value, errors = it.errors - PospField.QUALIFICATION) }
             }
+            PospDocsAction.OnDownloadDocClick -> downloadDoc(_education.value.docUrl)
+            PospDocsAction.OnRemoveDocClick -> removeDoc(PospDocStep.EDUCATION)
             else -> Unit
         }
     }
@@ -405,6 +467,8 @@ class PospDocsViewModel @Inject constructor(
             PospDocsAction.OnDismissPanFailure -> if (!isSubmitting()) {
                 _pan.update { it.copy(showManualEntry = false) }
             }
+            PospDocsAction.OnDownloadDocClick -> downloadDoc(_pan.value.docUrl)
+            PospDocsAction.OnRemoveDocClick -> removeDoc(PospDocStep.PAN)
             else -> Unit
         }
     }
@@ -723,6 +787,8 @@ class PospDocsViewModel @Inject constructor(
                 PospVerifyStage.VERIFIED -> submitBank()
             }
             is PospDocsAction.OnTextChange -> if (!isSubmitting()) _bank.update { it.with(action.field, action.value) }
+            PospDocsAction.OnDownloadDocClick -> downloadDoc(_bank.value.docUrl)
+            PospDocsAction.OnRemoveDocClick -> removeDoc(PospDocStep.BANK)
             else -> Unit
         }
     }

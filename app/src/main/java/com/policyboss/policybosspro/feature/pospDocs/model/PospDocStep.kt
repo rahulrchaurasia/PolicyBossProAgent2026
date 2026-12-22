@@ -50,6 +50,8 @@ data class PospDocListItem(
     val status: PospDocStatus = PospDocStatus.NOT_STARTED,
     /** The reviewer's reason when [status] is REJECTED. */
     val remark: String? = null,
+    /** The uploaded file's URL, "" when the step has no document on the server. For download. */
+    val docUrl: String = "",
 )
 
 @Immutable

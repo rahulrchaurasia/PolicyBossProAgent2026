@@ -69,7 +69,10 @@ fun PospPanScreen(
         fileError = state.errors[PospField.PAN_FILE],
         notice = state.notice,
         isPrimaryEnabled = state.fileUri != null,
-        isLoading = state.isLoading
+        isLoading = state.isLoading,
+        docUrl = state.docUrl,
+        onDownloadDoc = { onAction(PospDocsAction.OnDownloadDocClick) },
+        onRemoveDoc = { onAction(PospDocsAction.OnRemoveDocClick) },
     ) {
         if (state.stage != PospVerifyStage.NOT_READ) {
             Spacer(modifier = Modifier.height(8.dp))

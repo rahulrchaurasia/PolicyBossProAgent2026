@@ -1,0 +1,116 @@
+package com.policyboss.policybosspro.feature.pospDocs.ui.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.policyboss.policybosspro.ui.theme.AppColors
+import com.policyboss.policybosspro.ui.theme.PolicyBossTheme
+import com.policyboss.policybosspro.ui.theme.labelMediumSemiBold
+
+/**
+ * Download / Remove for a document that is already on the server, shown on its step screen.
+ * Remove asks to confirm first, because it deletes the upload and the step has to be done again.
+ */
+@Composable
+fun PospUploadedFileActions(
+    fileName: String,
+    onDownload: () -> Unit,
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    var confirmRemove by remember { mutableStateOf(false) }
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = fileName,
+            style = MaterialTheme.typography.labelMediumSemiBold,
+            color = AppColors.TextSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Spacer(Modifier.width(8.dp))
+        DocAction(
+            label = "Download",
+            icon = Icons.Outlined.Download,
+            tint = AppColors.PrimaryBlue,
+            enabled = enabled,
+            onClick = onDownload,
+        )
+        DocAction(
+            label = "Remove",
+            icon = Icons.Outlined.DeleteOutline,
+            tint = AppColors.ErrorRed,
+            enabled = enabled,
+            onClick = { confirmRemove = true },
+        )
+    }
+
+    if (confirmRemove) {
+        PospConfirmDialog(
+            title = "Remove document",
+            message = "You'll need to upload it again before you can submit.",
+            confirmText = "Remove",
+            onConfirm = {
+                confirmRemove = false
+                onRemove()
+            },
+            onDismiss = { confirmRemove = false },
+        )
+    }
+}
+
+@Composable
+private fun DocAction(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tint: Color,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    TextButton(onClick = onClick, enabled = enabled, contentPadding = PaddingValuesSmall) {
+        Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(text = label, style = MaterialTheme.typography.labelMediumSemiBold, color = tint)
+    }
+}
+
+private val PaddingValuesSmall = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+
+@Preview(widthDp = 375)
+@Composable
+private fun PospUploadedFileActionsPreview() {
+    PolicyBossTheme {
+        PospUploadedFileActions(
+            fileName = "Address_Proof_12345.jpg",
+            onDownload = {},
+            onRemove = {},
+            modifier = Modifier.padding(16.dp),
+        )
+    }
+}

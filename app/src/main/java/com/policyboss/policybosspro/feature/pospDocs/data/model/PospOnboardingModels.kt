@@ -25,6 +25,8 @@ enum class PospRejection {
     NOT_READABLE,
     PAN_ALREADY_REGISTERED,
     NOT_VERIFIED,
+    /** remove_documents did not confirm the delete. */
+    NOT_REMOVED,
     BANK_NOT_FOUND,
     PINCODE_NOT_FOUND,
     OTP_NOT_SENT,
@@ -60,8 +62,11 @@ data class PospDocumentRecord(
     val status: String,
     val verifiedByApi: String,
     val remark: String,
-    val hasFile: Boolean,
-)
+    /** The uploaded file's URL, "" when none. Used for download; [hasFile] is derived from it. */
+    val docUrl: String,
+) {
+    val hasFile: Boolean get() = docUrl.isNotEmpty()
+}
 
 // toString() hides personal data, so it can't reach a log or crash report by accident.
 

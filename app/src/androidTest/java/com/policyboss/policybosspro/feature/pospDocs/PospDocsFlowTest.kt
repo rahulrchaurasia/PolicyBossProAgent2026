@@ -217,8 +217,8 @@ class PospDocsFlowTest {
         runBlocking { data.saveUserEmail("a@b.com"); data.saveUserMobile("9000000000"); data.saveUserSsId("101"); data.markPospDetailsSaved() }
         val repository = FakePospDocumentsRepository()
         repository.statuses = PospResult.Success(
-            listOf("PROFILE", "QUALIFICATION", "ADDRESS_PROOF", "POSP_ACC_DOC").map { PospDocumentRecord(it, "Pending", "Yes", "", true) } +
-                PospDocumentRecord("PAN", "A-Reject", "Yes", "The photo is not clear", true)
+            listOf("PROFILE", "QUALIFICATION", "ADDRESS_PROOF", "POSP_ACC_DOC").map { PospDocumentRecord(it, "Pending", "Yes", "", "https://files.example/$it.jpg") } +
+                PospDocumentRecord("PAN", "A-Reject", "Yes", "The photo is not clear", "https://files.example/PAN.jpg")
         )
         val online = object : ConnectivityObserver {
             override val isConnected: Flow<Boolean> = flowOf(true)
@@ -315,6 +315,7 @@ class FakePospDocumentsRepository : PospDocumentsRepository {
 
     override suspend fun getSavedDetails() = saved.also { calls += "details" }
     override suspend fun getDocumentStatuses() = statuses.also { calls += "statuses" }
+    override suspend fun removeDocument(docType: PospDocType) = PospResult.Success(Unit).also { calls += "remove $docType" }
     override suspend fun sendOtp(email: String) = PospResult.Success(Unit).also { calls += "sendOtp $email" }
     override suspend fun resendOtp(email: String) = PospResult.Success(Unit).also { calls += "resendOtp" }
     override suspend fun verifyOtp(otp: String) = this.otp.also { calls += "verifyOtp $otp" }

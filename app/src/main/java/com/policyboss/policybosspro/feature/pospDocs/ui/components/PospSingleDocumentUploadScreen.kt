@@ -37,6 +37,10 @@ fun PospSingleDocumentUploadScreen(
     isPrimaryEnabled: Boolean = true,
     isLoading: Boolean = false,
     onPreviousClick: (() -> Unit)? = null,
+    /** When set, the document is already on the server: show Download / Remove for it. */
+    docUrl: String = "",
+    onDownloadDoc: () -> Unit = {},
+    onRemoveDoc: () -> Unit = {},
     extraContent: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     PospStepScaffold(
@@ -62,6 +66,15 @@ fun PospSingleDocumentUploadScreen(
             isPortrait = isPortrait,
             error = fileError
         )
+        if (docUrl.isNotBlank()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            PospUploadedFileActions(
+                fileName = docUrl.substringAfterLast('/').ifBlank { "Uploaded document" },
+                onDownload = onDownloadDoc,
+                onRemove = onRemoveDoc,
+                enabled = !isLoading,
+            )
+        }
         extraContent?.invoke(this)
         if (fileUri == null && infoTitle != null) {
             Spacer(modifier = Modifier.height(16.dp))

@@ -269,7 +269,7 @@ class PospSetupCardTest {
     fun `home shows the server's documents, keeps them when offline, and never for another user`() = runTest(testDispatcher) {
         val data = createAppDataManager()
         data.saveUserMobile("9876543210")
-        documents.statuses = PospResult.Success(listOf(PospDocumentRecord("PROFILE", "Pending", "Yes", "", true)))
+        documents.statuses = PospResult.Success(listOf(PospDocumentRecord("PROFILE", "Pending", "Yes", "", "https://files.example/PROFILE.jpg")))
         val viewModel = createViewModel(data)
         fun note() = viewModel.uiState.value.pospSetup!!.steps.first { it.type == PospSetupStepType.DOCS_KYC }.note
         viewModel.refreshPospStatus(); advanceUntilIdle()

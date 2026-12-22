@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsAction
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsEvent
@@ -182,14 +184,26 @@ fun PospDocumentsUploadedRoute(viewModel: PospDocsViewModel, onEvent: (PospDocsE
 private fun PospDocsEvents(viewModel: PospDocsViewModel, onEvent: (PospDocsEvent) -> Unit) {
     val snackbar = LocalAppSnackbar.current
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     ObserveAsEvents(viewModel.events) { event ->
-        if (event is PospDocsEvent.ShowMessage) {
-            scope.launch {
+        when (event) {
+            is PospDocsEvent.ShowMessage -> scope.launch {
                 snackbar.currentSnackbarData?.dismiss()
                 snackbar.showSnackbar(event.text)
             }
-        } else {
-            onEvent(event)
+            is PospDocsEvent.OpenUrl -> openDocument(context, event.url) {
+                scope.launch { snackbar.showSnackbar(it) }
+            }
+            else -> onEvent(event)
         }
     }
+}
+
+/** Opens an uploaded document in whatever app can view it; tells the user if nothing can. */
+private fun openDocument(context: android.content.Context, url: String, onError: (String) -> Unit) {
+    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, url.toUri()).apply {
+        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching { context.startActivity(intent) }
+        .onFailure { onError("No app can open this document.") }
 }

@@ -252,6 +252,11 @@ class PospDocumentsRepositoryImpl internal constructor(
         }
     }
 
+    override suspend fun removeDocument(docType: PospDocType) = call(
+        request = { removeDocument(it.ssId, docType.name) },
+        read = { it.orReject(PospRejection.NOT_REMOVED) { } },
+    )
+
     // ---- address, nominee and other details ----------------------------------------------------
 
     override suspend fun saveAddress(address: PospAddressDetails) = call(

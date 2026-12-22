@@ -78,6 +78,7 @@ object PospDocsMessages {
         PospRejection.NOT_READABLE -> "We couldn't read this document. Use a clearer photo."
         PospRejection.PAN_ALREADY_REGISTERED -> "This PAN is already registered."
         PospRejection.NOT_VERIFIED -> "We couldn't verify these details. Check them and try again."
+        PospRejection.NOT_REMOVED -> "We couldn't remove this document. Please try again."
         PospRejection.BANK_NOT_FOUND -> "We couldn't find this bank. Check the IFSC."
         PospRejection.PINCODE_NOT_FOUND -> "We couldn't find this pincode."
         PospRejection.OTP_NOT_SENT -> "We couldn't send the code. Please try again."

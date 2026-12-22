@@ -61,6 +61,7 @@ private fun AppNavigator.handle(event: PospDocsEvent) {
         PospDocsEvent.OpenUploaded -> openFromList(Dest.PospDocsUploaded)
         PospDocsEvent.OpenList -> popBackToRoute(Dest.PospDocList)
         PospDocsEvent.Close -> popBackToRoute(Dest.PospDocsGraph, inclusive = true)
+        is PospDocsEvent.OpenUrl -> Unit // opened by the screen (needs a Context)
         is PospDocsEvent.ShowMessage -> Unit // shown by the screen itself
     }
 }

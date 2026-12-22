@@ -51,6 +51,8 @@ data class PospSelfPhotoState(
     val isLoading: Boolean = false,
     val errors: PospErrors = emptyMap(),
     val notice: PospNotice? = null,
+    /** An already-uploaded file's URL (manage mode); "" when none. */
+    val docUrl: String = "",
 )
 
 @Immutable
@@ -60,6 +62,8 @@ data class PospEducationState(
     val isLoading: Boolean = false,
     val errors: PospErrors = emptyMap(),
     val notice: PospNotice? = null,
+    /** An already-uploaded file's URL (manage mode); "" when none. */
+    val docUrl: String = "",
 )
 
 @Immutable
@@ -77,6 +81,8 @@ data class PospPanState(
     val notice: PospNotice? = null,
     /** Automatic verification failed; show the manual PAN + DOB sheet, as on the website. */
     val showManualEntry: Boolean = false,
+    /** An already-uploaded file's URL (manage mode); "" when none. */
+    val docUrl: String = "",
 ) {
     /** A changed number is no longer verified, and the details fetched for the old one go. */
     fun withPan(value: String): PospPanState =
@@ -145,6 +151,8 @@ data class PospBankState(
     val isLoading: Boolean = false,
     val errors: PospErrors = emptyMap(),
     val notice: PospNotice? = null,
+    /** An already-uploaded file's URL (manage mode); "" when none. */
+    val docUrl: String = "",
 ) {
     fun withAccountNumber(value: String): PospBankState =
         if (value == accountNumber) this else unverified().copy(accountNumber = value)

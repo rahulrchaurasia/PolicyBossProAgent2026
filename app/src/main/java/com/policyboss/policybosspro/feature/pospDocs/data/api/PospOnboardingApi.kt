@@ -27,6 +27,13 @@ interface PospOnboardingApi {
     @GET("${ONBOARDING}get_posp_doc_details")
     suspend fun getSavedDetails(@Query("User_Id") ssId: String): Response<JsonElement>
 
+    /** Removes one uploaded document. GET https://api.policyboss.com:5443/onboarding/remove_documents?User_Id={ssid}&Doc_Type={type} */
+    @GET("${ONBOARDING}remove_documents")
+    suspend fun removeDocument(
+        @Query("User_Id") ssId: String,
+        @Query("Doc_Type") docType: String,
+    ): Response<JsonElement>
+
     /** GET https://api.policyboss.com:5443/generateOTP/{mobile}/{email}/EduApp/515/EduApp */
     @GET("${HOST}generateOTP/{mobile}/{email}/EduApp/515/EduApp")
     suspend fun generateOtp(@Path("mobile") mobile: String, @Path("email") email: String): Response<JsonElement>
