@@ -498,7 +498,9 @@ class PospDocsViewModel @Inject constructor(
                 // As on the website, the user can go on by typing the number
                 result == PospResult.Rejected(PospRejection.NOT_READABLE) ->
                     _pan.update { it.copy(isLoading = false, stage = PospVerifyStage.READ, notice = PospDocsMessages.PAN_NOT_READ) }
-                else -> showPanFailure(result)
+                // The server couldn't get the PAN from the image: show the reason on the card and open
+                // the manual PAN + DOB sheet straight away, so the user isn't stuck re-fetching to reach it.
+                else -> offerManualPanEntry(result)
             }
         }
     }
@@ -512,9 +514,9 @@ class PospDocsViewModel @Inject constructor(
         submit {
             _pan.update { it.copy(isLoading = true, errors = emptyMap(), notice = null) }
             val available = repository.checkPanAvailable(number)
-            if (available !is PospResult.Success) return@submit onPanVerifyFailed(available)
+            if (available !is PospResult.Success) return@submit offerManualPanEntry(available)
             val result = repository.verifyPan(number)
-            if (result !is PospResult.Success) return@submit onPanVerifyFailed(result)
+            if (result !is PospResult.Success) return@submit offerManualPanEntry(result)
             val details = result.data
             panDetails = details
             val current = _pan.value
@@ -552,19 +554,22 @@ class PospDocsViewModel @Inject constructor(
     }
 
     /**
-     * Automatic verification could not confirm the PAN. A PAN already registered to someone else is a
-     * hard stop; anything else (service down, not matched) opens the manual PAN + DOB sheet, from which
-     * the user submits the card for manual verification — as on the website.
+     * The server could not read or verify the PAN. Show the reason on the card AND open the manual
+     * PAN + DOB sheet on the spot, so the user can either submit the card for back-office verification
+     * or close the sheet and retry — as on the website. A PAN already registered to someone else is a
+     * hard stop (card message only, no sheet); a bad file is reported under the upload box.
      */
-    private fun onPanVerifyFailed(result: PospResult<*>) {
+    private fun offerManualPanEntry(result: PospResult<*>) {
         fileError(result)?.let { return showPanFileError(it) }
         if ((result as? PospResult.Rejected)?.reason == PospRejection.PAN_ALREADY_REGISTERED) {
-            _pan.update { it.copy(isLoading = false, notice = PospDocsMessages.PAN_ALREADY_REGISTERED) }
+            _pan.update { it.copy(isLoading = false, showManualEntry = false, notice = PospDocsMessages.PAN_ALREADY_REGISTERED) }
             return
         }
-        _pan.update {
-            it.copy(isLoading = false, showManualEntry = true, notice = PospDocsMessages.PAN_NOT_VERIFIED)
+        val notice = when ((result as? PospResult.Rejected)?.reason) {
+            PospRejection.NOT_VERIFIED -> PospDocsMessages.PAN_NOT_VERIFIED
+            else -> PospDocsMessages.notice(result)
         }
+        _pan.update { it.copy(isLoading = false, showManualEntry = true, notice = notice) }
     }
 
     /** Manual submit from the failure sheet: PAN + DOB only, uploaded as pending for the back office. */

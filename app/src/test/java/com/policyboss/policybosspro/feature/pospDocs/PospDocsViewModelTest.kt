@@ -432,6 +432,14 @@ class PospDocsViewModelTest {
         assertTrue("nothing is uploaded until the user submits manually", repository.calls.none { it.startsWith("log") })
     }
 
+    @Test fun `a pan the server can't read opens manual entry on the spot`() = flowTest { vm ->
+        repository.panCard = failed            // the server couldn't get the PAN from the image
+        vm.onPanFilePicked("p"); panTo(vm); runCurrent()
+        assertTrue("the manual sheet opens straight away", vm.pan.value.showManualEntry)
+        assertNotNull("and the reason shows on the card", vm.pan.value.notice)
+        assertTrue("nothing uploads yet", repository.calls.none { it.startsWith("log") })
+    }
+
     @Test fun `manual pan submit uploads as pending and advances`() = flowTest { vm ->
         repository.panCard = PospResult.Rejected(PospRejection.NOT_READABLE)
         repository.panDetails = PospResult.Rejected(PospRejection.NOT_VERIFIED)   // auto verify fails
