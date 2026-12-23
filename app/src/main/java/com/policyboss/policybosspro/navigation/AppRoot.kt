@@ -46,6 +46,9 @@ import com.policyboss.policybosspro.ui.components.offline.ConnectivityBanner
 import com.policyboss.policybosspro.ui.components.offline.ConnectivityBannerState
 import com.policyboss.policybosspro.ui.components.offline.LocalStatusBarCoveredByBanner
 import com.policyboss.policybosspro.ui.components.offline.rememberConnectivityBannerState
+import androidx.compose.material3.Snackbar
+import com.policyboss.policybosspro.ui.components.snackBar.BrandedSnackbar
+import com.policyboss.policybosspro.ui.components.snackBar.BrandedSnackbarVisuals
 import com.policyboss.policybosspro.ui.components.snackBar.LocalAppSnackbar
 import com.policyboss.policybosspro.utils.extension.clearFocusOnTap
 import kotlin.system.exitProcess
@@ -275,7 +278,14 @@ fun AppRoot(
                     .clearFocusOnTap(),
 
                 // 🚀 FIX: You must mount the SnackbarHost here!
-                snackbarHost = { SnackbarHost(hostState = appSnackbarHostState) },
+                snackbarHost = {
+                    SnackbarHost(hostState = appSnackbarHostState) { data ->
+                        when (val visuals = data.visuals) {
+                            is BrandedSnackbarVisuals -> BrandedSnackbar(visuals, onActionClick = data::performAction)
+                            else -> Snackbar(data)
+                        }
+                    }
+                },
 
                 bottomBar = {
                     if (shouldShowBottomBar) {

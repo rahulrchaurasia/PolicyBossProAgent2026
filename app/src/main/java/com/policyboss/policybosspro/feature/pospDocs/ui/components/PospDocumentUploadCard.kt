@@ -65,9 +65,13 @@ fun PospUploadBox(
     height: Dp = 190.dp,
     isPortrait: Boolean = false,
     error: String? = null,
+    /** A document already on the server (manage mode). Previewed when no new local file is picked. */
+    existingDocUrl: String = "",
 ) {
+    // A freshly picked local file wins; otherwise preview the one already on the server.
+    val previewUri = fileUri ?: existingDocUrl.ifBlank { null }
     Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (fileUri == null) {
+        if (previewUri == null) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -95,8 +99,10 @@ fun PospUploadBox(
                 )
             }
         } else {
-            val isPdf = rememberIsPdf(fileUri)
-            PospFilePreview(fileUri, isPdf, height, isPortrait, description)
+            // For a local file the resolver tells us the type; for a server URL use its extension.
+            val isPdf = if (fileUri != null) rememberIsPdf(fileUri)
+            else previewUri.substringBefore('?').endsWith(".pdf", ignoreCase = true)
+            PospFilePreview(previewUri, isPdf, height, isPortrait, description)
             Row(
                 modifier = Modifier
                     .heightIn(min = 48.dp)
@@ -162,7 +168,7 @@ private fun PospFilePreview(
                 tint = AppColors.TextPlaceholder
             )
             else -> AsyncImage(
-                model = fileUri,
+                model = pospDocImageRequest(fileUri),
                 contentDescription = description,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = if (isPortrait) ContentScale.Crop else ContentScale.Fit

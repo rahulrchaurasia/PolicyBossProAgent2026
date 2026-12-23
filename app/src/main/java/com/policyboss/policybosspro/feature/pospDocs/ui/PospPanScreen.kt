@@ -5,29 +5,38 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStep
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsAction
+import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsMessages
 import com.policyboss.policybosspro.feature.pospDocs.model.PospField
 import com.policyboss.policybosspro.feature.pospDocs.model.PospNotice
 import com.policyboss.policybosspro.feature.pospDocs.model.PospPanState
 import com.policyboss.policybosspro.feature.pospDocs.model.PospVerifyStage
 import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospDateField
+import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospNoticeBanner
 import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospPanField
 import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospSingleDocumentUploadScreen
 import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospTextField
 import com.policyboss.policybosspro.feature.pospDocs.util.PospDocValidator
 import com.policyboss.policybosspro.ui.components.button.PrimaryCTAButton
 import com.policyboss.policybosspro.ui.components.datePicker.DateConstraint
+import com.policyboss.policybosspro.ui.components.dialog.AppWarningPopup
 import com.policyboss.policybosspro.ui.theme.AppColors
 import com.policyboss.policybosspro.ui.theme.PolicyBossTheme
 import com.policyboss.policybosspro.ui.theme.bodyMediumNormal
@@ -70,7 +79,7 @@ fun PospPanScreen(
         notice = state.notice,
         isPrimaryEnabled = state.fileUri != null,
         isLoading = state.isLoading,
-        docUrl = state.docUrl,
+        docUrl = state.previewUrl,
         onDownloadDoc = { onAction(PospDocsAction.OnDownloadDocClick) },
         onRemoveDoc = { onAction(PospDocsAction.OnRemoveDocClick) },
     ) {
@@ -107,9 +116,18 @@ fun PospPanScreen(
             )
         }
     }
-    // Automatic verification failed: collect PAN + DOB manually and submit for back-office verification.
+    // The card couldn't be read or verified: collect PAN + DOB manually, then check them again.
     if (state.showManualEntry) {
         PospPanFailureSheet(state = state, onAction = onAction)
+    }
+    // After the sheet, so it shows on top of it
+    if (state.duplicatePan.isNotEmpty()) {
+        AppWarningPopup(
+            title = PospDocsMessages.PAN_EXISTS_TITLE,
+            message = PospDocsMessages.panExists(state.duplicatePan),
+            onDismiss = { onAction(PospDocsAction.OnDismissDuplicatePan) },
+            confirmLabel = "OK",
+        )
     }
 }
 
@@ -119,30 +137,40 @@ private fun PospPanFailureSheet(
     state: PospPanState,
     onAction: (PospDocsAction) -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val isLoading by rememberUpdatedState(state.isLoading)
+    // Stays open while submitting: the answer shows here
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { it != SheetValue.Hidden || !isLoading },
+    )
     ModalBottomSheet(
         onDismissRequest = { onAction(PospDocsAction.OnDismissPanFailure) },
         sheetState = sheetState,
         containerColor = AppColors.Surface,
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !state.isLoading),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
         ) {
             Text(
-                text = "PAN verification failed",
+                text = state.manualTitle,
                 style = MaterialTheme.typography.titleMediumBold,
                 color = AppColors.TextPrimary,
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "We couldn't verify your PAN automatically. Enter your PAN number and date of " +
-                    "birth to submit it for manual verification.",
+                text = "Enter your PAN number and date of birth to continue.",
                 style = MaterialTheme.typography.bodyMediumNormal,
                 color = AppColors.TextSecondary,
             )
+            if (state.manualNotice != null) {
+                Spacer(modifier = Modifier.height(16.dp))
+                PospNoticeBanner(state.manualNotice)
+            }
             Spacer(modifier = Modifier.height(20.dp))
             PospPanField(
                 value = state.pan,
@@ -160,7 +188,7 @@ private fun PospPanFailureSheet(
             )
             Spacer(modifier = Modifier.height(24.dp))
             PrimaryCTAButton(
-                text = if (state.isLoading) "Please wait" else "Submit for verification",
+                text = if (state.isLoading) "Please wait" else "Submit",
                 onClick = { onAction(PospDocsAction.OnManualPanSubmit) },
                 enabled = !state.isLoading,
                 showArrow = false,
@@ -224,4 +252,18 @@ private fun PospPanFailedPreview() {
             {}
         )
     }
+}
+
+@Preview(name = "Manual entry", widthDp = 375, heightDp = 900)
+@Composable
+private fun PospPanManualPreview() {
+    PolicyBossTheme {
+        PospPanScreen(previewRead.copy(showManualEntry = true, manualTitle = PospDocsMessages.PAN_NOT_READ.title), {})
+    }
+}
+
+@Preview(name = "PAN already exists", widthDp = 375, heightDp = 900)
+@Composable
+private fun PospPanDuplicatePreview() {
+    PolicyBossTheme { PospPanScreen(previewRead.copy(duplicatePan = previewRead.pan), {}) }
 }

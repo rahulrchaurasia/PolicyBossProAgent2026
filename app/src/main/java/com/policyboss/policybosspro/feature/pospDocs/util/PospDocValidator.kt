@@ -136,12 +136,12 @@ object PospDocValidator {
     // ---- whole steps -------------------------------------------------------------------------
 
     fun education(state: PospEducationState): PospErrors = errorsOf(
-        PospField.EDUCATION_FILE to requiredFile(state.fileUri, "Upload your education certificate."),
+        PospField.EDUCATION_FILE to requiredFile(state.fileUri, "Upload your education certificate.", state.docUrl),
         PospField.QUALIFICATION to ("Select your qualification.".takeIf { state.qualification == null }),
     )
 
     fun panDetails(state: PospPanState): PospErrors = errorsOf(
-        PospField.PAN_FILE to requiredFile(state.fileUri, "Upload your PAN card."),
+        PospField.PAN_FILE to requiredFile(state.fileUri, "Upload your PAN card.", state.docUrl),
         PospField.PAN_NUMBER to pan(state.pan),
         PospField.PAN_NAME to ("Enter the name on your PAN.".takeIf { state.name.isBlank() }),
         PospField.PAN_DOB to adultDob(state.dob),
@@ -149,7 +149,7 @@ object PospDocValidator {
 
     /** Manual submit after verification failed: PAN + DOB only, as the website asks (name is not collected). */
     fun panManual(state: PospPanState): PospErrors = errorsOf(
-        PospField.PAN_FILE to requiredFile(state.fileUri, "Upload your PAN card."),
+        PospField.PAN_FILE to requiredFile(state.fileUri, "Upload your PAN card.", state.docUrl),
         PospField.PAN_NUMBER to pan(state.pan),
         PospField.PAN_DOB to adultDob(state.dob),
     )
@@ -168,7 +168,7 @@ object PospDocValidator {
     )
 
     fun bankDetails(state: PospBankState): PospErrors = errorsOf(
-        PospField.CHEQUE to requiredFile(state.fileUri, "Upload a cancelled cheque."),
+        PospField.CHEQUE to requiredFile(state.fileUri, "Upload a cancelled cheque.", state.docUrl),
         PospField.ACCOUNT_NUMBER to accountNumber(state.accountNumber),
         PospField.IFSC to ifsc(state.ifsc),
         PospField.BANK_NAME to ("Enter the bank name.".takeIf { state.bankName.isBlank() }),
@@ -199,7 +199,10 @@ object PospDocValidator {
         PospField.CONSENT to ("Please give your consent to continue.".takeIf { !state.hasConsent }),
     )
 
-    private fun requiredFile(uri: String?, message: String): String? = message.takeIf { uri.isNullOrBlank() }
+    // A file is required unless the user has a local one picked, or one is already on the server
+    // (manage mode: [docUrl] is set and the step just needs to proceed, not re-upload).
+    private fun requiredFile(uri: String?, message: String, docUrl: String = ""): String? =
+        message.takeIf { uri.isNullOrBlank() && docUrl.isBlank() }
 
     private fun errorsOf(vararg checks: Pair<PospField, String?>): PospErrors =
         checks.mapNotNull { (field, error) -> error?.let { field to it } }.toMap()

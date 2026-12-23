@@ -56,27 +56,30 @@ fun PospSingleDocumentUploadScreen(
         onPreviousClick = onPreviousClick,
         belowCard = notice?.let { { PospNoticeBanner(it) } }
     ) {
+        val hasPreview = fileUri != null || docUrl.isNotBlank()
         PospUploadBox(
             fileUri = fileUri,
             onPickClick = onPickClick,
             iconRes = iconRes,
             emptyText = emptyText,
             description = title,
-            height = if (isPortrait && fileUri != null) 230.dp else 190.dp,
+            height = if (isPortrait && hasPreview) 230.dp else 190.dp,
             isPortrait = isPortrait,
-            error = fileError
+            error = fileError,
+            existingDocUrl = docUrl,
         )
-        if (docUrl.isNotBlank()) {
+        // Show Download / Remove only for the document already on the server, not a just-picked file.
+        if (docUrl.isNotBlank() && fileUri == null) {
             Spacer(modifier = Modifier.height(8.dp))
             PospUploadedFileActions(
-                fileName = docUrl.substringAfterLast('/').ifBlank { "Uploaded document" },
+                fileName = title,
                 onDownload = onDownloadDoc,
                 onRemove = onRemoveDoc,
                 enabled = !isLoading,
             )
         }
         extraContent?.invoke(this)
-        if (fileUri == null && infoTitle != null) {
+        if (!hasPreview && infoTitle != null) {
             Spacer(modifier = Modifier.height(16.dp))
             PospIrdaiInfoBox(title = infoTitle, items = infoItems)
         }

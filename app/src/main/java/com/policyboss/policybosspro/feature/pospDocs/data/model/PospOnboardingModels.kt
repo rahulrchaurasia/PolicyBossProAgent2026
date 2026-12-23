@@ -53,7 +53,7 @@ enum class PospDocType {
     PROFILE, QUALIFICATION, PAN, ADDRESS_PROOF, ADDRESS_PROOF_BACK, POSP_ACC_DOC, GST_CERTIFICATE,
 }
 
-/** [NA] for documents that no API checks (education, address proof, GST). */
+/** [NA] when the back office has to check it: education, address proof, GST, and a PAN typed by hand. */
 enum class PospVerifiedByApi(val value: String) { YES("Yes"), NO("No"), NA("NA") }
 
 /** One entry of the server's document log. */

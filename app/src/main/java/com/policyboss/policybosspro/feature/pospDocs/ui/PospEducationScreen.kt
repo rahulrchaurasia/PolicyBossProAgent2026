@@ -29,7 +29,8 @@ fun PospEducationScreen(
         title = step.title,
         subtitle = step.subtitle,
         fileUri = state.fileUri,
-        primaryText = "Submit",
+        // Unchanged document already on the server: the button just moves on.
+        primaryText = if (state.fileUri == null && state.docUrl.isNotBlank()) "Continue" else "Submit",
         onPickClick = { onAction(PospDocsAction.OnPickFileClick(PospField.EDUCATION_FILE)) },
         onPrimaryClick = { onAction(PospDocsAction.OnPrimaryClick) },
         onBackClick = { onAction(PospDocsAction.OnBackClick) },
@@ -43,7 +44,7 @@ fun PospEducationScreen(
         fileError = state.errors[PospField.EDUCATION_FILE],
         notice = state.notice,
         isLoading = state.isLoading,
-        docUrl = state.docUrl,
+        docUrl = state.previewUrl,
         onDownloadDoc = { onAction(PospDocsAction.OnDownloadDocClick) },
         onRemoveDoc = { onAction(PospDocsAction.OnRemoveDocClick) },
     ) {

@@ -1,6 +1,8 @@
 package com.policyboss.policybosspro.feature.pospDocs.ui.components
 
 import android.Manifest
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -13,6 +15,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.policyboss.policybosspro.feature.pospDocs.ui.crop.PospCropContract
+import com.policyboss.policybosspro.feature.pospDocs.ui.crop.PospCropRequest
 import com.policyboss.policybosspro.ui.components.bottomSheet.UploadBottomSheet
 import com.policyboss.policybosspro.utils.createTempPictureUri
 import com.policyboss.policybosspro.utils.extension.findActivity
@@ -33,6 +37,9 @@ class PospDocumentPickerState internal constructor(
 
 /**
  * @param imagesOnly true for the self photo: offers Camera and Gallery only, so no PDF can be picked.
+ * @param frontCamera true for the self photo, so the camera opens on the front lens (a best-effort hint
+ *        the OEM camera may ignore).
+ * @param squareCrop true for the self photo: the crop area stays square.
  */
 @Composable
 fun rememberPospDocumentPicker(
@@ -41,6 +48,8 @@ fun rememberPospDocumentPicker(
     onCameraPermissionPermanentlyDenied: () -> Unit = {},
     allowedFileMimeTypes: Array<String> = arrayOf("image/*", "application/pdf"),
     imagesOnly: Boolean = false,
+    frontCamera: Boolean = false,
+    squareCrop: Boolean = false,
 ): PospDocumentPickerState {
     val context = LocalContext.current
     val activity = context.findActivity()
@@ -49,10 +58,23 @@ fun rememberPospDocumentPicker(
     // Saved, so the photo is not lost if Android closes the app while the camera is open.
     var tempCameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
 
+    // The full camera photo is no longer needed once it is cropped or given up.
+    fun deleteCameraPhoto() {
+        tempCameraUri?.let { uri -> runCatching { context.contentResolver.delete(uri, null, null) } }
+        tempCameraUri = null
+    }
+
+    // Every picked/captured image goes through our crop screen, which also turns it upright. PDFs skip this.
+    val cropLauncher = rememberLauncherForActivityResult(PospCropContract()) { cropped ->
+        deleteCameraPhoto()
+        cropped?.let(onDocumentSelected)
+    }
+    fun crop(uri: Uri) = cropLauncher.launch(PospCropRequest(uri, isSquare = squareCrop))
+
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
-        uri?.let(onDocumentSelected)
+        uri?.let(::crop)
     }
 
     val fileLauncher = rememberLauncherForActivityResult(
@@ -62,10 +84,12 @@ fun rememberPospDocumentPicker(
     }
 
     val cameraLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.TakePicture()
+        contract = TakePictureWithFacing(frontCamera)
     ) { success ->
         if (success) {
-            tempCameraUri?.let(onDocumentSelected)
+            tempCameraUri?.let(::crop)
+        } else {
+            deleteCameraPhoto()
         }
     }
 
@@ -118,11 +142,26 @@ fun rememberPospDocumentPicker(
 
 private enum class CameraDialog { RATIONALE, SETTINGS }
 
+/**
+ * [ActivityResultContracts.TakePicture] that asks the OEM camera to open on the front lens for the self
+ * photo. These extras are only a hint — some camera apps honour them, others ignore them.
+ */
+private class TakePictureWithFacing(private val front: Boolean) : ActivityResultContracts.TakePicture() {
+    override fun createIntent(context: Context, input: Uri): Intent =
+        super.createIntent(context, input).apply {
+            putExtra("android.intent.extras.CAMERA_FACING", if (front) 1 else 0)
+            putExtra("android.intent.extras.LENS_FACING_FRONT", if (front) 1 else 0)
+            putExtra("android.intent.extra.USE_FRONT_CAMERA", front)
+        }
+}
+
 /** [rememberPospDocumentPicker] with the dialogs for a denied camera permission. */
 @Composable
 fun rememberPospDocumentPickerWithPermission(
     onDocumentSelected: (Uri) -> Unit,
     imagesOnly: Boolean = false,
+    frontCamera: Boolean = false,
+    squareCrop: Boolean = false,
 ): PospDocumentPickerState {
     val context = LocalContext.current
     var dialog by rememberSaveable { mutableStateOf<CameraDialog?>(null) }
@@ -130,7 +169,9 @@ fun rememberPospDocumentPickerWithPermission(
         onDocumentSelected = onDocumentSelected,
         onCameraPermissionRationale = { dialog = CameraDialog.RATIONALE },
         onCameraPermissionPermanentlyDenied = { dialog = CameraDialog.SETTINGS },
-        imagesOnly = imagesOnly
+        imagesOnly = imagesOnly,
+        frontCamera = frontCamera,
+        squareCrop = squareCrop,
     )
     when (dialog) {
         CameraDialog.RATIONALE -> PermissionRationaleDialog(

@@ -51,7 +51,7 @@ fun PospBankScreen(
         notice = state.notice,
         isPrimaryEnabled = state.fileUri != null,
         isLoading = state.isLoading,
-        docUrl = state.docUrl,
+        docUrl = state.previewUrl,
         onDownloadDoc = { onAction(PospDocsAction.OnDownloadDocClick) },
         onRemoveDoc = { onAction(PospDocsAction.OnRemoveDocClick) },
     ) {

@@ -1,7 +1,22 @@
 package com.policyboss.policybosspro.feature.pospDocs.ui
 
+import android.Manifest
+import android.app.DownloadManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Environment
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,6 +32,7 @@ import com.policyboss.policybosspro.feature.pospDocs.model.PospField
 import com.policyboss.policybosspro.feature.pospDocs.ui.components.rememberPospDocumentPickerWithPermission
 import com.policyboss.policybosspro.feature.pospDocs.viewmodel.PospDocsViewModel
 import com.policyboss.policybosspro.ui.ObserveAsEvents
+import com.policyboss.policybosspro.ui.components.snackBar.BrandedSnackbarVisuals
 import com.policyboss.policybosspro.ui.components.snackBar.LocalAppSnackbar
 import kotlinx.coroutines.launch
 
@@ -44,7 +60,9 @@ fun PospSelfPhotoRoute(viewModel: PospDocsViewModel, onEvent: (PospDocsEvent) ->
     val state by viewModel.photo.collectAsStateWithLifecycle()
     val picker = rememberPospDocumentPickerWithPermission(
         onDocumentSelected = { viewModel.onPhotoPicked(it.toString()) },
-        imagesOnly = true
+        imagesOnly = true,
+        frontCamera = true,
+        squareCrop = true,
     )
     BackHandler { viewModel.onPhotoAction(PospDocsAction.OnBackClick) }
     PospDocsEvents(viewModel, onEvent)
@@ -184,26 +202,118 @@ fun PospDocumentsUploadedRoute(viewModel: PospDocsViewModel, onEvent: (PospDocsE
 private fun PospDocsEvents(viewModel: PospDocsViewModel, onEvent: (PospDocsEvent) -> Unit) {
     val snackbar = LocalAppSnackbar.current
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
+    val showMessage: (String) -> Unit = { text ->
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar(text)
+        }
+    }
+    val download = rememberPospDownloader(snackbar, scope)
     ObserveAsEvents(viewModel.events) { event ->
         when (event) {
-            is PospDocsEvent.ShowMessage -> scope.launch {
-                snackbar.currentSnackbarData?.dismiss()
-                snackbar.showSnackbar(event.text)
-            }
-            is PospDocsEvent.OpenUrl -> openDocument(context, event.url) {
-                scope.launch { snackbar.showSnackbar(it) }
-            }
+            is PospDocsEvent.ShowMessage -> showMessage(event.text)
+            is PospDocsEvent.DownloadUrl -> download(event.url, event.fileName)
             else -> onEvent(event)
         }
     }
 }
 
-/** Opens an uploaded document in whatever app can view it; tells the user if nothing can. */
-private fun openDocument(context: android.content.Context, url: String, onError: (String) -> Unit) {
-    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, url.toUri()).apply {
-        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+/**
+ * Saves a document to the public Downloads folder with [DownloadManager], then offers to open it.
+ * On Android 10+ this needs no permission; below that it asks for WRITE_EXTERNAL_STORAGE first
+ * (declared maxSdkVersion=28), so older devices can save too. Returns a `(url, fileName) -> Unit`.
+ */
+@Composable
+private fun rememberPospDownloader(
+    snackbar: SnackbarHostState,
+    scope: CoroutineScope,
+): (String, String) -> Unit {
+    val context = LocalContext.current
+    var pending by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val start: (String, String) -> Unit = { url, fileName ->
+        scope.launch { downloadAndOfferToOpen(context, snackbar, url, fileName) }
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val job = pending
+        pending = null
+        when {
+            job == null -> Unit
+            granted -> start(job.first, job.second)
+            else -> scope.launch { snackbar.showSnackbar("Allow storage access to save the file.") }
+        }
+    }
+    return remember(context) {
+        { url, fileName ->
+            val needsPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+                PackageManager.PERMISSION_GRANTED
+            if (needsPermission) {
+                pending = url to fileName
+                permission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            } else {
+                start(url, fileName)
+            }
+        }
+    }
+}
+
+/** Enqueues the save, waits for it to finish, then shows a snackbar whose action opens the file. */
+private suspend fun downloadAndOfferToOpen(
+    context: Context,
+    snackbar: SnackbarHostState,
+    url: String,
+    fileName: String,
+) {
+    val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+    val id = runCatching {
+        manager.enqueue(
+            DownloadManager.Request(url.toUri())
+                .setTitle(fileName)
+                .setMimeType(mimeTypeFor(fileName))
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName),
+        )
+    }.getOrNull()
+    if (id == null) {
+        snackbar.showSnackbar("Couldn't start the download.")
+        return
+    }
+    snackbar.currentSnackbarData?.dismiss()
+    // Wait for the system to finish writing the file (cap the wait at ~60s so we never hang).
+    var status = manager.downloadStatus(id)
+    var tries = 0
+    while (status != DownloadManager.STATUS_SUCCESSFUL && status != DownloadManager.STATUS_FAILED && tries < 80) {
+        delay(750)
+        status = manager.downloadStatus(id)
+        tries++
+    }
+    when (status) {
+        DownloadManager.STATUS_SUCCESSFUL -> {
+            val result = snackbar.showSnackbar(BrandedSnackbarVisuals("Saved to Downloads", actionLabel = "Open"))
+            if (result == SnackbarResult.ActionPerformed) openDownloadedFile(context, manager, id, fileName)
+        }
+        DownloadManager.STATUS_FAILED -> snackbar.showSnackbar("Download failed.")
+        else -> snackbar.showSnackbar("Saving to Downloads…")
+    }
+}
+
+private fun DownloadManager.downloadStatus(id: Long): Int =
+    query(DownloadManager.Query().setFilterById(id))?.use { cursor ->
+        if (cursor.moveToFirst()) cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+        else DownloadManager.STATUS_FAILED
+    } ?: DownloadManager.STATUS_FAILED
+
+private fun openDownloadedFile(context: Context, manager: DownloadManager, id: Long, fileName: String) {
+    val uri = manager.getUriForDownloadedFile(id) ?: return
+    val intent = Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(uri, mimeTypeFor(fileName))
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     runCatching { context.startActivity(intent) }
-        .onFailure { onError("No app can open this document.") }
+}
+
+private fun mimeTypeFor(fileName: String): String = when (fileName.substringAfterLast('.', "").lowercase()) {
+    "pdf" -> "application/pdf"
+    "png" -> "image/png"
+    else -> "image/jpeg"
 }

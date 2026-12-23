@@ -21,9 +21,15 @@ object PospDocsMessages {
 
     val PAN_NOT_READ = PospNotice(
         title = "We couldn't read your PAN card",
-        message = "Type the number below, or retake the image.",
+        message = "Enter your PAN details, or retake the image.",
         isError = false,
     )
+
+    const val PAN_EXISTS_TITLE = "PAN already exists"
+
+    /** Never says whose account it is. */
+    fun panExists(pan: String) =
+        "$pan is already registered with another account. Check the number or contact support."
 
     val PAN_ALREADY_REGISTERED = PospNotice(
         title = "PAN already registered",

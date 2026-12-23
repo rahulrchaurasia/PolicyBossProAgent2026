@@ -34,10 +34,16 @@ fun PospSelfPhotoScreen(
         title = "${step.title}*",
         subtitle = step.subtitle,
         fileUri = state.photoUri,
-        primaryText = if (state.photoUri == null) "Take selfie" else "Submit",
+        primaryText = when {
+            state.photoUri != null -> "Submit"
+            // Unchanged photo already on the server: the button just moves on.
+            state.docUrl.isNotBlank() -> "Continue"
+            else -> "Take selfie"
+        },
         onPickClick = pickPhoto,
         onPrimaryClick = {
-            if (state.photoUri == null) pickPhoto() else onAction(PospDocsAction.OnPrimaryClick)
+            // No photo yet and none on the server: open the camera. Otherwise submit / move on.
+            if (state.photoUri == null && state.docUrl.isBlank()) pickPhoto() else onAction(PospDocsAction.OnPrimaryClick)
         },
         onBackClick = { onAction(PospDocsAction.OnBackClick) },
         modifier = modifier,
@@ -53,7 +59,7 @@ fun PospSelfPhotoScreen(
         fileError = state.errors[PospField.PHOTO],
         notice = state.notice,
         isLoading = state.isLoading,
-        docUrl = state.docUrl,
+        docUrl = state.previewUrl,
         onDownloadDoc = { onAction(PospDocsAction.OnDownloadDocClick) },
         onRemoveDoc = { onAction(PospDocsAction.OnRemoveDocClick) },
     ) {

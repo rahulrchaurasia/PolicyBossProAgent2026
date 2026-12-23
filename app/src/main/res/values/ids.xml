@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fixed, so the crop area survives a screen rotation -->
+    <item name="posp_crop_view" type="id" />
+</resources>

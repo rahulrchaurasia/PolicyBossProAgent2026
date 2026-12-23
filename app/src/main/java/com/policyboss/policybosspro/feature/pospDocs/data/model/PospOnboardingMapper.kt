@@ -1,5 +1,6 @@
 package com.policyboss.policybosspro.feature.pospDocs.data.model
 
+import com.policyboss.policybosspro.core.network.NetworkConstants
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStatus
 import com.policyboss.policybosspro.feature.pospDocs.model.PospMaritalStatus
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStep
@@ -95,9 +96,26 @@ object PospOnboardingMapper {
                 status = it.text("Status"),
                 verifiedByApi = it.text("Verified_By_API"),
                 remark = it.text("Remark"),
-                docUrl = it.text("Doc_URL"),
+                docUrl = absoluteDocUrl(it.text("Doc_URL")),
             )
         }
+
+    /**
+     * `Doc_URL` comes back host-less (a path that contains `/onboarding/`). Rebase it onto the
+     * current onboarding host, exactly as the website does
+     * (`GetUrl() + '/onboarding/' + Doc_URL.split('/onboarding/')[1]`), so Coil and the downloader
+     * get a URL they can actually fetch.
+     */
+    private fun absoluteDocUrl(docUrl: String): String {
+        if (docUrl.isBlank()) return ""
+        val base = NetworkConstants.QUOTE_API_BASE_URL.trimEnd('/')
+        val marker = "/onboarding/"
+        return when {
+            docUrl.contains(marker) -> base + marker + docUrl.substringAfter(marker)
+            docUrl.startsWith("http", ignoreCase = true) -> docUrl
+            else -> "$base/${docUrl.trimStart('/')}"
+        }
+    }
 
     /** Null when nothing is saved yet. TODO(test user): confirm this call returns all of these fields. */
     fun savedDetails(body: JsonElement): PospSavedDetails? {

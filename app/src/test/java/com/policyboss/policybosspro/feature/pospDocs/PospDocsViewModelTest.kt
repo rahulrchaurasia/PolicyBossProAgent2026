@@ -139,12 +139,38 @@ class PospDocsViewModelTest {
         assertEquals("https://files.example/PROFILE.jpg", vm.photo.value.docUrl)
     }
 
-    @Test fun `downloading a sent document opens its url`() = flowTest { vm ->
+    @Test fun `a replaced photo gets a new preview url, though the server keeps the same one`() = flowTest { vm ->
+        repository.statuses = PospResult.Success(listOf(record("PROFILE", "Yes")))
+        vm.loadStatuses(); runCurrent()
+        vm.onListAction(PospDocsAction.OnStepClick(PospDocStep.SELF_PHOTO)); runCurrent()
+        val before = vm.photo.value.previewUrl
+        assertTrue(before, before.startsWith("https://files.example/PROFILE.jpg?v="))
+
+        vm.onPhotoPicked("p"); vm.onPhotoAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        val sent = vm.list.value.items.first { it.step == PospDocStep.SELF_PHOTO }
+        assertNotEquals(before, sent.previewUrl)
+        assertEquals("https://files.example/PROFILE.jpg", sent.docUrl)
+        vm.loadStatuses(); runCurrent()
+        assertNotEquals(sent.previewUrl, vm.list.value.items.first { it.step == PospDocStep.SELF_PHOTO }.previewUrl)
+    }
+
+    @Test fun `downloading a sent document saves it under a friendly name`() = flowTest { vm ->
         repository.statuses = PospResult.Success(listOf(record("PROFILE", "Yes")))
         vm.loadStatuses(); runCurrent()
         vm.onListAction(PospDocsAction.OnStepClick(PospDocStep.SELF_PHOTO)); runCurrent()
         vm.onPhotoAction(PospDocsAction.OnDownloadDocClick); runCurrent()
-        assertEquals(PospDocsEvent.OpenUrl("https://files.example/PROFILE.jpg"), events.last())
+        assertEquals(PospDocsEvent.DownloadUrl("https://files.example/PROFILE.jpg", "Self_Photo.jpg"), events.last())
+    }
+
+    @Test fun `reopening a sent document moves on without re-uploading`() = flowTest { vm ->
+        repository.statuses = PospResult.Success(listOf(record("PROFILE", "Yes"), record("QUALIFICATION", "Yes")))
+        vm.loadStatuses(); runCurrent()
+        vm.onListAction(PospDocsAction.OnStepClick(PospDocStep.SELF_PHOTO)); runCurrent()
+        assertEquals("https://files.example/PROFILE.jpg", vm.photo.value.docUrl)
+        repository.calls.clear()
+        vm.onPhotoAction(PospDocsAction.OnPrimaryClick); runCurrent()   // "Continue" with no new photo
+        assertTrue("nothing re-uploads", repository.calls.none { it.startsWith("upload") || it.startsWith("log") })
+        assertTrue("it advances past the step", events.any { it is PospDocsEvent.OpenStep || it == PospDocsEvent.OpenUploaded || it == PospDocsEvent.OpenList })
     }
 
     @Test fun `removing a document deletes it on the server and clears the step`() = flowTest { vm ->
@@ -422,6 +448,9 @@ class PospDocsViewModelTest {
         assertEquals(listOf("checkPan ABCPX1234Z"), repository.calls)
         assertEquals(PospDocsMessages.PAN_ALREADY_REGISTERED, vm.pan.value.notice)
         assertFalse(vm.pan.value.showManualEntry)
+        assertEquals("the popup names the PAN", "ABCPX1234Z", vm.pan.value.duplicatePan)
+        vm.onPanAction(PospDocsAction.OnDismissDuplicatePan)
+        assertEquals("", vm.pan.value.duplicatePan)
         // Verification couldn't confirm it (service down / not matched): offer manual entry, don't block.
         repository.panAvailable = PospResult.Success(Unit)
         repository.panDetails = PospResult.Rejected(PospRejection.NOT_VERIFIED)
@@ -440,20 +469,127 @@ class PospDocsViewModelTest {
         assertTrue("nothing uploads yet", repository.calls.none { it.startsWith("log") })
     }
 
+    @Test fun `a manual pan is still pending, not invalid, after the list reloads`() = flowTest { vm ->
+        repository.statuses = PospResult.Success(listOf(record("PAN", "NA")))
+        vm.loadStatuses(); runCurrent()
+        assertEquals(PospDocStatus.VERIFICATION_PENDING, vm.list.value.items.first { it.step == PospDocStep.PAN }.status)
+    }
+
+    @Test fun `a pan verified after a failed manual upload is logged as verified`() = flowTest { vm ->
+        val verifies = repository.panDetails
+        repository.panDetails = PospResult.Rejected(PospRejection.NOT_VERIFIED)
+        vm.onPanFilePicked("p"); panTo(vm); runCurrent()
+        vm.onPanAction(PospDocsAction.OnTextChange(PospField.PAN_NUMBER, "ABCPX1234Z"))
+        panTo(vm); runCurrent()
+        vm.onPanAction(PospDocsAction.OnDateSelected(PospField.PAN_DOB, "01/02/1990"))
+        repository.upload = failed
+        vm.onPanAction(PospDocsAction.OnManualPanSubmit); runCurrent()
+        assertTrue("log PAN NA" in repository.calls)
+
+        vm.onPanAction(PospDocsAction.OnDismissPanFailure)
+        repository.panDetails = verifies; repository.upload = PospResult.Success(Unit)
+        panTo(vm); runCurrent()
+        if (vm.pan.value.stage == PospVerifyStage.VERIFIED) { panTo(vm); runCurrent() }
+        assertTrue("${repository.calls}", "log PAN Yes" in repository.calls)
+    }
+
     @Test fun `manual pan submit uploads as pending and advances`() = flowTest { vm ->
         repository.panCard = PospResult.Rejected(PospRejection.NOT_READABLE)
         repository.panDetails = PospResult.Rejected(PospRejection.NOT_VERIFIED)   // auto verify fails
-        vm.onPanFilePicked("p"); panTo(vm); runCurrent()                          // read (typed)
+        vm.onPanFilePicked("p"); panTo(vm); runCurrent()                          // unreadable -> manual sheet
         vm.onPanAction(PospDocsAction.OnTextChange(PospField.PAN_NUMBER, "ABCPX1234Z"))
-        panTo(vm); runCurrent()                                                   // verify fails -> manual sheet
         assertTrue(vm.pan.value.showManualEntry)
         vm.onPanAction(PospDocsAction.OnDateSelected(PospField.PAN_DOB, "01/02/1990"))
         vm.onPanAction(PospDocsAction.OnManualPanSubmit); runCurrent()
-        assertEquals("log PAN No", repository.calls.first { it.startsWith("log") })   // uploaded unverified
+        assertEquals("log PAN NA", repository.calls.first { it.startsWith("log") })   // left for the back office
         assertEquals("upload PAN", repository.calls.last())
         assertEquals(PospDocStatus.VERIFICATION_PENDING, vm.list.value.items.first { it.step == PospDocStep.PAN }.status)
         assertEquals(PospDocsEvent.OpenStep(PospDocStep.ADDRESS), events.last())    // advances like a clean verify
         assertEquals(PospPanState(), vm.pan.value)                                  // sheet closed, step reset
+    }
+
+    /** A wrong image, then the details typed in the sheet that opens. */
+    private fun TestScope.typeManualPan(vm: PospDocsViewModel, pan: String = "ABCPX1234Z", dob: String = "03/04/1991") {
+        repository.panCard = PospResult.Rejected(PospRejection.NOT_READABLE)
+        vm.onPanFilePicked("p"); panTo(vm); runCurrent()
+        repository.calls.clear()
+        vm.onPanAction(PospDocsAction.OnTextChange(PospField.PAN_NUMBER, pan))
+        vm.onPanAction(PospDocsAction.OnDateSelected(PospField.PAN_DOB, dob))
+    }
+    private fun TestScope.submitManualPan(vm: PospDocsViewModel) { vm.onPanAction(PospDocsAction.OnManualPanSubmit); runCurrent() }
+    private fun panStatus(vm: PospDocsViewModel) = vm.list.value.items.first { it.step == PospDocStep.PAN }.status
+
+    @Test fun `a wrong image opens the manual sheet with nothing sent`() = flowTest { vm ->
+        repository.panCard = PospResult.Rejected(PospRejection.NOT_READABLE)
+        vm.onPanFilePicked("p"); panTo(vm); runCurrent()
+        assertTrue(vm.pan.value.showManualEntry)
+        assertEquals(PospDocsMessages.PAN_NOT_READ.title, vm.pan.value.manualTitle)
+        assertEquals("p", vm.pan.value.fileUri)
+        assertEquals("readPan", repository.calls.last())
+    }
+
+    @Test fun `a misread number opens the manual sheet to be corrected`() = flowTest { vm ->
+        repository.panCard = PospResult.Success(PospPanCard("ABC0X1234Z", "", "", ""))
+        vm.onPanFilePicked("p"); panTo(vm); runCurrent()
+        assertTrue(vm.pan.value.showManualEntry)
+        assertEquals("ABC0X1234Z", vm.pan.value.pan)
+        assertNotNull(vm.pan.value.errors[PospField.PAN_NUMBER])
+    }
+
+    @Test fun `a manual pan that passes the checks is verified`() = flowTest { vm ->
+        typeManualPan(vm); submitManualPan(vm)
+        assertEquals(listOf("checkPan ABCPX1234Z", "verifyPan ABCPX1234Z", "log PAN Yes", "upload PAN"), repository.calls)
+        val sent = repository.lastUpload as PospDocumentUpload.Pan
+        assertEquals("the PAN's own details win over the typed ones", listOf("PAN NAME", "01/02/1990", "M"), listOf(sent.name, sent.dob, sent.gender))
+        assertEquals(PospDocStatus.VERIFIED, panStatus(vm))
+        assertEquals(PospPanState(), vm.pan.value)
+    }
+
+    @Test fun `a manual pan of another account is never saved`() = flowTest { vm ->
+        repository.panAvailable = PospResult.Rejected(PospRejection.PAN_ALREADY_REGISTERED)
+        typeManualPan(vm); submitManualPan(vm)
+        assertEquals(listOf("checkPan ABCPX1234Z"), repository.calls)
+        assertEquals("ABCPX1234Z", vm.pan.value.duplicatePan)
+        vm.onPanAction(PospDocsAction.OnDismissDuplicatePan)
+        val state = vm.pan.value
+        assertTrue("back in the sheet, as typed", state.showManualEntry)
+        assertEquals(listOf("", "ABCPX1234Z", "03/04/1991"), listOf(state.duplicatePan, state.pan, state.dob))
+    }
+
+    @Test fun `a manual pan is not saved until the duplicate check answers`() = flowTest { vm ->
+        repository.panAvailable = failed
+        typeManualPan(vm); submitManualPan(vm)
+        assertEquals(listOf("checkPan ABCPX1234Z"), repository.calls)
+        assertNotNull(vm.pan.value.manualNotice)
+        assertTrue(vm.pan.value.showManualEntry); assertFalse(vm.pan.value.isLoading)
+        repository.panAvailable = PospResult.Success(Unit)
+        submitManualPan(vm)
+        assertEquals(PospDocStatus.VERIFIED, panStatus(vm))
+    }
+
+    @Test fun `a failed manual upload keeps the sheet and what was typed`() = flowTest { vm ->
+        repository.upload = failed
+        typeManualPan(vm); submitManualPan(vm)
+        val state = vm.pan.value
+        assertTrue(state.showManualEntry); assertNotNull(state.manualNotice)
+        assertEquals(listOf("ABCPX1234Z", "03/04/1991"), listOf(state.pan, state.dob))
+        repository.upload = PospResult.Success(Unit)
+        submitManualPan(vm)
+        assertEquals("the log is not repeated", 1, repository.calls.count { it.startsWith("log") })
+        assertEquals(PospDocStatus.VERIFIED, panStatus(vm))
+    }
+
+    @Test fun `a wrong manual pan or a minor is refused on the phone`() = flowTest { vm ->
+        typeManualPan(vm, pan = "ABCCX1234Z", dob = "01/01/2020"); submitManualPan(vm)
+        assertEquals(setOf(PospField.PAN_NUMBER, PospField.PAN_DOB), vm.pan.value.errors.keys)
+        assertTrue(repository.calls.isEmpty())
+    }
+
+    @Test fun `a minor by the pan's own date is refused`() = flowTest { vm ->
+        repository.panDetails = PospResult.Success(PospPanDetails("PAN NAME", "01/01/2020", "M", "", ""))
+        typeManualPan(vm); submitManualPan(vm)
+        assertEquals(setOf(PospField.PAN_DOB), vm.pan.value.errors.keys)
+        assertTrue(repository.calls.none { it.startsWith("log") })
     }
 
     @Test fun `an unreadable pan card can be typed, and editing needs a new check`() = flowTest { vm ->
@@ -461,6 +597,7 @@ class PospDocsViewModelTest {
         repository.panDetails = PospResult.Success(PospPanDetails("", "", "", "", ""))
         vm.onPanFilePicked("p"); panTo(vm); runCurrent()
         assertEquals(PospDocsMessages.PAN_NOT_READ, vm.pan.value.notice); repository.calls.clear()
+        vm.onPanAction(PospDocsAction.OnDismissPanFailure)   // closes the sheet to type on the screen itself
         vm.onPanAction(PospDocsAction.OnTextChange(PospField.PAN_NUMBER, "ABCCX1234Z")); panTo(vm); runCurrent()
         assertNotNull("A company PAN is refused on the phone", vm.pan.value.errors[PospField.PAN_NUMBER])
         assertTrue(repository.calls.isEmpty())
@@ -477,6 +614,7 @@ class PospDocsViewModelTest {
         repository.panCard = PospResult.Rejected(PospRejection.NOT_READABLE)          // OCR can't read it
         repository.panDetails = PospResult.Success(PospPanDetails("PAN NAME", "", "M", "", ""))  // check returns no dob
         vm.onPanFilePicked("p"); panTo(vm); runCurrent()
+        vm.onPanAction(PospDocsAction.OnDismissPanFailure)
         vm.onPanAction(PospDocsAction.OnTextChange(PospField.PAN_NUMBER, "ABCPX1234Z"))
         vm.onPanAction(PospDocsAction.OnDateSelected(PospField.PAN_DOB, "01/02/1990"))  // typed next to the PAN
         panTo(vm); runCurrent()
