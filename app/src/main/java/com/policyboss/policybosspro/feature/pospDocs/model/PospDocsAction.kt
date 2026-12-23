@@ -21,9 +21,6 @@ sealed interface PospDocsAction {
     data object OnManualPanSubmit : PospDocsAction
     data object OnDismissPanFailure : PospDocsAction
 
-    /** OK on the "PAN already exists" popup. */
-    data object OnDismissDuplicatePan : PospDocsAction
-
     /** Manage an already-uploaded document on its step screen. Each step handler knows its own step. */
     data object OnDownloadDocClick : PospDocsAction
     data object OnRemoveDocClick : PospDocsAction

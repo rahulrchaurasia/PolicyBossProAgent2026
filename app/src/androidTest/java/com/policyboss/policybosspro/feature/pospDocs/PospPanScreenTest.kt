@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -18,6 +19,7 @@ import com.policyboss.policybosspro.feature.pospDocs.model.PospBankState
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsAction
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsMessages
 import com.policyboss.policybosspro.feature.pospDocs.model.PospEducationState
+import com.policyboss.policybosspro.feature.pospDocs.model.PospField
 import com.policyboss.policybosspro.feature.pospDocs.model.PospPanState
 import com.policyboss.policybosspro.feature.pospDocs.model.PospQualification
 import com.policyboss.policybosspro.feature.pospDocs.model.PospVerifyStage
@@ -31,7 +33,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 
-/** The PAN sheet and popup, and the saved PAN, bank and education steps, with sample values and no server. */
+/** The PAN sheet, and the saved PAN, bank and education steps, with sample values and no server. */
 @RunWith(AndroidJUnit4::class)
 class PospPanScreenTest {
 
@@ -63,14 +65,13 @@ class PospPanScreenTest {
     }
 
     @Test
-    fun duplicatePan_showsAboveTheSheet() {
+    fun duplicatePan_showsUnderThePan() {
         show()
-        state = state.copy(duplicatePan = state.pan)
-        compose.onNodeWithText(PospDocsMessages.PAN_EXISTS_TITLE).assertIsDisplayed()
+        state = state.copy(errors = mapOf(PospField.PAN_NUMBER to PospDocsMessages.PAN_ALREADY_REGISTERED))
+        // Also on the card behind the sheet
+        compose.onAllNodesWithText(PospDocsMessages.PAN_ALREADY_REGISTERED).onLast().assertIsDisplayed()
+        compose.onNodeWithText("Submit").assertIsDisplayed()
         screenshot("duplicate")
-        compose.onNodeWithText("OK").performClick()
-        compose.waitUntil(3_000) { actions.isNotEmpty() }
-        assertEquals(listOf<PospDocsAction>(PospDocsAction.OnDismissDuplicatePan), actions)
     }
 
     @Test

@@ -552,9 +552,12 @@ class PospDocsViewModel @Inject constructor(
             }
             PospDocsAction.OnManualPanSubmit -> manualSubmitPan()
             PospDocsAction.OnDismissPanFailure -> if (!isSubmitting()) {
-                _pan.update { it.copy(showManualEntry = false, manualNotice = null, errors = emptyMap()) }
+                _pan.update {
+                    // A PAN of another account stays marked on the card too, until it is changed
+                    val errors = it.errors.filterValues { text -> text == PospDocsMessages.PAN_ALREADY_REGISTERED }
+                    it.copy(showManualEntry = false, manualNotice = null, errors = errors)
+                }
             }
-            PospDocsAction.OnDismissDuplicatePan -> _pan.update { it.copy(duplicatePan = "") }
             PospDocsAction.OnDownloadDocClick -> downloadDoc(PospDocStep.PAN, _pan.value.docUrl)
             PospDocsAction.OnRemoveDocClick -> removeDoc(PospDocStep.PAN)
             else -> Unit
@@ -656,7 +659,7 @@ class PospDocsViewModel @Inject constructor(
     /**
      * The server could not read or verify the PAN. Opens the manual PAN + DOB sheet on the spot, as on
      * the website; the reason stays on the card for when the sheet is closed. A PAN of another account
-     * is a hard stop (popup, no sheet); a bad file is reported under the upload box.
+     * is a hard stop (message under the PAN, no sheet); a bad file is reported under the upload box.
      */
     private fun offerManualPanEntry(result: PospResult<*>, title: String = PospDocsMessages.PAN_NOT_VERIFIED.title) {
         val reason = (result as? PospResult.Rejected)?.reason
@@ -744,14 +747,17 @@ class PospDocsViewModel @Inject constructor(
 
     private fun showPanFailure(result: PospResult<*>) {
         fileError(result)?.let { return showPanFileError(it) }
-        val isDuplicate = (result as? PospResult.Rejected)?.reason == PospRejection.PAN_ALREADY_REGISTERED
-        val notice = if (isDuplicate) PospDocsMessages.PAN_ALREADY_REGISTERED else PospDocsMessages.notice(result)
+        if ((result as? PospResult.Rejected)?.reason == PospRejection.PAN_ALREADY_REGISTERED) {
+            val errors = mapOf(PospField.PAN_NUMBER to PospDocsMessages.PAN_ALREADY_REGISTERED)
+            _pan.update { it.copy(isLoading = false, notice = null, manualNotice = null, errors = errors) }
+            return
+        }
+        val notice = PospDocsMessages.notice(result)
         _pan.update {
             it.copy(
                 isLoading = false,
                 notice = notice,
-                manualNotice = notice.takeIf { _ -> it.showManualEntry && !isDuplicate },
-                duplicatePan = if (isDuplicate) it.pan else "",
+                manualNotice = notice.takeIf { _ -> it.showManualEntry },
             )
         }
     }

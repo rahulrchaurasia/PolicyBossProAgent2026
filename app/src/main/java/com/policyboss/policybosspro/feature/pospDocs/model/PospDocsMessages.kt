@@ -25,16 +25,9 @@ object PospDocsMessages {
         isError = false,
     )
 
-    const val PAN_EXISTS_TITLE = "PAN already exists"
-
-    /** Never says whose account it is. */
-    fun panExists(pan: String) =
-        "$pan is already registered with another account. Check the number or contact support."
-
-    val PAN_ALREADY_REGISTERED = PospNotice(
-        title = "PAN already registered",
-        message = "Another account uses this PAN. Check the number, or contact support if it's yours.",
-    )
+    /** Shown under the PAN. Never says whose account it is. */
+    const val PAN_ALREADY_REGISTERED =
+        "This PAN is already registered with another account. Check the number or contact support."
 
     val PAN_NOT_VERIFIED = PospNotice(
         title = "PAN verification failed",

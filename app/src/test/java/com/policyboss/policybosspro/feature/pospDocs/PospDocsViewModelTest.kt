@@ -553,11 +553,9 @@ class PospDocsViewModelTest {
         repository.panAvailable = PospResult.Rejected(PospRejection.PAN_ALREADY_REGISTERED)
         panTo(vm); runCurrent()
         assertEquals(listOf("checkPan ABCPX1234Z"), repository.calls)
-        assertEquals(PospDocsMessages.PAN_ALREADY_REGISTERED, vm.pan.value.notice)
+        assertEquals("shown under the PAN", duplicatePanError, vm.pan.value.errors)
+        assertNull("and only there", vm.pan.value.notice)
         assertFalse(vm.pan.value.showManualEntry)
-        assertEquals("the popup names the PAN", "ABCPX1234Z", vm.pan.value.duplicatePan)
-        vm.onPanAction(PospDocsAction.OnDismissDuplicatePan)
-        assertEquals("", vm.pan.value.duplicatePan)
         // Verification couldn't confirm it (service down / not matched): offer manual entry, don't block.
         repository.panAvailable = PospResult.Success(Unit)
         repository.panDetails = PospResult.Rejected(PospRejection.NOT_VERIFIED)
@@ -656,12 +654,25 @@ class PospDocsViewModelTest {
         repository.panAvailable = PospResult.Rejected(PospRejection.PAN_ALREADY_REGISTERED)
         typeManualPan(vm); submitManualPan(vm)
         assertEquals(listOf("checkPan ABCPX1234Z"), repository.calls)
-        assertEquals("ABCPX1234Z", vm.pan.value.duplicatePan)
-        vm.onPanAction(PospDocsAction.OnDismissDuplicatePan)
         val state = vm.pan.value
-        assertTrue("back in the sheet, as typed", state.showManualEntry)
-        assertEquals(listOf("", "ABCPX1234Z", "03/04/1991"), listOf(state.duplicatePan, state.pan, state.dob))
+        assertTrue("still in the sheet, as typed", state.showManualEntry); assertFalse(state.isLoading)
+        assertEquals(listOf("ABCPX1234Z", "03/04/1991"), listOf(state.pan, state.dob))
+        assertEquals(duplicatePanError, state.errors)
+        vm.onPanAction(PospDocsAction.OnDismissPanFailure)
+        assertEquals("closing the sheet doesn't hide the reason", duplicatePanError, vm.pan.value.errors)
     }
+
+    @Test fun `correcting a registered pan clears the message and can be submitted`() = flowTest { vm ->
+        repository.panAvailable = PospResult.Rejected(PospRejection.PAN_ALREADY_REGISTERED)
+        typeManualPan(vm); submitManualPan(vm)
+        vm.onPanAction(PospDocsAction.OnTextChange(PospField.PAN_NUMBER, "ABCPX1234Y"))
+        assertTrue(vm.pan.value.errors.isEmpty())
+        repository.panAvailable = PospResult.Success(Unit)
+        submitManualPan(vm)
+        assertEquals(PospDocStatus.VERIFIED, panStatus(vm))
+    }
+
+    private val duplicatePanError = mapOf(PospField.PAN_NUMBER to PospDocsMessages.PAN_ALREADY_REGISTERED)
 
     @Test fun `a manual pan is not saved until the duplicate check answers`() = flowTest { vm ->
         repository.panAvailable = failed

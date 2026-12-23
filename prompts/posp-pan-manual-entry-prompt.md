@@ -72,7 +72,7 @@ All five already exist in `PospDocumentsRepository`. No new API is needed.
 Run in this order, and stop at the first failure:
 1. `PospDocValidator.panManual`. Show errors under the fields.
 2. `checkPanAvailable(pan)`
-   - `PAN_ALREADY_REGISTERED`: show the popup from 4.4. Save nothing.
+   - `PAN_ALREADY_REGISTERED`: show the message from 4.4. Save nothing.
    - No clear answer (offline, timeout, server error): show the message **inside the sheet**, save
      nothing, keep the typed values, let the user submit again.
 3. `verifyPan(pan)`
@@ -84,13 +84,13 @@ Run in this order, and stop at the first failure:
 If the upload fails, keep the sheet open with the values and show the reason inside it. Clear any old
 `panDetails` before a new check, so details from another PAN are never sent.
 
-### 4.4 "PAN already exists" popup
-- Reuse `AppWarningPopup`. Use it for both the manual and the normal path.
-- Title: "PAN already exists". Message: "{PAN} is already registered with another account. Check the
-  number or contact support." Button: "OK".
-- Never show the other person's name, SSID, FBA ID, ERP code or RM.
-- OK after manual entry returns to the sheet with the values still filled in. OK on the normal path
-  returns to the PAN screen, where the number can be corrected or the image changed.
+### 4.4 "PAN already exists" message
+Changed on 23 Dec 2026: this was a popup above the sheet. It is now a field error, so the user sees
+the reason and the number together. This differs from the website on purpose.
+- Red PAN box, with this under it: "This PAN is already registered with another account. Check the
+  number or contact support." Same for the manual sheet and the normal path. No popup.
+- It goes away when the PAN is changed. Closing the sheet keeps it on the card.
+- The typed date of birth stays. Never show the other person's name, SSID, FBA ID, ERP code or RM.
 
 ### 4.5 Status
 
@@ -102,10 +102,9 @@ If the upload fails, keep the sheet open with the values and show the reason ins
 
 ## 5. Files
 - `viewmodel/PospDocsViewModel.kt`: `readPanCard`, `offerManualPanEntry`, `manualSubmitPan`
-- `model/PospDocUiStates.kt`: popup and sheet-reason state in `PospPanState`
-- `model/PospDocsAction.kt`: dismiss action for the popup
+- `model/PospDocUiStates.kt`: sheet-reason state in `PospPanState`
 - `model/PospDocsMessages.kt`: texts
-- `ui/PospPanScreen.kt`: sheet text, message inside the sheet, popup, previews
+- `ui/PospPanScreen.kt`: sheet text, messages inside the sheet, previews
 
 Share the check and verify steps with `verifyPan()` instead of writing them twice. No hardcoded
 runtime data; sample values only in `@Preview` and tests.
@@ -115,10 +114,10 @@ runtime data; sample values only in `@Preview` and tests.
 2. Number in the wrong format from the image: sheet opens with that number.
 3. Manual, new and verified: calls run check, verify, log Yes, upload; row is Verified.
 4. Manual, new but not verified: log NA, upload; row is Verification Pending.
-5. Manual, already exists: popup shows, no verify, log or upload; OK returns to the sheet with values.
+5. Manual, already exists: error under the PAN, no verify, log or upload; the sheet keeps the values.
 6. Manual, duplicate check has no clear answer: message in the sheet, nothing saved, retry works.
 7. Manual, upload fails: sheet stays open with values, retry works.
-8. Normal path, already exists: popup shows, no manual sheet.
+8. Normal path, already exists: error under the PAN, no manual sheet.
 9. Under 18 or invalid PAN: field errors, no calls.
 
 Update the existing tests that expect the old behaviour, such as `manual pan submit uploads as
@@ -127,6 +126,6 @@ pending and advances` and `a registered pan is a hard stop...`.
 ## 7. Check on the phone
 This is the live server. Use only the user's own test account and PAN, with their go-ahead.
 - Wrong image: the sheet opens by itself.
-- A PAN that already exists: popup shows above the sheet, OK returns to it, nothing is saved.
+- A PAN that already exists: the message shows under the PAN in the sheet, nothing is saved.
 - The user's correct PAN: Verified, and still Verified after reopening the app.
 - Not confirmed yet: whether the server accepts `NA` for PAN. Check this before release.

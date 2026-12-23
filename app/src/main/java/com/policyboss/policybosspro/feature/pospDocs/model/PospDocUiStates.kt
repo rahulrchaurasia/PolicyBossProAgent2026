@@ -90,8 +90,6 @@ data class PospPanState(
     val manualTitle: String = "",
     /** Shown inside the sheet, which covers [notice]. */
     val manualNotice: PospNotice? = null,
-    /** The PAN another account already uses, for the popup; "" when there is none. */
-    val duplicatePan: String = "",
     /** An already-uploaded file's URL (manage mode); "" when none. */
     val docUrl: String = "",
     /** [docUrl] as the screen shows it, always the latest upload. */

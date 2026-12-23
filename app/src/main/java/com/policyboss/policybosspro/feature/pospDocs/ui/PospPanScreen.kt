@@ -36,7 +36,6 @@ import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospTextField
 import com.policyboss.policybosspro.feature.pospDocs.util.PospDocValidator
 import com.policyboss.policybosspro.ui.components.button.PrimaryCTAButton
 import com.policyboss.policybosspro.ui.components.datePicker.DateConstraint
-import com.policyboss.policybosspro.ui.components.dialog.AppWarningPopup
 import com.policyboss.policybosspro.ui.theme.AppColors
 import com.policyboss.policybosspro.ui.theme.PolicyBossTheme
 import com.policyboss.policybosspro.ui.theme.bodyMediumNormal
@@ -124,15 +123,6 @@ fun PospPanScreen(
     // The card couldn't be read or verified: collect PAN + DOB manually, then check them again.
     if (state.showManualEntry) {
         PospPanFailureSheet(state = state, onAction = onAction)
-    }
-    // After the sheet, so it shows on top of it
-    if (state.duplicatePan.isNotEmpty()) {
-        AppWarningPopup(
-            title = PospDocsMessages.PAN_EXISTS_TITLE,
-            message = PospDocsMessages.panExists(state.duplicatePan),
-            onDismiss = { onAction(PospDocsAction.OnDismissDuplicatePan) },
-            confirmLabel = "OK",
-        )
     }
 }
 
@@ -279,5 +269,8 @@ private fun PospPanManualPreview() {
 @Preview(name = "PAN already exists", widthDp = 375, heightDp = 900)
 @Composable
 private fun PospPanDuplicatePreview() {
-    PolicyBossTheme { PospPanScreen(previewRead.copy(duplicatePan = previewRead.pan), {}) }
+    PolicyBossTheme { 
+        val errors = mapOf(PospField.PAN_NUMBER to PospDocsMessages.PAN_ALREADY_REGISTERED)
+        PospPanScreen(previewRead.copy(showManualEntry = true, manualTitle = PospDocsMessages.PAN_NOT_READ.title, errors = errors), {})
+    }
 }
