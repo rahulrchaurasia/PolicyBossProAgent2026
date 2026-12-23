@@ -1,6 +1,7 @@
 package com.policyboss.policybosspro.feature.pospDocs.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,7 +20,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,33 +42,30 @@ fun PospUploadedFileActions(
     enabled: Boolean = true,
 ) {
     var confirmRemove by remember { mutableStateOf(false) }
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = fileName,
             style = MaterialTheme.typography.labelMediumSemiBold,
             color = AppColors.TextSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
         )
-        Spacer(Modifier.width(8.dp))
-        DocAction(
-            label = "Download",
-            icon = Icons.Outlined.Download,
-            tint = AppColors.PrimaryBlue,
-            enabled = enabled,
-            onClick = onDownload,
-        )
-        DocAction(
-            label = "Remove",
-            icon = Icons.Outlined.DeleteOutline,
-            tint = AppColors.ErrorRed,
-            enabled = enabled,
-            onClick = { confirmRemove = true },
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            DocAction(
+                label = "Download",
+                icon = Icons.Outlined.Download,
+                tint = AppColors.PrimaryBlue,
+                enabled = enabled,
+                onClick = onDownload,
+            )
+            DocAction(
+                label = "Remove",
+                icon = Icons.Outlined.DeleteOutline,
+                tint = AppColors.ErrorRed,
+                enabled = enabled,
+                onClick = { confirmRemove = true },
+            )
+        }
     }
 
     if (confirmRemove) {
@@ -100,7 +97,7 @@ private fun DocAction(
     }
 }
 
-private val PaddingValuesSmall = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+private val PaddingValuesSmall = androidx.compose.foundation.layout.PaddingValues(end = 8.dp, top = 6.dp, bottom = 6.dp)
 
 @Preview(widthDp = 375)
 @Composable

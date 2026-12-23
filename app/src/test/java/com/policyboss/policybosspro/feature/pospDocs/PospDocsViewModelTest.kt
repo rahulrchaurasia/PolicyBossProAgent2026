@@ -202,6 +202,14 @@ class PospDocsViewModelTest {
         assertTrue(repository.calls.isEmpty()); assertEquals(1, events.size)
     }
 
+    @Test fun `only a verified pan is shown as valid`() = flowTest { vm ->
+        val others = allSent.filter { it.docType != "PAN" }
+        listOf("NA" to PospVerifyStage.NOT_READ, "Yes" to PospVerifyStage.VERIFIED).forEach { (verified, stage) ->
+            reopen(vm, PospDocStep.PAN, others + record("PAN", verified))
+            assertTrue(vm.pan.value.isSaved); assertEquals(verified, stage, vm.pan.value.stage)
+        }
+    }
+
     @Test fun `saved bank is shown, locked, and continues`() = flowTest { vm ->
         reopen(vm, PospDocStep.BANK)
         vm.onBankAction(PospDocsAction.OnTextChange(PospField.ACCOUNT_NUMBER, "999")); vm.onChequePicked("new")
