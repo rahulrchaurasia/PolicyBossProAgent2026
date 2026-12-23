@@ -111,10 +111,13 @@ fun PospPanField(
     modifier: Modifier = Modifier,
     error: String? = null,
     isValid: Boolean = false,
+    readOnly: Boolean = false,
 ) {
     Column(modifier = modifier) {
         FormLabel("Permanent account number")
         PanTextField(
+            readOnly = readOnly,
+            containerColor = if (readOnly) AppColors.Gray50 else AppColors.Surface,
             value = value,
             onValueChange = onValueChange,
             isError = error != null,
@@ -143,6 +146,7 @@ fun <T> PospDropdown(
     placeholder: String = "Select",
     error: String? = null,
     optionSupportingText: ((T) -> String?)? = null,
+    enabled: Boolean = true,
 ) {
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
     Column(modifier = modifier) {
@@ -153,11 +157,12 @@ fun <T> PospDropdown(
             placeholder = placeholder,
             contentDescription = label,
             iconRes = R.drawable.ic_chevron_down,
+            enabled = enabled,
             isError = error != null,
         )
         PospFieldError(error)
     }
-    if (sheetOpen) {
+    if (sheetOpen && enabled) {
         PospSingleSelectSheet(
             title = label,
             options = options,

@@ -223,14 +223,18 @@ class PospDocumentsRepositoryTest {
     )
 
     @Test fun `saved details are read, and a reply without them is nothing saved`() = runTest {
-        val user = """{"DOB_On_PAN":"1990-02-01","Nominee_Relationship":"Self","Marital_Status":"Married","Is_Sale_Experience":"No","Is_GST_Registration":"Yes","GST_Registration_Number":"G1","POSP_Sources":"PARTNERPOS","Present_Pincode":400001}"""
-        listOf("[$user]", user).forEach { data ->
-            val d = answering("""{"Status":"Success","data":$data}""").getSavedDetails().data()!!
-            assertEquals(listOf("01/02/1990", true, false, true, "G1", true, "400001"), listOf(d.userDob, d.isComplete, d.hasSalesExperience, d.isGstRegistered, d.gstNumber, d.isPartnerPos, d.pincode))
-        }
-        assertEquals("https://api.policyboss.com:5443/onboarding/get_posp_doc_details?User_Id=101", sent.last().url)
-        assertEquals(false, answering("""{"Status":"Success","data":[{"Nominee_Relationship":"Select"}]}""").getSavedDetails().data()!!.isComplete)
-        listOf("""{"Status":"Success","data":[]}""", no).forEach { assertEquals(null, answering(it).getSavedDetails().data()) }
+        val user = """{"DOB_On_PAN":"1990-02-01","Nominee_Relationship":"Self","Marital_Status":"Married","Is_Sale_Experience":"No","Is_GST_Registration":"Yes","GST_Registration_Number":"G1","POSP_Sources":"PARTNERPOS","Present_Pincode":400001,"Education":3,"Pan_No":"abcpx1234z","Bank_Account_No":"12345","Ifsc_Code":"ABCD0123456","Bank_Name":"B","Bank_Branch":"Br"}"""
+        val d = answering("""{"status":"SUCCESS","POSP":{"Education":"2"},"POSP_USER":$user}""").getSavedDetails().data()!!
+        assertEquals(listOf("01/02/1990", true, false, true, "G1", true, "400001"), listOf(d.userDob, d.isComplete, d.hasSalesExperience, d.isGstRegistered, d.gstNumber, d.isPartnerPos, d.pincode))
+        assertEquals(listOf(PospQualification.TWELFTH, "ABCPX1234Z"), listOf(d.qualification, d.pan))
+        assertEquals(listOf("12345", "ABCD0123456", "B", "Br"), listOf(d.bank.accountNumber, d.bank.ifsc, d.bank.bankName, d.bank.branch))
+        assertEquals("https://horizon.policyboss.com:5443/posps/dsas/view/101", sent.last().url)
+        assertEquals("the reply holds bank details", "", log.toString())
+
+        val empty = answering("""{"POSP_USER":{"Nominee_Relationship":"Select","Education":"","Bank_Account_No":null,"Bank_Name":"NA"}}""").getSavedDetails().data()!!
+        assertEquals(false, empty.isComplete)
+        assertEquals(listOf(null, "", ""), listOf(empty.qualification, empty.bank.accountNumber, empty.bank.bankName))
+        listOf("""{"POSP_USER":null}""", "{}", no).forEach { assertEquals(null, answering(it).getSavedDetails().data()) }
     }
 
     @Test fun `a nominee that is saved already is not sent again`() = runTest {

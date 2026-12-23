@@ -168,10 +168,20 @@ class PospSavedDetails(
     val line2: String,
     val line3: String,
     val pincode: String,
+    val qualification: PospQualification? = null,
+    val pan: String = "",
+    val bank: PospSavedBank = PospSavedBank(),
 ) {
     /** Steps 6 and 7 reached the server. */
     val isComplete: Boolean get() = hasNominee && maritalStatus != null && hasSalesExperience != null
 }
+
+class PospSavedBank(
+    val accountNumber: String = "",
+    val ifsc: String = "",
+    val bankName: String = "",
+    val branch: String = "",
+)
 
 /** Nominee and other details: saved together at the end of the flow. */
 class PospProfileDetails(

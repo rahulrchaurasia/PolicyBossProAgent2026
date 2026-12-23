@@ -14,10 +14,15 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.policyboss.policybosspro.feature.pospDocs.model.PospBankState
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsAction
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsMessages
+import com.policyboss.policybosspro.feature.pospDocs.model.PospEducationState
 import com.policyboss.policybosspro.feature.pospDocs.model.PospPanState
+import com.policyboss.policybosspro.feature.pospDocs.model.PospQualification
 import com.policyboss.policybosspro.feature.pospDocs.model.PospVerifyStage
+import com.policyboss.policybosspro.feature.pospDocs.ui.PospBankScreen
+import com.policyboss.policybosspro.feature.pospDocs.ui.PospEducationScreen
 import com.policyboss.policybosspro.feature.pospDocs.ui.PospPanScreen
 import com.policyboss.policybosspro.ui.theme.PolicyBossTheme
 import org.junit.Assert.assertEquals
@@ -26,7 +31,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 
-/** The PAN manual-entry sheet and the "already exists" popup, with sample values and no server. */
+/** The PAN sheet and popup, and the saved PAN, bank and education steps, with sample values and no server. */
 @RunWith(AndroidJUnit4::class)
 class PospPanScreenTest {
 
@@ -66,6 +71,30 @@ class PospPanScreenTest {
         compose.onNodeWithText("OK").performClick()
         compose.waitUntil(3_000) { actions.isNotEmpty() }
         assertEquals(listOf<PospDocsAction>(PospDocsAction.OnDismissDuplicatePan), actions)
+    }
+
+    @Test
+    fun savedSteps_showTheirDetails_andContinue() {
+        val url = "https://example.invalid/a.jpg"
+        var step by mutableStateOf(0)
+        val taps = mutableListOf<PospDocsAction>()
+        compose.setContent {
+            PolicyBossTheme {
+                when (step) {
+                    0 -> PospPanScreen(PospPanState(pan = "ABCPX1234Z", stage = PospVerifyStage.VERIFIED, docUrl = url, previewUrl = url, isSaved = true), { taps += it })
+                    1 -> PospBankScreen(PospBankState(accountNumber = "1234567890", ifsc = "ABCD0123456", bankName = "Sample Bank", branch = "Sample Branch", stage = PospVerifyStage.VERIFIED, docUrl = url, previewUrl = url, isSaved = true), { taps += it })
+                    else -> PospEducationScreen(PospEducationState(qualification = PospQualification.TENTH, docUrl = url, previewUrl = url, isSaved = true), { taps += it })
+                }
+            }
+        }
+        listOf("saved_pan" to "ABCPX1234Z", "saved_bank" to "1234567890", "saved_education" to "10th").forEachIndexed { i, (name, value) ->
+            step = i
+            compose.onNodeWithText(value).assertExists()
+            compose.onNodeWithText("Retake image").assertDoesNotExist()
+            screenshot(name)
+            compose.onNodeWithText("Continue").performClick()
+        }
+        assertEquals(List(3) { PospDocsAction.OnPrimaryClick }, taps)
     }
 
     private fun screenshot(name: String) {

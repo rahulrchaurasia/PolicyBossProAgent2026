@@ -23,9 +23,12 @@ interface PospOnboardingApi {
     @GET("${ONBOARDING}get_posp_doc_log_details")
     suspend fun getDocumentStatuses(@Query("User_Id") ssId: String): Response<JsonElement>
 
-    /** What the user saved earlier. GET https://api.policyboss.com:5443/onboarding/get_posp_doc_details?User_Id={ssid} */
-    @GET("${ONBOARDING}get_posp_doc_details")
-    suspend fun getSavedDetails(@Query("User_Id") ssId: String): Response<JsonElement>
+    /**
+     * What the user saved earlier, in `POSP_USER`. GET https://horizon.policyboss.com:5443/posps/dsas/view/{ssid}
+     * The website's get_user_status needs its login session, and get_posp_doc_details doesn't have these fields.
+     */
+    @GET("${NetworkConstants.BASE_URL}posps/dsas/view/{ssid}")
+    suspend fun getSavedDetails(@Path("ssid") ssId: String): Response<JsonElement>
 
     /** Removes one uploaded document. GET https://api.policyboss.com:5443/onboarding/remove_documents?User_Id={ssid}&Doc_Type={type} */
     @GET("${ONBOARDING}remove_documents")

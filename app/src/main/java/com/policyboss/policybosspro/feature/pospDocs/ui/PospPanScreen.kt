@@ -53,21 +53,24 @@ fun PospPanScreen(
     modifier: Modifier = Modifier,
 ) {
     val step = PospDocStep.PAN
-    val isVerified = state.stage == PospVerifyStage.VERIFIED
+    val isVerified = state.stage == PospVerifyStage.VERIFIED && !state.isSaved
+    // A saved number that couldn't be loaded is left out
+    val showNumber = if (state.isSaved) state.pan.isNotEmpty() else state.stage != PospVerifyStage.NOT_READ
     PospSingleDocumentUploadScreen(
         stepLabel = step.label,
         title = step.title,
         subtitle = step.subtitle,
         fileUri = state.fileUri,
-        primaryText = when (state.stage) {
-            PospVerifyStage.NOT_READ -> "Fetch PAN number"
-            PospVerifyStage.READ -> "Fetch PAN details"
-            PospVerifyStage.VERIFIED -> "Submit"
+        primaryText = when {
+            state.isSaved -> "Continue"
+            state.stage == PospVerifyStage.NOT_READ -> "Fetch PAN number"
+            state.stage == PospVerifyStage.READ -> "Fetch PAN details"
+            else -> "Submit"
         },
         onPickClick = { onAction(PospDocsAction.OnPickFileClick(PospField.PAN_FILE)) },
         onPrimaryClick = { onAction(PospDocsAction.OnPrimaryClick) },
         onBackClick = { onAction(PospDocsAction.OnBackClick) },
-        onPreviousClick = if (isVerified) ({ onAction(PospDocsAction.OnPreviousClick) }) else null,
+        onPreviousClick = if (isVerified || state.isSaved) ({ onAction(PospDocsAction.OnPreviousClick) }) else null,
         modifier = modifier,
         infoTitle = "Required as per IRDAI guidelines",
         infoItems = listOf(
@@ -77,18 +80,20 @@ fun PospPanScreen(
         ),
         fileError = state.errors[PospField.PAN_FILE],
         notice = state.notice,
-        isPrimaryEnabled = state.fileUri != null,
+        isPrimaryEnabled = state.fileUri != null || state.isSaved,
         isLoading = state.isLoading,
         docUrl = state.previewUrl,
+        isLocked = state.isSaved,
         onDownloadDoc = { onAction(PospDocsAction.OnDownloadDocClick) },
         onRemoveDoc = { onAction(PospDocsAction.OnRemoveDocClick) },
     ) {
-        if (state.stage != PospVerifyStage.NOT_READ) {
+        if (showNumber) {
             Spacer(modifier = Modifier.height(8.dp))
             PospPanField(
                 value = state.pan,
                 onValueChange = { onAction(PospDocsAction.OnTextChange(PospField.PAN_NUMBER, it)) },
-                isValid = isVerified,
+                isValid = state.stage == PospVerifyStage.VERIFIED,
+                readOnly = state.isSaved,
                 error = state.errors[PospField.PAN_NUMBER]
             )
         }
@@ -230,6 +235,15 @@ private fun PospPanReadPreview() {
 @Composable
 private fun PospPanVerifiedPreview() {
     PolicyBossTheme { PospPanScreen(previewVerified, {}) }
+}
+
+@Preview(name = "Saved", widthDp = 375, heightDp = 812)
+@Composable
+private fun PospPanSavedPreview() {
+    PolicyBossTheme {
+        val url = "https://example.com/preview.jpg"
+        PospPanScreen(previewVerified.copy(fileUri = null, docUrl = url, previewUrl = url, isSaved = true), {})
+    }
 }
 
 @Preview(name = "Loading", widthDp = 375, heightDp = 812)

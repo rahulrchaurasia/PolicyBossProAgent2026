@@ -67,6 +67,8 @@ fun PospUploadBox(
     error: String? = null,
     /** A document already on the server (manage mode). Previewed when no new local file is picked. */
     existingDocUrl: String = "",
+    /** Hides "Retake image" / "Change file". */
+    isLocked: Boolean = false,
 ) {
     // A freshly picked local file wins; otherwise preview the one already on the server.
     val previewUri = fileUri ?: existingDocUrl.ifBlank { null }
@@ -103,7 +105,7 @@ fun PospUploadBox(
             val isPdf = if (fileUri != null) rememberIsPdf(fileUri)
             else previewUri.substringBefore('?').endsWith(".pdf", ignoreCase = true)
             PospFilePreview(previewUri, isPdf, height, isPortrait, description)
-            Row(
+            if (!isLocked) Row(
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(8.dp))

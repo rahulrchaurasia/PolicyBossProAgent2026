@@ -68,6 +68,8 @@ data class PospEducationState(
     val docUrl: String = "",
     /** [docUrl] as the screen shows it, always the latest upload. */
     val previewUrl: String = "",
+    /** The document is on the server, so nothing here can change until it is removed. */
+    val isSaved: Boolean = false,
 )
 
 @Immutable
@@ -94,6 +96,8 @@ data class PospPanState(
     val docUrl: String = "",
     /** [docUrl] as the screen shows it, always the latest upload. */
     val previewUrl: String = "",
+    /** The document is on the server, so nothing here can change until it is removed. */
+    val isSaved: Boolean = false,
 ) {
     /** A changed number is no longer verified, and the details fetched for the old one go. */
     fun withPan(value: String): PospPanState =
@@ -166,6 +170,8 @@ data class PospBankState(
     val docUrl: String = "",
     /** [docUrl] as the screen shows it, always the latest upload. */
     val previewUrl: String = "",
+    /** The document is on the server, so nothing here can change until it is removed. */
+    val isSaved: Boolean = false,
 ) {
     fun withAccountNumber(value: String): PospBankState =
         if (value == accountNumber) this else unverified().copy(accountNumber = value)

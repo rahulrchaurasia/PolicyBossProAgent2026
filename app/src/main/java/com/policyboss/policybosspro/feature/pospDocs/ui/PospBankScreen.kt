@@ -30,32 +30,37 @@ fun PospBankScreen(
 ) {
     val step = PospDocStep.BANK
     val isVerified = state.stage == PospVerifyStage.VERIFIED
+    // Saved details that couldn't be loaded are left out
+    val showAccount = if (state.isSaved) state.accountNumber.isNotEmpty() else state.stage != PospVerifyStage.NOT_READ
+    val showBank = if (state.isSaved) state.bankName.isNotEmpty() else isVerified
     PospSingleDocumentUploadScreen(
         stepLabel = step.label,
         title = step.title,
         subtitle = step.subtitle,
         fileUri = state.fileUri,
-        primaryText = when (state.stage) {
-            PospVerifyStage.NOT_READ -> "Fetch account number"
-            PospVerifyStage.READ -> "Fetch account details"
-            PospVerifyStage.VERIFIED -> "Submit"
+        primaryText = when {
+            state.isSaved -> "Continue"
+            state.stage == PospVerifyStage.NOT_READ -> "Fetch account number"
+            state.stage == PospVerifyStage.READ -> "Fetch account details"
+            else -> "Submit"
         },
         onPickClick = { onAction(PospDocsAction.OnPickFileClick(PospField.CHEQUE)) },
         onPrimaryClick = { onAction(PospDocsAction.OnPrimaryClick) },
         onBackClick = { onAction(PospDocsAction.OnBackClick) },
-        onPreviousClick = if (isVerified) ({ onAction(PospDocsAction.OnPreviousClick) }) else null,
+        onPreviousClick = if (isVerified || state.isSaved) ({ onAction(PospDocsAction.OnPreviousClick) }) else null,
         modifier = modifier,
         infoTitle = "Your earnings will be credited to this bank account",
         emptyText = "Upload a cancelled cheque",
         fileError = state.errors[PospField.CHEQUE],
         notice = state.notice,
-        isPrimaryEnabled = state.fileUri != null,
+        isPrimaryEnabled = state.fileUri != null || state.isSaved,
         isLoading = state.isLoading,
         docUrl = state.previewUrl,
+        isLocked = state.isSaved,
         onDownloadDoc = { onAction(PospDocsAction.OnDownloadDocClick) },
         onRemoveDoc = { onAction(PospDocsAction.OnRemoveDocClick) },
     ) {
-        if (state.stage != PospVerifyStage.NOT_READ) {
+        if (showAccount) {
             Spacer(modifier = Modifier.height(8.dp))
             PospTextField(
                 label = "Bank account number",
@@ -65,6 +70,7 @@ fun PospBankScreen(
                 },
                 keyboardType = KeyboardType.Number,
                 isValid = isVerified,
+                readOnly = state.isSaved,
                 error = state.errors[PospField.ACCOUNT_NUMBER]
             )
             Spacer(modifier = Modifier.height(16.dp))
@@ -76,16 +82,17 @@ fun PospBankScreen(
                     onAction(PospDocsAction.OnTextChange(PospField.IFSC, ifsc))
                 },
                 capitalization = KeyboardCapitalization.Characters,
+                readOnly = state.isSaved,
                 error = state.errors[PospField.IFSC]
             )
         }
-        if (isVerified) {
+        if (showBank) {
             Spacer(modifier = Modifier.height(16.dp))
             PospTextField(
                 label = "Bank name",
                 value = state.bankName,
                 onValueChange = { onAction(PospDocsAction.OnTextChange(PospField.BANK_NAME, it)) },
-                readOnly = state.isBankFromApi,
+                readOnly = state.isBankFromApi || state.isSaved,
                 error = state.errors[PospField.BANK_NAME]
             )
             Spacer(modifier = Modifier.height(16.dp))
@@ -93,7 +100,7 @@ fun PospBankScreen(
                 label = "Branch",
                 value = state.branch,
                 onValueChange = { onAction(PospDocsAction.OnTextChange(PospField.BANK_BRANCH, it)) },
-                readOnly = state.isBankFromApi,
+                readOnly = state.isBankFromApi || state.isSaved,
                 error = state.errors[PospField.BANK_BRANCH]
             )
         }
@@ -131,6 +138,15 @@ private fun PospBankReadPreview() {
 @Composable
 private fun PospBankVerifiedPreview() {
     PolicyBossTheme { PospBankScreen(previewVerified, {}) }
+}
+
+@Preview(name = "Saved", widthDp = 375, heightDp = 1050)
+@Composable
+private fun PospBankSavedPreview() {
+    PolicyBossTheme {
+        val url = "https://example.com/preview.jpg"
+        PospBankScreen(previewVerified.copy(fileUri = null, docUrl = url, previewUrl = url, isSaved = true), {})
+    }
 }
 
 @Preview(name = "Loading", widthDp = 375, heightDp = 900)

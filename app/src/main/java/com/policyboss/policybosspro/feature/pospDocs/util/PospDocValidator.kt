@@ -136,7 +136,7 @@ object PospDocValidator {
     // ---- whole steps -------------------------------------------------------------------------
 
     fun education(state: PospEducationState): PospErrors = errorsOf(
-        PospField.EDUCATION_FILE to requiredFile(state.fileUri, "Upload your education certificate.", state.docUrl),
+        PospField.EDUCATION_FILE to requiredFile(state.fileUri, "Upload your education certificate."),
         PospField.QUALIFICATION to ("Select your qualification.".takeIf { state.qualification == null }),
     )
 

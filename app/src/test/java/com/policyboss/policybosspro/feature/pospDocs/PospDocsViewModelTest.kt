@@ -173,6 +173,102 @@ class PospDocsViewModelTest {
         assertTrue("it advances past the step", events.any { it is PospDocsEvent.OpenStep || it == PospDocsEvent.OpenUploaded || it == PospDocsEvent.OpenList })
     }
 
+    /** Opens a step whose documents are all on the server. */
+    private fun TestScope.reopen(
+        vm: PospDocsViewModel, step: PospDocStep,
+        records: List<PospDocumentRecord> = allSent, details: PospResult<PospSavedDetails?> = PospResult.Success(saved()),
+    ) {
+        repository.statuses = PospResult.Success(records); repository.saved = details
+        vm.loadStatuses(); runCurrent()
+        vm.onListAction(PospDocsAction.OnStepClick(step)); runCurrent()
+        repository.calls.clear(); events.clear()
+    }
+
+    @Test fun `saved education is shown, locked, and continues`() = flowTest { vm ->
+        reopen(vm, PospDocStep.EDUCATION)
+        assertTrue(vm.education.value.isSaved)
+        vm.onEducationAction(PospDocsAction.OnQualificationSelected(PospQualification.GRADUATE)); vm.onEducationFilePicked("new")
+        assertEquals(PospQualification.TENTH, vm.education.value.qualification); assertNull(vm.education.value.fileUri)
+        vm.onEducationAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertTrue(vm.education.value.errors.isEmpty()); assertTrue(repository.calls.isEmpty())
+        assertEquals(1, events.size)
+    }
+
+    @Test fun `saved pan is shown, locked, and continues`() = flowTest { vm ->
+        reopen(vm, PospDocStep.PAN)
+        vm.onPanAction(PospDocsAction.OnTextChange(PospField.PAN_NUMBER, "ABCPX9999Z")); vm.onPanFilePicked("new")
+        assertEquals("ABCPX1234Z", vm.pan.value.pan); assertNull(vm.pan.value.fileUri)
+        panTo(vm); runCurrent()
+        assertTrue(repository.calls.isEmpty()); assertEquals(1, events.size)
+    }
+
+    @Test fun `saved bank is shown, locked, and continues`() = flowTest { vm ->
+        reopen(vm, PospDocStep.BANK)
+        vm.onBankAction(PospDocsAction.OnTextChange(PospField.ACCOUNT_NUMBER, "999")); vm.onChequePicked("new")
+        val bank = vm.bank.value
+        assertEquals(listOf("12345", "ABCD0123456", "Saved Bank", "Saved Branch", null), listOf(bank.accountNumber, bank.ifsc, bank.bankName, bank.branch, bank.fileUri))
+        bankTo(vm); runCurrent()
+        assertTrue(repository.calls.isEmpty()); assertEquals(1, events.size)
+    }
+
+    @Test fun `saved steps still continue when the details can't be loaded`() = flowTest { vm ->
+        listOf(PospDocStep.EDUCATION, PospDocStep.PAN, PospDocStep.BANK).forEach { step ->
+            reopen(vm, step, details = failed)
+            when (step) {
+                PospDocStep.EDUCATION -> vm.onEducationAction(PospDocsAction.OnPrimaryClick)
+                PospDocStep.PAN -> panTo(vm)
+                else -> bankTo(vm)
+            }
+            runCurrent()
+            assertTrue("$step", vm.education.value.errors.isEmpty() && repository.calls.isEmpty())
+            assertEquals("$step", 1, events.size)
+        }
+    }
+
+    @Test fun `removing unlocks the step and clears it`() = flowTest { vm ->
+        reopen(vm, PospDocStep.EDUCATION)
+        repository.statuses = PospResult.Success(allSent.filter { it.docType != "QUALIFICATION" })
+        vm.onEducationAction(PospDocsAction.OnRemoveDocClick); runCurrent()
+        assertEquals(PospEducationState(), vm.education.value)
+        vm.onEducationAction(PospDocsAction.OnPrimaryClick)
+        assertEquals(setOf(PospField.EDUCATION_FILE, PospField.QUALIFICATION), vm.education.value.errors.keys)
+        reopen(vm, PospDocStep.BANK)
+        repository.statuses = PospResult.Success(allSent.filter { it.docType != "POSP_ACC_DOC" })
+        vm.onBankAction(PospDocsAction.OnRemoveDocClick); runCurrent()
+        assertEquals(PospBankState(), vm.bank.value)
+        reopen(vm, PospDocStep.PAN)
+        repository.statuses = PospResult.Success(allSent.filter { it.docType != "PAN" })
+        vm.onPanAction(PospDocsAction.OnRemoveDocClick); runCurrent()
+        assertEquals(PospPanState(), vm.pan.value)
+    }
+
+    @Test fun `rejected or invalid documents are not locked`() = flowTest { vm ->
+        reopen(vm, PospDocStep.EDUCATION, allSent.filter { it.docType != "QUALIFICATION" } + rejected("QUALIFICATION", "Dark"))
+        assertFalse(vm.education.value.isSaved)
+        vm.onEducationAction(PospDocsAction.OnQualificationSelected(PospQualification.GRADUATE))
+        vm.onEducationAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals("a new file is needed", setOf(PospField.EDUCATION_FILE), vm.education.value.errors.keys)
+        reopen(vm, PospDocStep.PAN, allSent.filter { it.docType != "PAN" } + record("PAN", "No"))
+        assertFalse(vm.pan.value.isSaved)
+    }
+
+    @Test fun `education without a saved qualification asks for both again`() = flowTest { vm ->
+        reopen(vm, PospDocStep.EDUCATION, details = PospResult.Success(saved(qualification = null)))
+        assertFalse(vm.education.value.isSaved)
+        vm.onEducationAction(PospDocsAction.OnPrimaryClick)
+        assertEquals(setOf(PospField.EDUCATION_FILE, PospField.QUALIFICATION), vm.education.value.errors.keys)
+    }
+
+    @Test fun `what was just sent wins over the server's older details`() = flowTest { vm ->
+        vm.onEducationFilePicked("e"); vm.onEducationAction(PospDocsAction.OnQualificationSelected(PospQualification.GRADUATE))
+        vm.onEducationAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        vm.onChequePicked("c"); bankTo(vm); runCurrent(); bankTo(vm); runCurrent()
+        reopen(vm, PospDocStep.EDUCATION)
+        assertEquals(PospQualification.GRADUATE, vm.education.value.qualification)
+        reopen(vm, PospDocStep.BANK)
+        assertEquals(listOf("1234567890", "Test Bank"), listOf(vm.bank.value.accountNumber, vm.bank.value.bankName))
+    }
+
     @Test fun `removing a document deletes it on the server and clears the step`() = flowTest { vm ->
         repository.statuses = PospResult.Success(listOf(record("PROFILE", "Yes")))
         vm.loadStatuses(); runCurrent()
@@ -320,8 +416,11 @@ class PospDocsViewModelTest {
 
     private fun saved(
         nominee: Boolean = true, partner: Boolean = false, dob: String = "", pincode: String = "",
-        marital: PospMaritalStatus? = PospMaritalStatus.MARRIED,
-    ) = PospSavedDetails(dob, nominee, marital, true, true, "27ABCPX1234Z1Z5", partner, "1 OLD STREET", "", "", pincode)
+        marital: PospMaritalStatus? = PospMaritalStatus.MARRIED, qualification: PospQualification? = PospQualification.TENTH,
+    ) = PospSavedDetails(
+        dob, nominee, marital, true, true, "27ABCPX1234Z1Z5", partner, "1 OLD STREET", "", "", pincode,
+        qualification, "ABCPX1234Z", PospSavedBank("12345", "ABCD0123456", "Saved Bank", "Saved Branch"),
+    )
 
     private fun rejected(type: String, remark: String) =
         PospDocumentRecord(type, "A-Reject", "Yes", remark, "https://files.example/$type.jpg")

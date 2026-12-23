@@ -3,6 +3,7 @@ package com.policyboss.policybosspro.feature.pospDocs.data.model
 import com.policyboss.policybosspro.core.network.NetworkConstants
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStatus
 import com.policyboss.policybosspro.feature.pospDocs.model.PospMaritalStatus
+import com.policyboss.policybosspro.feature.pospDocs.model.PospQualification
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStep
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -117,11 +118,12 @@ object PospOnboardingMapper {
         }
     }
 
-    /** Null when nothing is saved yet. TODO(test user): confirm this call returns all of these fields. */
+    /**
+     * Null when the reply has no user in it. TODO(test user): confirm that the marital status, sales
+     * experience and GST fields come back here once saved; they are absent before that.
+     */
     fun savedDetails(body: JsonElement): PospSavedDetails? {
-        if (!isSuccess(body)) return null
-        val data = body.at("data")
-        val user = (data as? JsonArray)?.firstOrNull() ?: data as? JsonObject ?: return null
+        val user = body.at("POSP_USER") as? JsonObject ?: return null
         return PospSavedDetails(
             userDob = toUiDate(user.text("DOB_On_PAN")),
             hasNominee = user.text("Nominee_Relationship") !in NOT_SELECTED,
@@ -134,8 +136,18 @@ object PospOnboardingMapper {
             line2 = user.text("Present_Add2"),
             line3 = user.text("Present_Add3"),
             pincode = user.text("Present_Pincode"),
+            qualification = PospQualification.entries.firstOrNull { it.code.toString() == user.text("Education") },
+            pan = user.known("Pan_No").uppercase(),
+            bank = PospSavedBank(
+                accountNumber = user.known("Bank_Account_No"),
+                ifsc = user.known("Ifsc_Code").uppercase(),
+                bankName = user.known("Bank_Name"),
+                branch = user.known("Bank_Branch"),
+            ),
         )
     }
+
+    private fun JsonElement.known(key: String) = text(key).takeUnless { it in NOT_SELECTED }.orEmpty()
 
     private val NOT_SELECTED = setOf("", "Select", "NA")
 
