@@ -127,6 +127,14 @@ data class PospAddressState(
     val isLoading: Boolean = false,
     val errors: PospErrors = emptyMap(),
     val notice: PospNotice? = null,
+    /** An already-uploaded proof's URL (manage mode); "" when none. The back is only for a Voter ID. */
+    val docUrl: String = "",
+    val backDocUrl: String = "",
+    /** The same files as the screen shows them, always the latest upload. */
+    val previewUrl: String = "",
+    val backPreviewUrl: String = "",
+    /** The address and its proof are on the server, so nothing here can change until the proof is removed. */
+    val isSaved: Boolean = false,
 ) {
     /** Only Voter ID has a back side, so any other proof drops it. */
     fun withProof(value: PospAddressProof): PospAddressState = copy(
@@ -145,6 +153,11 @@ data class PospAddressState(
             state = "",
             errors = errors - setOf(PospField.PINCODE, PospField.CITY, PospField.STATE),
         )
+
+    /** The proof is gone from the server; the address stays, to be corrected or sent again. */
+    fun withoutProof(): PospAddressState = PospAddressState(
+        line1 = line1, line2 = line2, line3 = line3, pincode = pincode, city = city, state = state,
+    )
 
     /** Submit stays off until the files the chosen proof needs are there. */
     val hasRequiredFiles: Boolean

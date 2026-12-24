@@ -85,6 +85,18 @@ object PospDocValidator {
         }
     }
 
+    /** Every nominee must be an adult, so a user under 33 can't have a child (15 years younger) as nominee. */
+    fun nomineeRelation(
+        relation: PospNomineeRelation?,
+        userDob: String,
+        today: LocalDate = LocalDate.now(),
+    ): String? {
+        if (relation == null) return "Select your relation to the nominee."
+        val user = parseDate(userDob) ?: return null
+        val hasNoAdultChild = relation.isChild && user.plusYears(PARENT_CHILD_GAP_YEARS).isAfter(latestAdultDob(today))
+        return "Your child must be at least 18 to be your nominee. Choose another relation.".takeIf { hasNoAdultChild }
+    }
+
     fun nomineeDob(
         value: String,
         relation: PospNomineeRelation,
@@ -93,7 +105,8 @@ object PospDocValidator {
     ): String? {
         val nominee = parseDate(value) ?: return "Select the nominee's date of birth."
         if (nominee.isAfter(today)) return "The date of birth can't be in the future."
-        // Without the user's own date there is nothing to compare with (same as the website)
+        if (nominee.isAfter(latestAdultDob(today))) return "The nominee must be at least 18 years old."
+        // Without the user's own date there is nothing more to compare with (same as the website)
         val user = parseDate(userDob) ?: return null
         val tooClose = when {
             relation.isParent -> nominee.plusYears(PARENT_CHILD_GAP_YEARS).isAfter(user)
@@ -105,30 +118,30 @@ object PospDocValidator {
 
     /**
      * Calendar limits for the nominee's birthdate, so an invalid date can't be picked in the
-     * first place. Kept in step with [nomineeDob]; falls back to past-or-today when the user's own
-     * date is unknown or the relation carries no age rule (Spouse), and for Self it isn't shown.
+     * first place. Kept in step with [nomineeDob]: always 18 or older, and for a parent or child also
+     * 15 years apart from the user, when the user's own date is known.
      */
     fun nomineeDobConstraint(
         relation: PospNomineeRelation?,
         userDob: String,
         today: LocalDate = LocalDate.now(),
     ): DateConstraint {
-        val user = parseDate(userDob) ?: return DateConstraint.PastOrToday
-        return when {
-            // Parent is at least 15 years older: latest allowed date is the user's DOB minus 15 years.
-            relation?.isParent == true -> DateConstraint.Between(
-                user.minusYears(100).utcMillis(),
-                user.minusYears(PARENT_CHILD_GAP_YEARS).utcMillis(),
-            )
-            // Child is at least 15 years younger: earliest allowed date is the user's DOB plus 15 years.
-            relation?.isChild == true -> {
-                val earliest = user.plusYears(PARENT_CHILD_GAP_YEARS)
-                if (earliest.isAfter(today)) DateConstraint.PastOrToday
-                else DateConstraint.Between(earliest.utcMillis(), today.utcMillis())
-            }
-            else -> DateConstraint.PastOrToday
+        val latestAdult = latestAdultDob(today)
+        val user = parseDate(userDob)
+        var earliest = (user ?: today).minusYears(100)
+        var latest = latestAdult
+        if (user != null && relation?.isParent == true) {
+            latest = minOf(latestAdult, user.minusYears(PARENT_CHILD_GAP_YEARS))
         }
+        if (user != null && relation?.isChild == true) {
+            // No date fits a user under 33; nomineeRelation() says so
+            user.plusYears(PARENT_CHILD_GAP_YEARS).takeIf { !it.isAfter(latestAdult) }?.let { earliest = it }
+        }
+        return DateConstraint.Between(earliest.utcMillis(), latest.utcMillis())
     }
+
+    /** Someone born on this day turns 18 today. */
+    private fun latestAdultDob(today: LocalDate): LocalDate = today.minusYears(MIN_AGE_YEARS)
 
     private fun LocalDate.utcMillis(): Long =
         atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
@@ -176,8 +189,8 @@ object PospDocValidator {
     )
 
     fun nominee(state: PospNomineeState, userDob: String, today: LocalDate = LocalDate.now()): PospErrors {
-        val relation = state.relation
-            ?: return mapOf(PospField.NOMINEE_RELATION to "Select your relation to the nominee.")
+        nomineeRelation(state.relation, userDob, today)?.let { return mapOf(PospField.NOMINEE_RELATION to it) }
+        val relation = state.relation ?: return emptyMap()
         if (!state.needsDetails) return emptyMap()
         return errorsOf(
             PospField.NOMINEE_NAME to when {

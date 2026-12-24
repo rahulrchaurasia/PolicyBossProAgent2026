@@ -1,6 +1,7 @@
 package com.policyboss.policybosspro.feature.pospDocs.data.model
 
 import com.policyboss.policybosspro.core.network.NetworkConstants
+import com.policyboss.policybosspro.feature.pospDocs.model.PospAddressProof
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStatus
 import com.policyboss.policybosspro.feature.pospDocs.model.PospMaritalStatus
 import com.policyboss.policybosspro.feature.pospDocs.model.PospQualification
@@ -147,6 +148,12 @@ object PospOnboardingMapper {
                 branch = user.known("Bank_Branch"),
             ),
             training = training(user),
+            city = user.known("Present_City"),
+            state = user.known("Present_State"),
+            // The server keeps the code; the name is what the address save sends
+            addressProof = user.text("Address_Proof_Type").let { type ->
+                PospAddressProof.entries.firstOrNull { it.code.toString() == type || it.apiName == type }
+            },
             hasAppointmentLetter = user.text("Is_Appointment_Letter_Generated") == "Yes",
         )
     }
@@ -230,6 +237,10 @@ object PospOnboardingMapper {
     /** The uploaded file's URL for a step, "" when there is none. For the address, the front proof. */
     fun stepDocUrl(step: PospDocStep, records: List<PospDocumentRecord>): String =
         docTypeFor(step)?.let { records.latest(it)?.docUrl }.orEmpty()
+
+    /** The back of a Voter ID, "" when there is none. */
+    fun stepBackDocUrl(step: PospDocStep, records: List<PospDocumentRecord>): String =
+        if (step == PospDocStep.ADDRESS) records.latest(PospDocType.ADDRESS_PROOF_BACK)?.docUrl.orEmpty() else ""
 
     /**
      * Status and remark of one step, or null for steps without a document (nominee, other details).

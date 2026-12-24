@@ -22,9 +22,11 @@ import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospNoticeBan
 import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospStepScaffold
 import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospTextField
 import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospUploadBox
+import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospUploadedFileActions
 import com.policyboss.policybosspro.feature.pospDocs.util.PospDocValidator
 import com.policyboss.policybosspro.ui.theme.AppColors
 import com.policyboss.policybosspro.ui.theme.PolicyBossTheme
+import com.policyboss.policybosspro.ui.theme.bodyMediumNormal
 
 /** Step 4. Required by the website; not in Figma. Voter ID needs both sides. */
 @Composable
@@ -38,12 +40,12 @@ fun PospAddressScreen(
         stepLabel = step.label,
         title = step.title,
         subtitle = step.subtitle,
-        primaryText = "Submit",
+        primaryText = if (state.isSaved) "Continue" else "Submit",
         onPrimaryClick = { onAction(PospDocsAction.OnPrimaryClick) },
         onBackClick = { onAction(PospDocsAction.OnBackClick) },
         onPreviousClick = { onAction(PospDocsAction.OnPreviousClick) },
         modifier = modifier,
-        isPrimaryEnabled = state.hasRequiredFiles,
+        isPrimaryEnabled = state.isSaved || state.hasRequiredFiles,
         isLoading = state.isLoading,
         belowCard = state.notice?.let { { PospNoticeBanner(it) } }
     ) {
@@ -60,6 +62,7 @@ fun PospAddressScreen(
                 },
                 placeholder = "6-digit pincode",
                 keyboardType = KeyboardType.Number,
+                readOnly = state.isSaved,
                 error = state.errors[PospField.PINCODE]
             )
             if (state.isPincodeLoading) {
@@ -82,10 +85,16 @@ private fun AddressProofSection(state: PospAddressState, onAction: (PospDocsActi
         selected = state.proof,
         optionLabel = { it.label },
         onSelected = { onAction(PospDocsAction.OnAddressProofSelected(it)) },
-        placeholder = "Select address proof",
+        // Saved, but its value couldn't be loaded
+        placeholder = if (state.isSaved) "Saved" else "Select address proof",
+        enabled = !state.isSaved,
         error = state.errors[PospField.PROOF_TYPE],
         optionSupportingText = { it.note },
     )
+    if (state.isSaved) {
+        SavedAddressProof(state, onAction)
+        return
+    }
     val proof = state.proof ?: return
     proof.note?.let { PospIrdaiInfoBox(title = it) }
     val pickFront = { onAction(PospDocsAction.OnPickFileClick(PospField.PROOF_FRONT)) }
@@ -126,6 +135,43 @@ private fun AddressProofSection(state: PospAddressState, onAction: (PospDocsActi
     }
 }
 
+/** The proof on the server. It can't be replaced until it is removed. */
+@Composable
+private fun SavedAddressProof(state: PospAddressState, onAction: (PospDocsAction) -> Unit) {
+    val title = state.proof?.label ?: "Address proof"
+    if (state.backPreviewUrl.isNotBlank()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            listOf("Front side" to state.previewUrl, "Back side" to state.backPreviewUrl).forEach { (side, url) ->
+                PospUploadBox(
+                    fileUri = null,
+                    onPickClick = {},
+                    description = side,
+                    height = 120.dp,
+                    existingDocUrl = url,
+                    isLocked = true,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    } else {
+        PospUploadBox(fileUri = null, onPickClick = {}, description = title, existingDocUrl = state.previewUrl, isLocked = true)
+    }
+    PospUploadedFileActions(
+        fileName = title,
+        onDownload = { onAction(PospDocsAction.OnDownloadDocClick) },
+        onRemove = { onAction(PospDocsAction.OnRemoveDocClick) },
+        enabled = !state.isLoading,
+        removeTitle = "Remove address proof",
+        removeMessage = "Only the proof will be removed. Your address will stay. " +
+            "You'll need to upload a proof again before you can submit.",
+    )
+    Text(
+        text = "To change this, remove it first.",
+        style = MaterialTheme.typography.bodyMediumNormal,
+        color = AppColors.TextSecondary
+    )
+}
+
 @Composable
 private fun AddressLine(
     label: String,
@@ -134,6 +180,8 @@ private fun AddressLine(
     state: PospAddressState,
     onAction: (PospDocsAction) -> Unit,
 ) {
+    // A saved address leaves out the lines the user didn't fill in
+    if (state.isSaved && value.isBlank()) return
     PospTextField(
         label = label,
         value = value,
@@ -141,6 +189,7 @@ private fun AddressLine(
             onAction(PospDocsAction.OnTextChange(field, it.take(PospDocValidator.MAX_ADDRESS_LINE)))
         },
         capitalization = KeyboardCapitalization.Words,
+        readOnly = state.isSaved,
         error = state.errors[field]
     )
 }
@@ -205,6 +254,21 @@ private fun PospAddressVoterIdPreview() {
 @Composable
 private fun PospAddressFilledPreview() {
     PolicyBossTheme { PospAddressScreen(previewVoterId.copy(proof = PospAddressProof.DRIVING_LICENCE, cityOptions = listOf("Mumbai"), city = "Mumbai"), {}) }
+}
+
+@Preview(name = "Saved", widthDp = 375, heightDp = 1200)
+@Composable
+private fun PospAddressSavedPreview() {
+    PolicyBossTheme {
+        val url = "https://example.com/preview.jpg"
+        PospAddressScreen(
+            PospAddressState(
+                proof = PospAddressProof.UTILITY_BILL, line1 = "1 SAMPLE STREET", pincode = "400001",
+                city = "MUMBAI", state = "MAHARASHTRA", docUrl = url, previewUrl = url, isSaved = true
+            ),
+            {}
+        )
+    }
 }
 
 @Preview(name = "Loading", widthDp = 375, heightDp = 1350)

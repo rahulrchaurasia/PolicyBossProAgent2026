@@ -54,9 +54,15 @@ data class PospDocListItem(
     val docUrl: String = "",
     /** [docUrl] as the screens show it, see [withDocVersion]. */
     val previewUrl: String = "",
+    /** The back of a Voter ID, "" for everything else. */
+    val backDocUrl: String = "",
+    val backPreviewUrl: String = "",
 ) {
     /** Makes the screens load this document again. */
-    fun withFreshPreview(version: Long) = copy(previewUrl = withDocVersion(docUrl, version))
+    fun withFreshPreview(version: Long) = copy(
+        previewUrl = withDocVersion(docUrl, version),
+        backPreviewUrl = withDocVersion(backDocUrl, version),
+    )
 }
 
 /**

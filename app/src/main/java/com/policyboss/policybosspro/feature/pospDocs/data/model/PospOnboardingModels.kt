@@ -177,6 +177,9 @@ class PospSavedDetails(
     val training: PospTraining = PospTraining(),
     /** The end of the documents part: comes after the agreement and its OTP. */
     val hasAppointmentLetter: Boolean = false,
+    val city: String = "",
+    val state: String = "",
+    val addressProof: PospAddressProof? = null,
 ) {
     /** Steps 6 and 7 reached the server. */
     val isComplete: Boolean get() = hasNominee && maritalStatus != null && hasSalesExperience != null

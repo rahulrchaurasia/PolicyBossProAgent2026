@@ -219,12 +219,51 @@ class PospDocsViewModelTest {
         assertTrue(repository.calls.isEmpty()); assertEquals(1, events.size)
     }
 
+    @Test fun `saved address is shown, locked, and continues`() = flowTest { vm ->
+        reopen(vm, PospDocStep.ADDRESS, details = PospResult.Success(saved(pincode = "400022")))
+        vm.onAddressAction(text(PospField.ADDRESS_1, "x")); vm.onAddressAction(text(PospField.PINCODE, "400001"))
+        vm.onAddressAction(PospDocsAction.OnAddressProofSelected(PospAddressProof.PASSPORT)); vm.onAddressFilePicked(PospField.PROOF_FRONT, "new")
+        runCurrent()
+        val a = vm.address.value
+        assertTrue(a.isSaved); assertEquals("https://files.example/ADDRESS_PROOF.jpg", a.docUrl); assertNull(a.frontUri)
+        assertEquals(listOf("1 OLD STREET", "400022", "MUMBAI", "MAHARASHTRA"), listOf(a.line1, a.pincode, a.city, a.state))
+        assertEquals(PospAddressProof.UTILITY_BILL, a.proof)
+        vm.onAddressAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertTrue(repository.calls.isEmpty()); assertEquals(1, events.size)
+    }
+
+    @Test fun `removing the address proof keeps the address, to send it again`() = flowTest { vm ->
+        reopen(vm, PospDocStep.ADDRESS, details = PospResult.Success(saved(pincode = "400022")))
+        repository.statuses = PospResult.Success(allSent.filter { it.docType != "ADDRESS_PROOF" })
+        vm.onAddressAction(PospDocsAction.OnRemoveDocClick); runCurrent()
+        assertTrue("remove ADDRESS_PROOF" in repository.calls); assertFalse("remove ADDRESS_PROOF_BACK" in repository.calls)
+        val a = vm.address.value
+        assertFalse(a.isSaved); assertFalse(a.isLoading); assertNull(a.proof)
+        assertEquals(listOf("1 OLD STREET", "400022", "MUMBAI", ""), listOf(a.line1, a.pincode, a.city, a.docUrl))
+        vm.onAddressAction(PospDocsAction.OnAddressProofSelected(PospAddressProof.PASSPORT)); vm.onAddressFilePicked(PospField.PROOF_FRONT, "f")
+        vm.onAddressAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals("upload ADDRESS_PROOF", repository.calls.last { it.startsWith("upload") })
+    }
+
+    @Test fun `a saved voter id shows, downloads and removes both sides`() = flowTest { vm ->
+        val records = allSent + record("ADDRESS_PROOF_BACK", "NA")
+        reopen(vm, PospDocStep.ADDRESS, records, PospResult.Success(saved(proof = PospAddressProof.VOTER_ID)))
+        assertEquals("https://files.example/ADDRESS_PROOF_BACK.jpg", vm.address.value.backDocUrl)
+        vm.onAddressAction(PospDocsAction.OnDownloadDocClick); runCurrent()
+        assertEquals(2, events.filterIsInstance<PospDocsEvent.DownloadUrl>().map { it.fileName }.distinct().size)
+        vm.onAddressAction(PospDocsAction.OnRemoveDocClick); runCurrent()
+        assertEquals(listOf("remove ADDRESS_PROOF_BACK", "remove ADDRESS_PROOF"), repository.calls.filter { it.startsWith("remove") })
+        // A back side left over from an earlier Voter ID is not shown with another proof
+        reopen(vm, PospDocStep.ADDRESS, records); assertEquals("", vm.address.value.backDocUrl)
+    }
+
     @Test fun `saved steps still continue when the details can't be loaded`() = flowTest { vm ->
-        listOf(PospDocStep.EDUCATION, PospDocStep.PAN, PospDocStep.BANK).forEach { step ->
+        listOf(PospDocStep.EDUCATION, PospDocStep.PAN, PospDocStep.ADDRESS, PospDocStep.BANK).forEach { step ->
             reopen(vm, step, details = failed)
             when (step) {
                 PospDocStep.EDUCATION -> vm.onEducationAction(PospDocsAction.OnPrimaryClick)
                 PospDocStep.PAN -> panTo(vm)
+                PospDocStep.ADDRESS -> vm.onAddressAction(PospDocsAction.OnPrimaryClick)
                 else -> bankTo(vm)
             }
             runCurrent()
@@ -458,9 +497,11 @@ class PospDocsViewModelTest {
     private fun saved(
         nominee: Boolean = true, partner: Boolean = false, dob: String = "", pincode: String = "",
         marital: PospMaritalStatus? = PospMaritalStatus.MARRIED, qualification: PospQualification? = PospQualification.TENTH,
+        proof: PospAddressProof = PospAddressProof.UTILITY_BILL,
     ) = PospSavedDetails(
         dob, nominee, marital, true, true, "27ABCPX1234Z1Z5", partner, "1 OLD STREET", "", "", pincode,
         qualification, "ABCPX1234Z", PospSavedBank("12345", "ABCD0123456", "Saved Bank", "Saved Branch"),
+        city = "MUMBAI", state = "MAHARASHTRA", addressProof = proof,
     )
 
     private fun rejected(type: String, remark: String) =
@@ -540,6 +581,14 @@ class PospDocsViewModelTest {
         assertEquals(PospDocsEvent.OpenList, events.last())
     }
 
+    @Test fun `a young user is told at once that a child can't be the nominee`() = flowTest { vm ->
+        repository.saved = PospResult.Success(saved(nominee = false, dob = "01/02/2004")); vm.loadStatuses(); runCurrent()
+        vm.onNomineeAction(PospDocsAction.OnNomineeRelationSelected(PospNomineeRelation.SON))
+        assertEquals(setOf(PospField.NOMINEE_RELATION), vm.nominee.value.errors.keys)
+        vm.onNomineeAction(PospDocsAction.OnNomineeRelationSelected(PospNomineeRelation.SPOUSE))
+        assertTrue(vm.nominee.value.errors.isEmpty())
+    }
+
     @Test fun `the nominee's age is checked with the saved birth date`() = flowTest { vm ->
         repository.saved = PospResult.Success(saved(nominee = false, dob = "01/02/1970")); vm.loadStatuses(); runCurrent()
         fillNominee(vm); vm.onNomineeAction(PospDocsAction.OnPrimaryClick); runCurrent()
@@ -551,10 +600,11 @@ class PospDocsViewModelTest {
 
     @Test fun `pan is read, checked, verified and uploaded in the website's order`() = flowTest { vm ->
         vm.onPanFilePicked("p"); panTo(vm); runCurrent()
-        assertEquals(PospVerifyStage.READ, vm.pan.value.stage); assertEquals("ABCPX1234Z", vm.pan.value.pan)
-        assertEquals("01/02/1990", vm.pan.value.dob)   // the date read off the card is prefilled next to the number
-        // Verify returns a complete, API-sourced identity (locked, nothing to confirm), so the step
-        // finishes in one go and auto-advances — like Self Photo — with no extra Submit tap.
+        // One tap reads the number and checks it; the verified details then wait for Continue
+        assertEquals(listOf("readPan", "checkPan ABCPX1234Z", "verifyPan ABCPX1234Z"), repository.calls)
+        val shown = vm.pan.value
+        assertEquals(PospVerifyStage.VERIFIED, shown.stage); assertFalse(shown.isLoading)
+        assertEquals(listOf("ABCPX1234Z", "PAN NAME", "01/02/1990"), listOf(shown.pan, shown.name, shown.dob))
         panTo(vm); runCurrent()
         assertEquals(listOf("readPan", "checkPan ABCPX1234Z", "verifyPan ABCPX1234Z", "log PAN Yes", "upload PAN"), repository.calls)
         val sent = repository.lastUpload as PospDocumentUpload.Pan
@@ -568,7 +618,6 @@ class PospDocsViewModelTest {
         // Name came from the check but the date of birth did not, so the user must confirm before it finishes.
         repository.panDetails = PospResult.Success(PospPanDetails("PAN NAME", "", "M", "", ""))
         vm.onPanFilePicked("p"); panTo(vm); runCurrent()
-        panTo(vm); runCurrent()
         assertEquals(PospVerifyStage.VERIFIED, vm.pan.value.stage)
         assertTrue(vm.pan.value.isNameFromApi); assertEquals("PAN NAME", vm.pan.value.name)
         vm.onPanAction(PospDocsAction.OnTextChange(PospField.PAN_NAME, "x"))
@@ -581,11 +630,11 @@ class PospDocsViewModelTest {
     }
 
     @Test fun `a registered pan is a hard stop, an unverified one opens manual entry`() = flowTest { vm ->
-        vm.onPanFilePicked("p"); panTo(vm); runCurrent(); repository.calls.clear()
-        // Already registered to someone else: a hard stop, no manual override.
+        // Already registered to someone else: a hard stop, no manual override. The number stays, to correct.
         repository.panAvailable = PospResult.Rejected(PospRejection.PAN_ALREADY_REGISTERED)
-        panTo(vm); runCurrent()
-        assertEquals(listOf("checkPan ABCPX1234Z"), repository.calls)
+        vm.onPanFilePicked("p"); panTo(vm); runCurrent()
+        assertEquals(listOf("readPan", "checkPan ABCPX1234Z"), repository.calls)
+        assertEquals("ABCPX1234Z", vm.pan.value.pan); assertFalse(vm.pan.value.isLoading)
         assertEquals("shown under the PAN", duplicatePanError, vm.pan.value.errors)
         assertNull("and only there", vm.pan.value.notice)
         assertFalse(vm.pan.value.showManualEntry)

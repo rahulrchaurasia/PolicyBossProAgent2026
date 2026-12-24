@@ -43,7 +43,7 @@ import com.policyboss.policybosspro.ui.theme.labelMediumSemiBold
 import com.policyboss.policybosspro.ui.theme.titleMediumBold
 
 /**
- * Step 3: read the card, check the number, then submit. "Valid" shows only after the number is verified.
+ * Step 3: one tap reads the card and checks the number, then Continue submits. "Valid" shows only after the number is verified.
  */
 @Composable
 fun PospPanScreen(
@@ -61,10 +61,8 @@ fun PospPanScreen(
         subtitle = step.subtitle,
         fileUri = state.fileUri,
         primaryText = when {
-            state.isSaved -> "Continue"
-            state.stage == PospVerifyStage.NOT_READ -> "Fetch PAN number"
-            state.stage == PospVerifyStage.READ -> "Fetch PAN details"
-            else -> "Submit"
+            state.isSaved || isVerified -> "Continue"
+            else -> "Fetch PAN details"
         },
         onPickClick = { onAction(PospDocsAction.OnPickFileClick(PospField.PAN_FILE)) },
         onPrimaryClick = { onAction(PospDocsAction.OnPrimaryClick) },

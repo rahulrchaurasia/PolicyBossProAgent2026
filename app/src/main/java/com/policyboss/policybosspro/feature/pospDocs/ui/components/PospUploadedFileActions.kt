@@ -40,6 +40,8 @@ fun PospUploadedFileActions(
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    removeTitle: String = "Remove document",
+    removeMessage: String = "You'll need to upload it again before you can submit.",
 ) {
     var confirmRemove by remember { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxWidth()) {
@@ -70,8 +72,8 @@ fun PospUploadedFileActions(
 
     if (confirmRemove) {
         PospConfirmDialog(
-            title = "Remove document",
-            message = "You'll need to upload it again before you can submit.",
+            title = removeTitle,
+            message = removeMessage,
             confirmText = "Remove",
             onConfirm = {
                 confirmRemove = false

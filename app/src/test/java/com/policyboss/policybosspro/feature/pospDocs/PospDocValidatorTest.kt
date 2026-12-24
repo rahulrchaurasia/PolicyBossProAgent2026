@@ -3,7 +3,6 @@ package com.policyboss.policybosspro.feature.pospDocs
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.policyboss.policybosspro.feature.pospDocs.model.*
 import com.policyboss.policybosspro.feature.pospDocs.util.PospDocValidator as V
-import com.policyboss.policybosspro.ui.components.datePicker.DateConstraint
 import com.policyboss.policybosspro.ui.components.datePicker.toSelectableDates
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -75,8 +74,30 @@ class PospDocValidatorTest {
         ok(V.nomineeDob("01/01/1989", PospNomineeRelation.MOTHER, "", today)) // own date unknown
     }
 
+    @Test fun `every nominee is at least 18, with or without the user's own date`() {
+        // today is 19/12/2026
+        listOf("", "01/01/1980").forEach { user ->
+            listOf(PospNomineeRelation.SPOUSE, PospNomineeRelation.SON, PospNomineeRelation.DAUGHTER).forEach {
+                ok(V.nomineeDob("19/12/2008", it, user, today))   // turns 18 today
+                bad(V.nomineeDob("20/12/2008", it, user, today))
+            }
+        }
+        bad(V.nomineeDob("20/12/2008", PospNomineeRelation.MOTHER, "", today))
+    }
+
+    @Test fun `a user under 33 can't have a child as nominee`() {
+        ok(V.nomineeRelation(PospNomineeRelation.SON, "19/12/1993", today))   // 33 today
+        bad(V.nomineeRelation(PospNomineeRelation.SON, "20/12/1993", today))
+        ok(V.nomineeRelation(PospNomineeRelation.SPOUSE, "20/12/1993", today))
+        ok(V.nomineeRelation(PospNomineeRelation.DAUGHTER, "", today))
+        assertEquals(
+            setOf(PospField.NOMINEE_RELATION),
+            V.nominee(PospNomineeState(PospNomineeRelation.SON, "Nom", "19/12/2008"), "20/12/1993", today).keys
+        )
+    }
+
     @OptIn(ExperimentalMaterial3Api::class)
-    @Test fun `the nominee date picker is bounded to the same 15-year rule`() {
+    @Test fun `the nominee date picker follows the same age rules`() {
         val user = "01/01/1990"
         fun canPick(relation: PospNomineeRelation?, date: String): Boolean {
             val millis = LocalDate.parse(date, java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu"))
@@ -86,15 +107,22 @@ class PospDocValidatorTest {
         // Parent: no later than the user's DOB minus 15 years.
         assertTrue(canPick(PospNomineeRelation.MOTHER, "01/01/1975"))
         assertFalse(canPick(PospNomineeRelation.FATHER, "02/01/1975"))
-        // Child: no earlier than the user's DOB plus 15 years, up to today.
+        // Child: no earlier than the user's DOB plus 15 years, and 18 or older.
         assertTrue(canPick(PospNomineeRelation.SON, "01/01/2005"))
         assertFalse(canPick(PospNomineeRelation.DAUGHTER, "31/12/2004"))
         assertFalse(canPick(PospNomineeRelation.SON, "20/12/2026")) // after today (2026-12-19)
-        // Spouse has no age rule; only the future is blocked.
+        assertTrue(canPick(PospNomineeRelation.SON, "19/12/2008"))
+        assertFalse(canPick(PospNomineeRelation.SON, "20/12/2008"))
+        // Spouse is 18 or older.
         assertTrue(canPick(PospNomineeRelation.SPOUSE, "01/01/1991"))
+        assertTrue(canPick(PospNomineeRelation.SPOUSE, "19/12/2008"))
+        assertFalse(canPick(PospNomineeRelation.SPOUSE, "20/12/2008"))
         assertFalse(canPick(PospNomineeRelation.SPOUSE, "01/01/2099"))
-        // Without the user's own date there is nothing to bound against: past or today only.
-        assertTrue(V.nomineeDobConstraint(PospNomineeRelation.MOTHER, "", today) is DateConstraint.PastOrToday)
+        // Without the user's own date, 18 or older still applies.
+        val unknown = V.nomineeDobConstraint(PospNomineeRelation.MOTHER, "", today).toSelectableDates()
+        fun millis(date: LocalDate) = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        assertTrue(unknown.isSelectableDate(millis(LocalDate.of(2008, 12, 19))))
+        assertFalse(unknown.isSelectableDate(millis(LocalDate.of(2008, 12, 20))))
     }
 
     @Test fun `nominee self needs no name or date`() {

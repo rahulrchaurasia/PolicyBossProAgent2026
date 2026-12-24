@@ -149,11 +149,11 @@ class PospDocsFlowTest {
         waitFor("PAN Verification")
         picture.writeBytes(copy)
         pick("Tap to upload a photo or PDF")
-        tap("Fetch PAN number")
-        waitFor("Fetch PAN details")
-        shot("6_pan_read")
-        // A complete answer uploads the PAN by itself and opens the next step
+        // One tap reads the number and checks it, then the verified details wait for Continue
         tap("Fetch PAN details")
+        waitFor("PAN NAME")
+        shot("6_pan_verified")
+        tap("Continue")
 
         waitFor("Address line 1")
         select("Select address proof", "Voter ID card")
@@ -172,7 +172,7 @@ class PospDocsFlowTest {
         picture.writeBytes(copy)
         pick("Upload a cancelled cheque")
         tap("Fetch account number")
-        // A verified account at a known bank uploads the cheque by itself, like the PAN
+        // A verified account at a known bank uploads the cheque by itself
         tap("Fetch account details")
 
         waitFor("Relation to nominee")

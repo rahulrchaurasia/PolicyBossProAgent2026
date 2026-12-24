@@ -7,6 +7,7 @@ import com.policyboss.policybosspro.core.repository.posp.PospDocumentsRepository
 import com.policyboss.policybosspro.core.repository.posp.PospUser
 import com.policyboss.policybosspro.feature.pospDocs.data.api.PospOnboardingApi
 import com.policyboss.policybosspro.feature.pospDocs.data.model.*
+import com.policyboss.policybosspro.feature.pospDocs.model.PospAddressProof
 import com.policyboss.policybosspro.feature.pospDocs.model.*
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -223,10 +224,11 @@ class PospDocumentsRepositoryTest {
     )
 
     @Test fun `saved details are read, and a reply without them is nothing saved`() = runTest {
-        val user = """{"DOB_On_PAN":"1990-02-01","Nominee_Relationship":"Self","Marital_Status":"Married","Is_Sale_Experience":"No","Is_GST_Registration":"Yes","GST_Registration_Number":"G1","POSP_Sources":"PARTNERPOS","Present_Pincode":400001,"Education":3,"Pan_No":"abcpx1234z","Bank_Account_No":"12345","Ifsc_Code":"ABCD0123456","Bank_Name":"B","Bank_Branch":"Br"}"""
+        val user = """{"DOB_On_PAN":"1990-02-01","Nominee_Relationship":"Self","Marital_Status":"Married","Is_Sale_Experience":"No","Is_GST_Registration":"Yes","GST_Registration_Number":"G1","POSP_Sources":"PARTNERPOS","Present_Pincode":400001,"Education":3,"Pan_No":"abcpx1234z","Bank_Account_No":"12345","Ifsc_Code":"ABCD0123456","Bank_Name":"B","Bank_Branch":"Br","Present_City":"MUMBAI","Present_State":"MAHARASHTRA","Address_Proof_Type":"4"}"""
         val d = answering("""{"status":"SUCCESS","POSP":{"Education":"2"},"POSP_USER":$user}""").getSavedDetails().data()!!
         assertEquals(listOf("01/02/1990", true, false, true, "G1", true, "400001"), listOf(d.userDob, d.isComplete, d.hasSalesExperience, d.isGstRegistered, d.gstNumber, d.isPartnerPos, d.pincode))
         assertEquals(listOf(PospQualification.TWELFTH, "ABCPX1234Z"), listOf(d.qualification, d.pan))
+        assertEquals(listOf("MUMBAI", "MAHARASHTRA", PospAddressProof.UTILITY_BILL), listOf(d.city, d.state, d.addressProof))
         assertEquals(listOf("12345", "ABCD0123456", "B", "Br"), listOf(d.bank.accountNumber, d.bank.ifsc, d.bank.bankName, d.bank.branch))
         assertEquals("https://horizon.policyboss.com:5443/posps/dsas/view/101", sent.last().url)
         assertEquals("the reply holds bank details", "", log.toString())

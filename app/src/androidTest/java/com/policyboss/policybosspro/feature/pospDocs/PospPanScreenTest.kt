@@ -17,6 +17,8 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.policyboss.policybosspro.feature.pospDocs.model.PospBankState
+import com.policyboss.policybosspro.feature.pospDocs.model.PospAddressProof
+import com.policyboss.policybosspro.feature.pospDocs.model.PospAddressState
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsAction
 import com.policyboss.policybosspro.feature.pospDocs.model.PospKycState
 import com.policyboss.policybosspro.feature.pospDocs.model.PospKycStatus
@@ -26,6 +28,7 @@ import com.policyboss.policybosspro.feature.pospDocs.model.PospField
 import com.policyboss.policybosspro.feature.pospDocs.model.PospPanState
 import com.policyboss.policybosspro.feature.pospDocs.model.PospQualification
 import com.policyboss.policybosspro.feature.pospDocs.model.PospVerifyStage
+import com.policyboss.policybosspro.feature.pospDocs.ui.PospAddressScreen
 import com.policyboss.policybosspro.feature.pospDocs.ui.PospBankScreen
 import com.policyboss.policybosspro.feature.pospDocs.ui.PospDocumentsUploadedScreen
 import com.policyboss.policybosspro.feature.pospDocs.ui.PospEducationScreen
@@ -117,6 +120,28 @@ class PospPanScreenTest {
             compose.onNodeWithText("Continue").performClick()
         }
         assertEquals(List(3) { PospDocsAction.OnPrimaryClick }, taps)
+    }
+
+    @Test
+    fun savedAddress_showsEverything_andContinues() {
+        val url = "https://example.invalid/a.jpg"
+        val taps = mutableListOf<PospDocsAction>()
+        val saved = PospAddressState(
+            proof = PospAddressProof.VOTER_ID, line1 = "1 SAMPLE STREET", pincode = "400001", city = "MUMBAI", state = "MAHARASHTRA",
+            docUrl = url, previewUrl = url, backDocUrl = url, backPreviewUrl = url, isSaved = true,
+        )
+        compose.setContent { PolicyBossTheme { PospAddressScreen(saved, { taps += it }) } }
+        listOf("1 SAMPLE STREET", "400001", "MUMBAI", "MAHARASHTRA", "Download", "Remove").forEach { compose.onNodeWithText(it).assertExists() }
+        compose.onNodeWithText("Address line 2 (optional)").assertDoesNotExist()
+        compose.onNodeWithText("Retake image").assertDoesNotExist()
+        screenshot("saved_address")
+        // The popup says that the address stays; Cancel removes nothing
+        compose.onNodeWithText("Remove").performClick()
+        compose.onNodeWithText("Remove address proof").assertIsDisplayed()
+        compose.onNodeWithText("Your address will stay.", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Continue").performClick()
+        assertEquals(listOf<PospDocsAction>(PospDocsAction.OnPrimaryClick), taps)
     }
 
     @Test
