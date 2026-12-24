@@ -101,9 +101,13 @@ interface PospOnboardingApi {
     @POST("${ONBOARDING}update_posp_user_test")
     suspend fun updateProfile(@FieldMap fields: Map<String, String>): Response<JsonElement>
 
-    /** KYC result. GET https://api.policyboss.com:5443/onboarding/get_posp_user_status?Ss_Id={ssid} */
+    /** KYC result and training. GET https://api.policyboss.com:5443/onboarding/get_posp_user_status?Ss_Id={ssid} */
     @GET("${ONBOARDING}get_posp_user_status")
-    suspend fun getKycStatus(@Query("Ss_Id") ssId: String): Response<JsonElement>
+    suspend fun getUserStatus(@Query("Ss_Id") ssId: String): Response<JsonElement>
+
+    /** Starts the 30-hour training. GET https://api.policyboss.com:5443/onboarding/start_training_call?ss_id={ssid} */
+    @GET("${ONBOARDING}start_training_call")
+    suspend fun startTraining(@Query("ss_id") ssId: String): Response<JsonElement>
 
     /** Final submit OTP. GET https://api.policyboss.com:5443/generateOTP_New/{mobile}/DOCUMENT-UPLOAD/0/0/{email} */
     @GET("${HOST}generateOTP_New/{mobile}/DOCUMENT-UPLOAD/0/0/{email}")

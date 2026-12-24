@@ -91,6 +91,7 @@ object PospDocsMessages {
         PospRejection.NOT_SAVED -> "We couldn't save this. Please try again."
         PospRejection.DOC_LOG_MISSING ->
             "This account isn't set up for POSP document upload yet. Please complete POSP registration, or contact support."
+        PospRejection.TRAINING_NOT_STARTED -> "We couldn't start your training. Contact support."
         PospRejection.NOT_SIGNED_IN -> "We couldn't find your account details. Log in again."
     }
 }

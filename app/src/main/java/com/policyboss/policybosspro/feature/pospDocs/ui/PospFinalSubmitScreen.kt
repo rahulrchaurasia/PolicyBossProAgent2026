@@ -13,12 +13,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -26,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -35,6 +39,7 @@ import com.policyboss.policybosspro.feature.login.component.verifyAccount.OTPFie
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsAction
 import com.policyboss.policybosspro.feature.pospDocs.model.PospFinalPhase
 import com.policyboss.policybosspro.feature.pospDocs.model.PospFinalState
+import com.policyboss.policybosspro.feature.pospDocs.model.PospNotice
 import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospDocumentTopBar
 import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospNoticeBanner
 import com.policyboss.policybosspro.ui.components.button.PrimaryCTAButton
@@ -48,15 +53,80 @@ import com.policyboss.policybosspro.ui.theme.labelMediumSemiBold
 private const val TERMS_URL = "file:///android_asset/posp_terms.html"
 
 /**
- * The last step after KYC. Three phases in one screen:
+ * The last steps after KYC, in one screen: start the training if it hasn't started,
  * read the bundled agreement, confirm with the mobile OTP, then a success message.
  */
 @Composable
 fun PospFinalSubmitScreen(state: PospFinalState, onAction: (PospDocsAction) -> Unit) {
     when (state.phase) {
+        PospFinalPhase.CHECKING, PospFinalPhase.TRAINING -> TrainingPhase(state, onAction)
         PospFinalPhase.TERMS -> TermsPhase(state, onAction)
         PospFinalPhase.OTP -> OtpPhase(state, onAction)
         PospFinalPhase.DONE -> DonePhase(onAction)
+    }
+}
+
+/** CHECKING looks the same without the start button, so nothing jumps when the answer arrives. */
+@Composable
+private fun TrainingPhase(state: PospFinalState, onAction: (PospDocsAction) -> Unit) {
+    val canStart = state.phase == PospFinalPhase.TRAINING
+    Column(modifier = Modifier.fillMaxSize().background(AppColors.Surface).navigationBarsPadding()) {
+        PospDocumentTopBar(onBackClick = { onAction(PospDocsAction.OnBackClick) })
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            PhaseIcon(Icons.Outlined.School)
+            Spacer(modifier = Modifier.height(24.dp))
+            Text(
+                text = if (canStart) "Start your training" else "Your POSP training",
+                style = MaterialTheme.typography.headlineLarge,
+                color = AppColors.TextPrimary,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = if (canStart) "Start your 30-hour POSP training before you sign the agreement. You can finish it later from Home."
+                else "We need to check your training before you sign the agreement.",
+                style = MaterialTheme.typography.bodyMediumNormal,
+                color = AppColors.TextSecondary,
+                textAlign = TextAlign.Center
+            )
+            if (state.notice != null) {
+                Spacer(modifier = Modifier.height(16.dp))
+                PospNoticeBanner(state.notice)
+            }
+        }
+        PrimaryCTAButton(
+            text = when {
+                state.isLoading -> "Please wait"
+                canStart -> "Start training"
+                else -> "Try again"
+            },
+            onClick = { onAction(PospDocsAction.OnPrimaryClick) },
+            enabled = !state.isLoading,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+            textStyle = MaterialTheme.typography.labelMediumSemiBold,
+            containerColor = AppColors.PrimaryBlue,
+            contentColor = AppColors.White,
+            arrowBackgroundColor = AppColors.White,
+            arrowTint = AppColors.PrimaryBlue
+        )
+    }
+}
+
+@Composable
+private fun PhaseIcon(icon: ImageVector) {
+    Box(
+        modifier = Modifier.size(96.dp).background(AppColors.BlueTintBackground, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = AppColors.PrimaryBlue, modifier = Modifier.size(52.dp))
     }
 }
 
@@ -155,17 +225,7 @@ private fun DonePhase(onAction: (PospDocsAction) -> Unit) {
     ) {
         Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
-                Box(
-                    modifier = Modifier.size(96.dp).background(AppColors.BlueTintBackground, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.CheckCircle,
-                        contentDescription = null,
-                        tint = AppColors.PrimaryBlue,
-                        modifier = Modifier.size(52.dp)
-                    )
-                }
+                PhaseIcon(Icons.Outlined.CheckCircle)
                 Spacer(modifier = Modifier.height(24.dp))
                 Text(
                     text = "You're all set!",
@@ -195,9 +255,19 @@ private fun DonePhase(onAction: (PospDocsAction) -> Unit) {
     }
 }
 
+@Preview(name = "Start training", widthDp = 375, heightDp = 812)
+@Composable
+private fun TrainingPreview() = PolicyBossTheme { PospFinalSubmitScreen(PospFinalState(phase = PospFinalPhase.TRAINING), {}) }
+
+@Preview(name = "Training check failed", widthDp = 375, heightDp = 812)
+@Composable
+private fun CheckingPreview() = PolicyBossTheme {
+    PospFinalSubmitScreen(PospFinalState(notice = PospNotice("No internet connection", "Check your connection and try again.")), {})
+}
+
 @Preview(name = "Terms", widthDp = 375, heightDp = 812)
 @Composable
-private fun TermsPreview() = PolicyBossTheme { PospFinalSubmitScreen(PospFinalState(consent = true), {}) }
+private fun TermsPreview() = PolicyBossTheme { PospFinalSubmitScreen(PospFinalState(phase = PospFinalPhase.TERMS, consent = true), {}) }
 
 @Preview(name = "Done", widthDp = 375, heightDp = 812)
 @Composable

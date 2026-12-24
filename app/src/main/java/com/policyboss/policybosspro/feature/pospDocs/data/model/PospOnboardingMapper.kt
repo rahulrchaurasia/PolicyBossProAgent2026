@@ -6,6 +6,7 @@ import com.policyboss.policybosspro.feature.pospDocs.model.PospMaritalStatus
 import com.policyboss.policybosspro.feature.pospDocs.model.PospQualification
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStep
 import com.policyboss.policybosspro.feature.pospDocs.model.PospKycStatus
+import com.policyboss.policybosspro.feature.pospDocs.model.PospTraining
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -145,6 +146,8 @@ object PospOnboardingMapper {
                 bankName = user.known("Bank_Name"),
                 branch = user.known("Bank_Branch"),
             ),
+            training = training(user),
+            hasAppointmentLetter = user.text("Is_Appointment_Letter_Generated") == "Yes",
         )
     }
 
@@ -156,6 +159,25 @@ object PospOnboardingMapper {
         "Yes" -> true
         "No" -> false
         else -> null
+    }
+
+    // ---- training ----------------------------------------------------------------------------
+
+    /** From get_posp_user_status, which has the same training fields as `POSP_USER`. */
+    fun trainingStatus(body: JsonElement): PospTraining = training(body.at("data"))
+
+    /** The rules of the website's training page (posp-training-dashboard). */
+    private fun training(user: JsonElement?): PospTraining {
+        val isCompleted = user.text("Training_Status") == "Completed"
+        return PospTraining(
+            isStarted = isCompleted || user.text("Training_Start_Date").isNotEmpty(),
+            isCompleted = isCompleted,
+            // "12:30:00" -> 12
+            completedHours = (user.text("Completed_Hours").substringBefore(':').toIntOrNull() ?: 0)
+                .coerceIn(0, PospTraining.TOTAL_HOURS),
+            isPanAtIib = user.text("POSP_UploadingDateAtIIB").isNotEmpty(),
+            isExamPassed = user.text("Exam_Status") == "Completed",
+        )
     }
 
     // ---- KYC ---------------------------------------------------------------------------------

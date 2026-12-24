@@ -9,12 +9,12 @@ import com.policyboss.policybosspro.feature.home.model.pospSetup.PospSetupStepSt
  * ===========================================================================================
  *
  *  Change [PospManualStatus.stage] and run the app to see Home in each state:
- *    JUST_REGISTERED -> card at 20%, exam not unlocked yet
+ *    JUST_REGISTERED -> card at 20%, plus the real training and documents
  *    TRAINING_DONE   -> training done
  *    KYC_DONE        -> training + documents/KYC done, payment left
  *    COMPLETED       -> no card: the usual Home screen
  *
- *  The documents part is real: it is read from the server on top of the stage.
+ *  The training, documents and KYC parts are real: they are read from the server on top of the stage.
  *  All numbers below are placeholders until the real journey is confirmed. Edit them freely.
  */
 object PospManualStatus {
@@ -31,6 +31,9 @@ object PospManualStatus {
 
     /** Placeholder: what documents + KYC add to the percentage (50 -> 80 between the stages below). */
     const val DOCS_KYC_SHARE = 30
+
+    /** Placeholder: what the 30 training hours add (20 -> 50 between the stages below). */
+    const val TRAINING_SHARE = 30
 }
 
 enum class PospStage(val status: PospStatus) {
@@ -38,7 +41,6 @@ enum class PospStage(val status: PospStatus) {
         PospStatus(
             journey = PospJourney.PENDING,
             progressPercent = 20,
-            training = PospStepState(PospSetupStepStatus.LOCKED, note = "Exam unlocks in 3 days"),
             bossCoins = 1000,
         )
     ),

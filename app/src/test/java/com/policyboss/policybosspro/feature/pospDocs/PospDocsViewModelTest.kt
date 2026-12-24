@@ -854,6 +854,8 @@ class PospDocsViewModelTest {
 
     @Test fun `final submit needs consent, then OTP, then reaches done`() = flowTest { vm ->
         vm.loadFinal(); runCurrent()
+        assertEquals("Already started: straight to the agreement", listOf("training"), repository.calls)
+        repository.calls.clear()
         // No consent: the primary button does nothing
         vm.onFinalAction(PospDocsAction.OnPrimaryClick); runCurrent()
         assertTrue(repository.calls.isEmpty())
@@ -872,7 +874,31 @@ class PospDocsViewModelTest {
         repository.finalVerify = PospResult.Success(Unit)
         vm.onFinalAction(PospDocsAction.OnOtpChange("2222")); runCurrent()
         assertEquals(PospFinalPhase.DONE, vm.finalSubmit.value.phase)
-        assertEquals(listOf("sendFinalOtp n@b.com", "verifyFinalOtp 1111", "verifyFinalOtp 2222", "submitRegistration 2222"), repository.calls)
+        assertEquals(listOf("sendFinalOtp a@b.com", "verifyFinalOtp 1111", "verifyFinalOtp 2222", "submitRegistration 2222"), repository.calls)
+    }
+
+    @Test fun `training starts only on the user's tap, and before the agreement`() = flowTest { vm ->
+        repository.training = PospResult.Success(PospTraining())
+        vm.loadFinal(); runCurrent()
+        assertEquals(PospFinalPhase.TRAINING, vm.finalSubmit.value.phase); assertEquals(listOf("training"), repository.calls)
+        repository.trainingStart = PospResult.Rejected(PospRejection.TRAINING_NOT_STARTED)
+        vm.onFinalAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(PospFinalPhase.TRAINING, vm.finalSubmit.value.phase); assertNotNull(vm.finalSubmit.value.notice)
+        repository.trainingStart = PospResult.Success(Unit); repository.calls.clear()
+        vm.onFinalAction(PospDocsAction.OnPrimaryClick); vm.onFinalAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals("A double tap starts it once", listOf("startTraining"), repository.calls)
+        assertEquals(PospFinalPhase.TERMS, vm.finalSubmit.value.phase); assertEquals(null, vm.finalSubmit.value.notice)
+        vm.loadFinal(); runCurrent()
+        assertEquals("Turning the phone asks nothing again", listOf("startTraining"), repository.calls)
+    }
+
+    @Test fun `an unknown training status blocks the agreement until a retry works`() = flowTest { vm ->
+        repository.training = failed
+        vm.loadFinal(); runCurrent()
+        assertEquals(PospFinalPhase.CHECKING, vm.finalSubmit.value.phase); assertNotNull(vm.finalSubmit.value.notice)
+        repository.training = PospResult.Success(PospTraining(isStarted = true))
+        vm.onFinalAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(PospFinalPhase.TERMS, vm.finalSubmit.value.phase); assertFalse("startTraining" in repository.calls)
     }
 
     @Test fun `KYC done sends the agreement event, not close`() = flowTest { vm ->
@@ -912,6 +938,10 @@ class FakePospDocumentsRepository : PospDocumentsRepository {
     var kyc: PospResult<PospKycStatus> = PospResult.Success(PospKycStatus.NOT_DONE)
     var kycLog: PospResult<Unit> = PospResult.Success(Unit)
 
+    var training: PospResult<PospTraining> = PospResult.Success(PospTraining(isStarted = true))
+    var trainingStart: PospResult<Unit> = PospResult.Success(Unit)
+    override suspend fun getTraining() = training.also { calls += "training" }
+    override suspend fun startTraining() = trainingStart.also { calls += "startTraining" }
     override suspend fun getKycStatus() = kyc.also { calls += "kyc" }
     override suspend fun logKycStarted() = kycLog.also { calls += "logKyc" }
     var finalOtp: PospResult<Unit> = PospResult.Success(Unit)

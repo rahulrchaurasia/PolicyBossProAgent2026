@@ -1,6 +1,10 @@
 package com.policyboss.policybosspro.feature.home
 
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStep
+import com.policyboss.policybosspro.feature.pospDocs.model.PospTraining
+import com.policyboss.policybosspro.feature.pospDocs.model.PospKycStatus
+import com.policyboss.policybosspro.feature.pospDocs.model.PospMaritalStatus
+import com.policyboss.policybosspro.feature.pospDocs.data.model.PospSavedDetails
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStatus
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocListItem
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospResult
@@ -14,6 +18,7 @@ import com.policyboss.policybosspro.core.network.ConnectivityObserver
 import com.policyboss.policybosspro.core.repository.home.HomeRepository
 import com.policyboss.policybosspro.core.repository.posp.LocalPospStatusRepository
 import com.policyboss.policybosspro.core.repository.posp.PospJourney
+import com.policyboss.policybosspro.core.repository.posp.PospManualStatus
 import com.policyboss.policybosspro.core.repository.posp.PospStage
 import com.policyboss.policybosspro.core.repository.posp.PospStatus
 import com.policyboss.policybosspro.feature.dummyData.AppDummyData
@@ -129,7 +134,7 @@ class PospSetupCardTest {
     }
 
     @Test
-    fun `just registered shows 20 percent and the exam note`() {
+    fun `just registered shows 20 percent and no made-up exam note`() {
         val ui = PospSetupUi.from(PospStage.JUST_REGISTERED.status)!!
         assertEquals(20, ui.progressPercent)
         assertEquals(
@@ -137,10 +142,7 @@ class PospSetupCardTest {
             ui.steps.map { it.type }
         )
         assertEquals("Training comes first", PospSetupStepType.TRAINING_EXAM, ui.steps.first().type)
-        assertEquals(
-            "Exam unlocks in 3 days",
-            ui.steps.first { it.type == PospSetupStepType.TRAINING_EXAM }.note
-        )
+        assertNull(ui.steps.first { it.type == PospSetupStepType.TRAINING_EXAM }.note)
         assertEquals(1000, ui.bossCoins)
     }
 
@@ -214,7 +216,7 @@ class PospSetupCardTest {
     }
 
     @Test
-    fun `home hides the card for a different user`() = runTest(testDispatcher) {
+    fun `for a different user home follows the who-sees-the-card setting`() = runTest(testDispatcher) {
         val data = createAppDataManager()
         data.savePendingPospSetupMobile("9876543210")
         data.saveUserMobile("9123456780")
@@ -222,7 +224,7 @@ class PospSetupCardTest {
         val viewModel = createViewModel(data)
         advanceUntilIdle()
 
-        assertNull(viewModel.uiState.value.pospSetup)
+        assertEquals(PospManualStatus.ONLY_FOR_APP_REGISTERED_USER, viewModel.uiState.value.pospSetup == null)
     }
 
     @Test
@@ -253,7 +255,7 @@ class PospSetupCardTest {
         assertEquals(PospSetupStepStatus.NOT_STARTED to null, docsChip(steps()))
         assertEquals(PospSetupStepStatus.IN_PROGRESS to "2 of 7 sent", docsChip(steps(PospDocStatus.VERIFIED, PospDocStatus.INVALID)))
         assertEquals(PospSetupStepStatus.IN_PROGRESS to "Requested re-upload", docsChip(steps(PospDocStatus.VERIFIED, PospDocStatus.REJECTED)))
-        assertEquals(PospSetupStepStatus.IN_PROGRESS to "KYC pending", docsChip(steps(*sent)))
+        assertEquals(PospSetupStepStatus.IN_PROGRESS to "Documents sent", docsChip(steps(*sent)))
     }
 
     @Test
@@ -263,6 +265,78 @@ class PospSetupCardTest {
         assertEquals(46, PospStage.JUST_REGISTERED.status.withDocuments(steps(*sent)).progressPercent)
         assertEquals(PospStage.KYC_DONE.status, PospStage.KYC_DONE.status.withDocuments(steps(*sent)))
         assertEquals(PospStatus.Completed, PospStatus.Completed.withDocuments(steps(*sent)))
+    }
+
+    @Test
+    fun `kyc result shows once all documents are sent, and only the letter completes the row`() {
+        val sent = steps(*Array(7) { PospDocStatus.VERIFIED })
+        fun card(items: List<PospDocListItem>, kyc: PospKycStatus, letter: Boolean = false) =
+            PospStage.JUST_REGISTERED.status.withDocuments(items, kyc, letter).let { Triple(it.docsKyc.status, it.docsKyc.note, it.progressPercent) }
+        val inProgress = PospSetupStepStatus.IN_PROGRESS
+        assertEquals(Triple(inProgress, "KYC pending", 46), card(sent, PospKycStatus.NOT_DONE))
+        assertEquals(Triple(inProgress, "KYC failed, try again", 46), card(sent, PospKycStatus.FAILED))
+        assertEquals(Triple(inProgress, "KYC rejected, do it again", 46), card(sent, PospKycStatus.REJECTED))
+        assertEquals(Triple(inProgress, "KYC in review", 46), card(sent, PospKycStatus.IN_REVIEW))
+        assertEquals(Triple(inProgress, "KYC completed", 50), card(sent, PospKycStatus.DONE))
+        assertEquals(Triple(PospSetupStepStatus.DONE, null, 50), card(sent, PospKycStatus.DONE, letter = true))
+        val rejected = steps(PospDocStatus.REJECTED, *Array(6) { PospDocStatus.VERIFIED })
+        assertEquals("A rejected document comes first", "Requested re-upload", card(rejected, PospKycStatus.DONE, letter = true).second)
+    }
+
+    @Test
+    fun `home asks for kyc only after the documents, and keeps the answer when offline`() = runTest(testDispatcher) {
+        val data = createAppDataManager()
+        data.saveUserMobile("9876543210")
+        val viewModel = createViewModel(data)
+        fun note() = viewModel.uiState.value.pospSetup!!.steps.first { it.type == PospSetupStepType.DOCS_KYC }.note
+        documents.kyc = PospResult.Success(PospKycStatus.FAILED)
+        viewModel.refreshPospStatus(); advanceUntilIdle()
+        assertFalse("kyc" in documents.calls)
+
+        documents.statuses = PospResult.Success(
+            listOf("PROFILE", "QUALIFICATION", "PAN", "ADDRESS_PROOF", "POSP_ACC_DOC")
+                .map { PospDocumentRecord(it, "Pending", "Yes", "", "https://files.example/$it.jpg") }
+        )
+        documents.saved = PospResult.Success(PospSavedDetails("", true, PospMaritalStatus.entries.first(), false, null, "", false, "", "", "", ""))
+        viewModel.refreshPospStatus(); advanceUntilIdle()
+        assertEquals("KYC failed, try again", note())
+
+        documents.kyc = PospResult.Failed(ErrorMessages.of(ErrorKind.TIMEOUT))
+        viewModel.refreshPospStatus(); advanceUntilIdle()
+        assertEquals("KYC failed, try again", note())
+    }
+
+    @Test
+    fun `training chip and percentage follow the server`() {
+        val sent = steps(*Array(7) { PospDocStatus.VERIFIED })
+        fun check(training: PospTraining?, items: List<PospDocListItem>, status: PospSetupStepStatus, note: String?, percent: Int) {
+            val result = PospStage.JUST_REGISTERED.status.withTraining(training, items)
+            assertEquals(Triple(status, note, percent), Triple(result.training.status, result.training.note, result.progressPercent))
+        }
+        check(null, sent, PospSetupStepStatus.NOT_STARTED, null, 20)
+        check(PospTraining(), sent, PospSetupStepStatus.NOT_STARTED, null, 20)
+        check(PospTraining(true, completedHours = 12), sent, PospSetupStepStatus.IN_PROGRESS, "12 of 30 hrs done", 32)
+        check(PospTraining(true, true, 30), steps(), PospSetupStepStatus.IN_PROGRESS, "Upload documents to unlock exam", 50)
+        check(PospTraining(true, true, 30), sent, PospSetupStepStatus.IN_PROGRESS, "Exam pending approval", 50)
+        check(PospTraining(true, true, 30, isPanAtIib = true), sent, PospSetupStepStatus.IN_PROGRESS, "Start exam", 50)
+        check(PospTraining(true, true, 30, true, isExamPassed = true), sent, PospSetupStepStatus.DONE, null, 50)
+        assertEquals(PospStatus.Completed, PospStatus.Completed.withTraining(PospTraining(), sent))
+    }
+
+    @Test
+    fun `home keeps the known training when only the details call fails`() = runTest(testDispatcher) {
+        val data = createAppDataManager()
+        data.saveUserMobile("9876543210")
+        documents.saved = PospResult.Success(PospSavedDetails("", false, null, null, null, "", false, "", "", "", "", training = PospTraining(true, completedHours = 12)))
+        val viewModel = createViewModel(data)
+        fun note() = viewModel.uiState.value.pospSetup!!.steps.first().note
+        viewModel.refreshPospStatus(); advanceUntilIdle()
+        assertEquals("12 of 30 hrs done", note())
+        documents.saved = PospResult.Failed(ErrorMessages.of(ErrorKind.TIMEOUT))
+        viewModel.refreshPospStatus(); advanceUntilIdle()
+        assertEquals("12 of 30 hrs done", note())
+        data.saveUserMobile("9123456780"); advanceUntilIdle()
+        assertNull(note())
     }
 
     @Test

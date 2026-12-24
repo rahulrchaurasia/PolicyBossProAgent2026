@@ -15,6 +15,7 @@ import com.policyboss.policybosspro.feature.pospDocs.data.model.PospResult
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospSavedDetails
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospVerifiedByApi
 import com.policyboss.policybosspro.feature.pospDocs.model.PospKycStatus
+import com.policyboss.policybosspro.feature.pospDocs.model.PospTraining
 
 /**
  * POSP documents, for the logged-in user.
@@ -65,6 +66,11 @@ interface PospDocumentsRepository {
 
     /** Creates the "KYC pending" record its result is saved in. Never call it when KYC is done. */
     suspend fun logKycStarted(): PospResult<Unit>
+
+    suspend fun getTraining(): PospResult<PospTraining>
+
+    /** Only on the user's own tap: the server records the start date. */
+    suspend fun startTraining(): PospResult<Unit>
 
     /** Final registration: OTP to the saved mobile, then its check, then submit. */
     suspend fun sendFinalOtp(email: String): PospResult<Unit>

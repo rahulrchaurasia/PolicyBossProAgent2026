@@ -282,6 +282,22 @@ class PospDocumentsRepositoryTest {
         assertTrue(answering(no).getKycStatus() is PospResult.Failed)
     }
 
+    @Test fun `training is read the same from both servers, and started like the website`() = runTest {
+        mapOf(
+            """"Training_Status":"","Training_Start_Date":null,"Completed_Hours":null""" to PospTraining(),
+            """"Training_Status":"Started","Training_Start_Date":"2026-12-18T16:02:50.000Z","Completed_Hours":"12:30:00"""" to PospTraining(isStarted = true, completedHours = 12),
+            """"Training_Status":"Completed","Training_Start_Date":"2026-12-18T16:02:50.000Z","Completed_Hours":"30:00:00","Exam_Status":"","POSP_UploadingDateAtIIB":null""" to PospTraining(true, true, 30),
+            """"Training_Status":"Completed","Completed_Hours":"30:00:00","Exam_Status":"Completed","POSP_UploadingDateAtIIB":"2026-12-22T00:00:00.000Z"""" to PospTraining(true, true, 30, isPanAtIib = true, isExamPassed = true),
+        ).forEach { (fields, training) ->
+            assertEquals(PospResult.Success(training), answering("""{"Status":"Success","data":{$fields}}""").getTraining())
+            assertEquals(training, answering("""{"POSP_USER":{$fields}}""").getSavedDetails().data()!!.training)
+        }
+        assertEquals(PospResult.Success(Unit), answering("""{"Status":"SUCCESS"}""").startTraining())
+        assertEquals("GET", sent.last().method)
+        assertEquals("https://api.policyboss.com:5443/onboarding/start_training_call?ss_id=101", sent.last().url)
+        assertEquals(PospResult.Rejected(PospRejection.TRAINING_NOT_STARTED), answering("""{"Status":"FAIL"}""").startTraining())
+    }
+
     @Test fun `failures get their own kind`() = runTest {
         fun kind(r: PospResult<*>) = (r as PospResult.Failed).error.kind
         assertEquals(ErrorKind.SERVER_UNAVAILABLE, kind(answering("{}", 503).getDocumentStatuses()))

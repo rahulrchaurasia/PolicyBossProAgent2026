@@ -1214,6 +1214,31 @@ class PospDocsViewModel @Inject constructor(
 
     fun loadFinal() {
         viewModelScope.launch { _finalSubmit.update { it.copy(mobile = appDataManager.getUserMobile()) } }
+        // Also called when the phone turns: a later phase stays as it is
+        if (_finalSubmit.value.phase == PospFinalPhase.CHECKING) checkTraining()
+    }
+
+    private fun checkTraining() {
+        submit {
+            _finalSubmit.update { it.copy(isLoading = true, notice = null) }
+            val result = repository.getTraining()
+            _finalSubmit.update {
+                if (result is PospResult.Success) {
+                    it.copy(isLoading = false, phase = if (result.data.isStarted) PospFinalPhase.TERMS else PospFinalPhase.TRAINING)
+                } else it.copy(isLoading = false, notice = PospDocsMessages.notice(result))
+            }
+        }
+    }
+
+    private fun startTraining() {
+        submit {
+            _finalSubmit.update { it.copy(isLoading = true, notice = null) }
+            val result = repository.startTraining()
+            _finalSubmit.update {
+                if (result is PospResult.Success) it.copy(isLoading = false, phase = PospFinalPhase.TERMS)
+                else it.copy(isLoading = false, notice = PospDocsMessages.notice(result))
+            }
+        }
     }
 
     fun onFinalAction(action: PospDocsAction) {
@@ -1227,6 +1252,8 @@ class PospDocsViewModel @Inject constructor(
             }
             is PospDocsAction.OnConsentChange -> _finalSubmit.update { it.copy(consent = action.value, notice = null) }
             PospDocsAction.OnPrimaryClick -> when (_finalSubmit.value.phase) {
+                PospFinalPhase.CHECKING -> checkTraining()
+                PospFinalPhase.TRAINING -> startTraining()
                 PospFinalPhase.TERMS -> if (_finalSubmit.value.consent) sendFinalOtp()
                 PospFinalPhase.DONE -> send(PospDocsEvent.Close)
                 PospFinalPhase.OTP -> Unit

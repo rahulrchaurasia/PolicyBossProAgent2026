@@ -302,8 +302,18 @@ class PospDocumentsRepositoryImpl internal constructor(
     // ---- KYC ---------------------------------------------------------------------------------
 
     override suspend fun getKycStatus() = call(
-        request = { getKycStatus(it.ssId) },
+        request = { getUserStatus(it.ssId) },
         read = { if (PospOnboardingMapper.isSuccess(it)) success(PospOnboardingMapper.kycStatus(it)) else badResponse() },
+    )
+
+    override suspend fun getTraining() = call(
+        request = { getUserStatus(it.ssId) },
+        read = { if (PospOnboardingMapper.isSuccess(it)) success(PospOnboardingMapper.trainingStatus(it)) else badResponse() },
+    )
+
+    override suspend fun startTraining() = call(
+        request = { startTraining(it.ssId) },
+        read = { it.orReject(PospRejection.TRAINING_NOT_STARTED) { } },
     )
 
     override suspend fun sendFinalOtp(email: String) = call(

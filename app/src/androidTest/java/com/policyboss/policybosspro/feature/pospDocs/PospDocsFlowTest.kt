@@ -152,10 +152,8 @@ class PospDocsFlowTest {
         tap("Fetch PAN number")
         waitFor("Fetch PAN details")
         shot("6_pan_read")
+        // A complete answer uploads the PAN by itself and opens the next step
         tap("Fetch PAN details")
-        waitFor("PAN NAME")
-        shot("7_pan_verified")
-        tap("Submit")
 
         waitFor("Address line 1")
         select("Select address proof", "Voter ID card")
@@ -174,10 +172,8 @@ class PospDocsFlowTest {
         picture.writeBytes(copy)
         pick("Upload a cancelled cheque")
         tap("Fetch account number")
+        // A verified account at a known bank uploads the cheque by itself, like the PAN
         tap("Fetch account details")
-        waitFor("Test Bank")
-        shot("b_bank")
-        tap("Submit")
 
         waitFor("Relation to nominee")
         select("Select relation", "Self")
@@ -314,6 +310,8 @@ class FakePospDocumentsRepository : PospDocumentsRepository {
     var saved: PospResult<PospSavedDetails?> = PospResult.Success(null)
 
     override suspend fun getSavedDetails() = saved.also { calls += "details" }
+    override suspend fun getTraining() = PospResult.Success(PospTraining(isStarted = true)).also { calls += "training" }
+    override suspend fun startTraining() = PospResult.Success(Unit).also { calls += "startTraining" }
     override suspend fun getDocumentStatuses() = statuses.also { calls += "statuses" }
     override suspend fun removeDocument(docType: PospDocType) = PospResult.Success(Unit).also { calls += "remove $docType" }
     override suspend fun sendOtp(email: String) = PospResult.Success(Unit).also { calls += "sendOtp $email" }

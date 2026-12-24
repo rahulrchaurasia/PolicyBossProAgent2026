@@ -5,6 +5,7 @@ import com.policyboss.policybosspro.feature.pospDocs.model.PospAddressProof
 import com.policyboss.policybosspro.feature.pospDocs.model.PospMaritalStatus
 import com.policyboss.policybosspro.feature.pospDocs.model.PospNomineeRelation
 import com.policyboss.policybosspro.feature.pospDocs.model.PospQualification
+import com.policyboss.policybosspro.feature.pospDocs.model.PospTraining
 import java.io.InputStream
 
 /** Every date in this file is dd/MM/yyyy, as shown to the user; the repository converts it for the API. */
@@ -37,6 +38,8 @@ enum class PospRejection {
      * the file to. Seen when the account was not set up for POSP document upload on the server.
      */
     DOC_LOG_MISSING,
+    /** The server would not start the training. */
+    TRAINING_NOT_STARTED,
     /** No SSID or mobile saved: nothing was sent. */
     NOT_SIGNED_IN,
 }
@@ -171,6 +174,9 @@ class PospSavedDetails(
     val qualification: PospQualification? = null,
     val pan: String = "",
     val bank: PospSavedBank = PospSavedBank(),
+    val training: PospTraining = PospTraining(),
+    /** The end of the documents part: comes after the agreement and its OTP. */
+    val hasAppointmentLetter: Boolean = false,
 ) {
     /** Steps 6 and 7 reached the server. */
     val isComplete: Boolean get() = hasNominee && maritalStatus != null && hasSalesExperience != null
