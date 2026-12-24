@@ -18,6 +18,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.policyboss.policybosspro.feature.pospDocs.model.PospBankState
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsAction
+import com.policyboss.policybosspro.feature.pospDocs.model.PospKycState
+import com.policyboss.policybosspro.feature.pospDocs.model.PospKycStatus
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsMessages
 import com.policyboss.policybosspro.feature.pospDocs.model.PospEducationState
 import com.policyboss.policybosspro.feature.pospDocs.model.PospField
@@ -25,6 +27,7 @@ import com.policyboss.policybosspro.feature.pospDocs.model.PospPanState
 import com.policyboss.policybosspro.feature.pospDocs.model.PospQualification
 import com.policyboss.policybosspro.feature.pospDocs.model.PospVerifyStage
 import com.policyboss.policybosspro.feature.pospDocs.ui.PospBankScreen
+import com.policyboss.policybosspro.feature.pospDocs.ui.PospDocumentsUploadedScreen
 import com.policyboss.policybosspro.feature.pospDocs.ui.PospEducationScreen
 import com.policyboss.policybosspro.feature.pospDocs.ui.PospPanScreen
 import com.policyboss.policybosspro.ui.theme.PolicyBossTheme
@@ -114,6 +117,21 @@ class PospPanScreenTest {
             compose.onNodeWithText("Continue").performClick()
         }
         assertEquals(List(3) { PospDocsAction.OnPrimaryClick }, taps)
+    }
+
+    @Test
+    fun kycTips_showOnlyWhenKycCanStart() {
+        var state by mutableStateOf(PospKycState(PospKycStatus.NOT_DONE))
+        compose.setContent { PolicyBossTheme { PospDocumentsUploadedScreen(state, {}) } }
+        val tip = "Finish within 5 minutes."
+        listOf(PospKycStatus.NOT_DONE to "Proceed to KYC", PospKycStatus.FAILED to "Try KYC again").forEach { (status, button) ->
+            state = PospKycState(status)
+            compose.onNodeWithText(tip).assertIsDisplayed()
+            compose.onNodeWithText(button).assertIsDisplayed()
+            screenshot("kyc_${status.name.lowercase()}")
+        }
+        state = PospKycState(PospKycStatus.DONE)
+        compose.onNodeWithText(tip).assertDoesNotExist()
     }
 
     private fun screenshot(name: String) {

@@ -111,7 +111,7 @@ Video checks:
 
 English sentence: "I give consent to be P.O.S.P of Landmark Insurance Brokers PolicyBoss".
 
-If all checks pass the result is **approve**; if one fails it is **manual review**. ❓ What our server saves as `KYC_Status` for manual review is not known.
+If all checks pass the result is **approve**; if one fails it is **manual review**. In try 5 a manual review of the ID photo was saved as `KYC_Status = FAIL`, with the reason. ✅
 
 ## 6. QR code and short link
 
@@ -142,6 +142,7 @@ Start with **A**. Consider B later if many users fail at the camera step.
 
 - Screen: `PospKycScreen`; result: `PospDocumentsUploadedScreen`; page address and end check: `PospKycPage`.
 - Before the page opens, the app sends call 1 of section 4 (`Doc_Type=KYC`, `Status=Pending`), as the website form does.
+- Before KYC, and after a failure, the app shows three tips: original card, whole card in the frame, finish within 5 minutes.
 - Any `KYC_Status` other than empty, `Pending`, `FAIL` or `SUCCESS` is shown as "We're checking your KYC". ❓ Confirm with question 1.
 - The page saves the result about 5 seconds after the video ends, so leaving at that moment can lose it.
 
@@ -166,11 +167,13 @@ Start with **A**. Consider B later if many users fail at the camera step.
 
 ## 8. Questions for the backend team
 
-1. What is `KYC_Status` when HyperVerge says manual review, and who decides then?
+1. When HyperVerge says manual review, our server saves `FAIL` (seen in try 5). Does anyone still review it, and can it change to `SUCCESS` later?
 2. If the user closes the app in the middle, does HyperVerge tell our server the result, or is it lost?
 3. Security: the KYC page opens with only an SSID in the address. Can someone open another person's KYC by changing the number? A one-time link would be safer.
 4. Security: `get_posp_doc_log_details` and `posps/dsas/view` answer without a login. Should they?
-5. Does our HyperVerge plan include the Android library, and can it use the `SKYC` workflow?
+5. The HyperVerge token lasts 5 minutes and the page never renews it, so a slow user fails after taking the photo. Can it last longer, for example 30 minutes?
+6. Can `hyperverge_kyc_result` return the real reason? For an expired token it was empty.
+7. Does our HyperVerge plan include the Android library, and can it use the `SKYC` workflow?
 
 ## 9. Not checked yet
 
@@ -185,3 +188,39 @@ Start with **A**. Consider B later if many users fail at the camera step.
 | 1. Computer: "Proceed For KYC" → "Click Here" → "Proceed on Mobile" | Returned to the form; server status went from empty to `FAIL`. Reason not known |
 | 2. Phone size: KYC page | ID choice shown directly, PAN photo tips opened, stopped there |
 | 3. Computer again: QR shown; short link opened at phone size | Same ID choice; the computer page switched to "we will wait" |
+| 4. Phone Chrome (Samsung M53), KYC page opened directly, PAN photo taken | **Failed: "Token Expired"**, see below |
+| 5. Same phone, new page, three PAN photos within 80 seconds | **Failed: "Document captured from screen"**, see below |
+
+**What happened in try 4** ✅
+
+| Time | Step |
+|---|---|
+| 10:59 | Page opened; it asked for the HyperVerge token at once. "Which ID Card are you using?" |
+| 11:07 | PAN Card chosen |
+| 11:07:55 | First HyperVerge background call refused: 401 |
+| 11:12:23 | "Use This Photo" → `readId` answered 401 "Token Expired" |
+| 11:12:30 | `hyperverge_kyc_result` saved `KYC_Status = FAIL`, with an **empty** `Hyperverge_Failure_Reason` |
+| 11:12:31 | Page showed "KYC Failed / Something went wrong" |
+| 11:12:36 | Page opened `/posp-form`, then `/login`, because that browser was not signed in |
+
+- **The token lasts only 5 minutes** (300 seconds, read from the token itself). It starts when the page opens, not when the user takes the photo, and the page never renews it.
+- The user can still take the photo after it expires and only then sees the failure. The PAN itself was never checked.
+- `/posp-form` opened 5 seconds after the failure was shown, as the app screen expects.
+
+**What happened in try 5** ✅
+
+| Time | Step |
+|---|---|
+| 11:14:05 | Page opened, `startTransaction` 200 |
+| 11:14:32 | Photo 1 → `readId` 200, "Document captured from screen" (code 130), action `retake` |
+| 11:14:52 | Photo 2 → same answer, `retake` |
+| 11:15:23 | Photo 3 → same answer, also partly cut off, action `manualReview` |
+| 11:15:28 | `NSDLPanValidation` 200, then `finishTransaction` 200 |
+| 11:15:35 | `hyperverge_kyc_result`: `KYC_Status = FAIL`, reason "Document captured from screen" |
+| 11:15:36 | Page showed "KYC Failed" with that reason |
+| 11:15:41 | Page opened `/posp-form` |
+
+- The user gets three photos. After the third bad one KYC ends, and the video step is not shown.
+- `get_posp_user_status` had no failure reason in it, so the app can show only "KYC not completed". The page itself shows the reason for 5 seconds first.
+
+**More from 24 Dec 2026 (phone Chrome):** KYC must use the **original physical card** — HyperVerge refused a PAN shown on a screen ("Document captured from screen"). The site camera permission can also get blocked in the phone browser and then the page shows an "Allow camera permissions" screen; the user has to re-allow it. A SUCCESS run inside the app is still pending and needs the account holder with their original card.

@@ -2,8 +2,10 @@ package com.policyboss.policybosspro.feature.pospDocs.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,10 +13,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -91,6 +96,7 @@ fun PospDocumentsUploadedScreen(
             Column(
                 modifier = Modifier
                     .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp)
                     .padding(top = 32.dp, bottom = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -108,6 +114,10 @@ fun PospDocumentsUploadedScreen(
                     color = AppColors.TextSecondary,
                     textAlign = TextAlign.Center
                 )
+                if (content.canStart) {
+                    Spacer(modifier = Modifier.height(20.dp))
+                    KycTips()
+                }
                 if (state.notice != null) {
                     Spacer(modifier = Modifier.height(16.dp))
                     PospNoticeBanner(state.notice)
@@ -128,7 +138,43 @@ fun PospDocumentsUploadedScreen(
     }
 }
 
-private class KycContent(val title: String, val message: String, val button: String, val action: PospDocsAction)
+/** The reasons KYC fails most easily: the page's session ends after 5 minutes, and a photo of a screen is refused. */
+private val KYC_TIPS = listOf(
+    "Use your original card, not a photo on a screen.",
+    "Keep the whole card inside the frame.",
+    "Finish within 5 minutes.",
+)
+
+@Composable
+private fun KycTips() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(AppColors.BlueTintBackground, RoundedCornerShape(12.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        KYC_TIPS.forEach { tip ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(
+                    imageVector = Icons.Outlined.CheckCircle,
+                    contentDescription = null,
+                    tint = AppColors.PrimaryBlue,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = tip,
+                    style = MaterialTheme.typography.bodyMediumNormal,
+                    color = AppColors.TextPrimary
+                )
+            }
+        }
+    }
+}
+
+private class KycContent(val title: String, val message: String, val button: String, val action: PospDocsAction) {
+    val canStart get() = action == PospDocsAction.OnProceedToKycClick
+}
 
 private fun contentFor(state: PospKycState): KycContent = when (state.status) {
     PospKycStatus.DONE -> KycContent(
@@ -139,7 +185,7 @@ private fun contentFor(state: PospKycState): KycContent = when (state.status) {
         "Check again", PospDocsAction.OnRetryClick
     )
     PospKycStatus.FAILED -> KycContent(
-        "KYC not completed", "Sit in good light, keep your PAN card or driving license ready and try again.",
+        "KYC not completed", "Check these tips, sit in good light and try again.",
         "Try KYC again", PospDocsAction.OnProceedToKycClick
     )
     PospKycStatus.REJECTED -> KycContent(
