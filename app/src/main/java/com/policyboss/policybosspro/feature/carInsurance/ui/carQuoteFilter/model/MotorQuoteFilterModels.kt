@@ -65,6 +65,7 @@ data class QuoteFilterState(
 
     // Discounts
     val antiTheftDevice: Boolean = false,
+    val isAaiMember: Boolean = false,
     val garageBenefit: Boolean = false,
     val payAsYouDrive: Boolean = false,
     val odometerReading: String = "",
@@ -140,6 +141,7 @@ data class QuoteFilterState(
             count += selectedAddOnIds.size
             count += accessoriesFilterCount
             if (antiTheftDevice) count++
+            if (isAaiMember) count++
             if (garageBenefit) count++
             if (payAsYouDrive) count++
             if (voluntaryExcess != "No") count++
@@ -179,6 +181,7 @@ data class QuoteFilterState(
             if (isElectricalActive) count++
             if (isNonElectricalActive) count++
             if (antiTheftDevice) count++
+            if (isAaiMember) count++
             if (garageBenefit) count++
             if (payAsYouDrive) count++
             if (voluntaryExcess != "No") count++

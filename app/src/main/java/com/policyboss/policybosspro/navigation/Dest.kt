@@ -3,6 +3,7 @@ package com.policyboss.policybosspro.navigation
 
 
 import com.policyboss.policybosspro.feature.bikeInsurance.model.BikeEntryMode
+import com.policyboss.policybosspro.feature.cvInsurance.model.CvEntryMode
 import com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode
 import com.policyboss.policybosspro.feature.login.model.verifyAccount.VerifyOtpSource
 
@@ -228,6 +229,31 @@ sealed class Dest {
 
     @Serializable
     data object BikeCompareQuotes : Dest()
+
+    // --- Commercial Vehicle (CV) Insurance Destinations ---
+    @Serializable
+    data class NewCvInsurance(
+        val entryMode: CvEntryMode = CvEntryMode.WITHOUT_CV_NUMBER,
+        val cvNumber: String? = null
+    ) : Dest()
+
+    @Serializable
+    data object EditCvDetails : Dest()
+
+    @Serializable
+    data object CvQuoteLoading : Dest()
+
+    @Serializable
+    data object CvQuoteResults : Dest()
+
+    @Serializable
+    data object CvQuoteFilter : Dest()
+
+    @Serializable
+    data object CvPolicyDetail : Dest()
+
+    @Serializable
+    data object CvCompareQuotes : Dest()
 
     //endregion
 

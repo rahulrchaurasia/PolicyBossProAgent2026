@@ -28,7 +28,8 @@ fun buildPremiumInitiateRequest(
     input: PremiumInitiateInput,
     ssId: String,
     appVersion: String,
-    today: LocalDate
+    today: LocalDate,
+    fbaId: String = ""
 ): PremiumInitiateRequest {
     val vehicle = input.vehicle
     val premium = vehicle.premiumData
@@ -36,8 +37,10 @@ fun buildPremiumInitiateRequest(
     val registrationNo = formatRegistrationNumber(vehicle.registrationNumber)
     val ccRange = vahanCcRange(premium.vahanCcSlab)
 
-    // The form field is pre-filled from Pyp_Policy_Expiry_Date and may have been edited
-    val expiryDate = VehicleDateFormatter.toApiDate(input.policyExpiryDate)
+    // The form field is pre-filled from Pyp_Policy_Expiry_Date and may have been edited;
+    // clamp multi-year TP expiry dates (>12 months ahead) to year-end to match web parity.
+    val rawExpiryDate = VehicleDateFormatter.toApiDate(input.policyExpiryDate)
+    val expiryDate = normalizePolicyExpiryDate(rawExpiryDate, today)
     // Break-in: previous policy expiry is before today
     val isBreakin = isPolicyExpired(expiryDate, today).yesNo()
 
@@ -78,6 +81,7 @@ fun buildPremiumInitiateRequest(
         isLlOccupants = input.isLlOccupants.yesNo(),
         isPaOccupants = input.isPaOccupants.yesNo(),
         isAntitheftFit = input.isAntitheftFit.yesNo(),
+        isAaiMember = input.isAaiMember.yesNo(),
         isGarageBenefit = input.isGarageBenefit.yesNo(),
         payAsYouDrive = input.payAsYouDrive.yesNo(),
         odometerRed = input.odometerRed,
@@ -99,13 +103,14 @@ fun buildPremiumInitiateRequest(
         middleName = name.middle,
         lastName = name.last,
         ssId = ssId.toIntOrZero(),
+        fbaId = fbaId.toIntOrZero(),
         subFbaId = 0,
         appVersion = appVersion,
         vehicleInsuranceSubtype = input.policyType.apiSubtype,
         isBreakin = isBreakin,
         // Expiry date is only filled when "Do you have existing policy?" is Yes
         isPolicyExist = expiryDate.isNotBlank().yesNo(),
-        isTpPolicyExists = NO,
+        isTpPolicyExists = if (input.policyType == PolicyType.OD_ONLY) null else NO,
         isLlEmp = if (isTpRequote) NO else null,
         isRecommendedVehicle = if (isTpRequote) NO else null,
         pospErpId = if (isTpRequote) "" else null,
@@ -114,7 +119,13 @@ fun buildPremiumInitiateRequest(
         enginNumber = premium.engineNumber,
         isFastlaneManufacture = premium.isFastlaneManufacture.yesNo(),
         isFastlaneRegistration = premium.isFastlaneRegistration.yesNo(),
-        tpInsurerId = input.tpInsurerId,
+        puccNumber = premium.pucNumber,
+        puccEndDate = premium.pucExpiryDateApi,
+        tpInsurerId = if (input.policyType == PolicyType.OD_ONLY) {
+            input.tpInsurerId.toIntOrZero().takeIf { it > 0 }
+        } else {
+            null
+        },
         customerName = input.customerName.trim(),
         permanentPincode = premium.permanentPincode,
         previousPolicyNumber = premium.previousPolicyNumber,
@@ -158,18 +169,36 @@ fun formatRegistrationNumber(raw: String): String {
 
 /**
  * `vahan_cc_min` / `vahan_cc_max` for an IRDAI private-car TP slab:
- * `0_TO_1000` -> 600..1000, `1000_TO_1500` -> 1000..1500, `1500_ABOVE` -> 1500..0 (no upper bound).
+ * `0_TO_1000` -> 600..1000, `1000_TO_1500` -> 1000..1500, `1500_ABOVE` / `1500_TO_9999` -> 1500..null.
  * Any other `<min>_TO_<max>` slab is parsed as-is; unknown -> 0..0.
  */
-fun vahanCcRange(slab: String): Pair<Int, Int> {
+fun vahanCcRange(slab: String): Pair<Int, Int?> {
     val value = slab.trim().uppercase(Locale.ENGLISH)
     return when (value) {
         "0_TO_1000" -> 600 to 1000
         "1000_TO_1500" -> 1000 to 1500
-        "1500_ABOVE" -> 1500 to 0 // TODO confirm upper bound with backend
+        "1500_ABOVE", "1500_TO_9999" -> 1500 to null
         else -> Regex("^(\\d+)_TO_(\\d+)$").find(value)
             ?.let { it.groupValues[1].toInt() to it.groupValues[2].toInt() }
             ?: (0 to 0)
+    }
+}
+
+/**
+ * Clamps multi-year TP expiry dates (more than 12 months in the future, e.g. 2028-07-03 on a
+ * 2025 car) to the end of the current year (`YYYY-12-31`), matching the PolicyBoss web flow.
+ */
+internal fun normalizePolicyExpiryDate(expiryDateApi: String, today: LocalDate): String {
+    if (expiryDateApi.isBlank()) return ""
+    return try {
+        val parsed = LocalDate.parse(expiryDateApi)
+        if (parsed.isAfter(today.plusMonths(12))) {
+            LocalDate.of(today.year, 12, 31).toString()
+        } else {
+            expiryDateApi
+        }
+    } catch (_: DateTimeParseException) {
+        expiryDateApi
     }
 }
 

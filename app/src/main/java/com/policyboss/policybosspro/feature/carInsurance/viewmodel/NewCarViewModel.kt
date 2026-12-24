@@ -1304,6 +1304,7 @@ class NewCarViewModel @Inject constructor(
                             electricalAccessoriesAmount = "0",
                             nonElectricalAccessoriesAmount = "0",
                             antiTheftDevice = false,
+                            isAaiMember = false,
                             garageBenefit = false,
                             payAsYouDrive = false,
                             odometerReading = "",
@@ -1397,6 +1398,16 @@ class NewCarViewModel @Inject constructor(
                 }
             }
 
+            is NewCarAction.OnUpdateDraftAaiMember -> {
+                _uiState.update {
+                    it.copy(
+                        draftQuoteFilter = it.draftQuoteFilter.copy(
+                            isAaiMember = action.enabled
+                        )
+                    )
+                }
+            }
+
             is NewCarAction.OnUpdateDraftGarageBenefit -> {
                 _uiState.update {
                     it.copy(
@@ -1464,6 +1475,7 @@ class NewCarViewModel @Inject constructor(
                 val electricalBeforeApply = _uiState.value.appliedQuoteFilter.electricalAccessoriesAmount
                 val nonElectricalBeforeApply = _uiState.value.appliedQuoteFilter.nonElectricalAccessoriesAmount
                 val antiTheftBeforeApply = _uiState.value.appliedQuoteFilter.antiTheftDevice
+                val aaiMemberBeforeApply = _uiState.value.appliedQuoteFilter.isAaiMember
                 val garageBeforeApply = _uiState.value.appliedQuoteFilter.garageBenefit
                 val paydBeforeApply = _uiState.value.appliedQuoteFilter.payAsYouDrive
                 val odometerBeforeApply = _uiState.value.appliedQuoteFilter.odometerReading
@@ -1545,6 +1557,7 @@ class NewCarViewModel @Inject constructor(
                     newState.appliedQuoteFilter.nonElectricalAccessoriesAmount != nonElectricalBeforeApply
                 val discountsChanged =
                     newState.appliedQuoteFilter.antiTheftDevice != antiTheftBeforeApply ||
+                    newState.appliedQuoteFilter.isAaiMember != aaiMemberBeforeApply ||
                     newState.appliedQuoteFilter.garageBenefit != garageBeforeApply ||
                     newState.appliedQuoteFilter.payAsYouDrive != paydBeforeApply ||
                     newState.appliedQuoteFilter.odometerReading != odometerBeforeApply ||

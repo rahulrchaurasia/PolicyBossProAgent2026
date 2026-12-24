@@ -185,6 +185,7 @@ fun BikeQuote.withBuffetPlan(selectedAddOnIds: Set<String>): BikeQuote {
     val plan = buffetPlans.minWithOrNull(
         compareByDescending<BikeBuffetPlan> { p -> p.addOns.count { it.id in selectedAddOnIds } }
             .thenBy { p -> p.addonPremium }
+            .thenBy { p -> p.addOns.size }
     ) ?: return this
     val planNet = plan.netPremium ?: return this
     val planTax = plan.serviceTax ?: return this

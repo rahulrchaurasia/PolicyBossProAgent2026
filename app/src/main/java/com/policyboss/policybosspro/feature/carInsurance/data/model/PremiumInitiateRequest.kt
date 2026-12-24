@@ -86,7 +86,8 @@ data class PremiumInitiateRequest(
     @SerialName("is_breakin") val isBreakin: String,
     @SerialName("is_inspection_done") val isInspectionDone: String = NO,
     @SerialName("is_policy_exist") val isPolicyExist: String,
-    @SerialName("is_tp_policy_exists") val isTpPolicyExists: String = NO,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("is_tp_policy_exists") val isTpPolicyExists: String? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     @SerialName("is_ll_emp") val isLlEmp: String? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER)
@@ -121,12 +122,13 @@ data class PremiumInitiateRequest(
     @SerialName("is_tppd") val isTppd: String = NO,
     @SerialName("pucc_end_date") val puccEndDate: String = "",
     @SerialName("pucc_number") val puccNumber: String = "",
-    @SerialName("tp_insurer_id") val tpInsurerId: String,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("tp_insurer_id") val tpInsurerId: Int? = null,
     @SerialName("customer_name") val customerName: String,
     @SerialName("permanent_pincode") val permanentPincode: String,
     @SerialName("previous_policy_number") val previousPolicyNumber: String,
     @SerialName("vahan_cc_min") val vahanCcMin: Int,
-    @SerialName("vahan_cc_max") val vahanCcMax: Int,
+    @SerialName("vahan_cc_max") val vahanCcMax: Int? = null,
     @SerialName("vahan_cc_normal") val vahanCcNormal: Int,
     @SerialName("vahan_cc_slab") val vahanCcSlab: String,
     @SerialName("vahan_source") val vahanSource: String,

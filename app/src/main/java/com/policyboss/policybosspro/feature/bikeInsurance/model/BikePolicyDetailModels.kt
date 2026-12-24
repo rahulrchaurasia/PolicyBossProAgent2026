@@ -277,7 +277,7 @@ data class BikePolicyBreakupDetails(
                         )
                     }
                 }
-                val includedAddonsTotal = addonRows.sumOf { it.amount }
+                val includedAddonsTotal = quote.buffetSelection?.addonPremium ?: addonRows.sumOf { it.amount }
                 val sectionIVTotal = snapshot.odFinalPremium + includedAddonsTotal
 
                 val odRows = buildList {

@@ -121,10 +121,10 @@ data class PolicyBreakupDetails(
             } else {
                 emptyList()
             }
-            val addonTotal = if (addonItems.isNotEmpty()) {
-                buffet?.addonPremium ?: addonItems.sumOf { it.amount }
-            } else {
-                0
+            val addonTotal = when {
+                buffet != null -> buffet.addonPremium
+                addonItems.isNotEmpty() -> addonItems.sumOf { it.amount }
+                else -> 0
             }
             val unavailableAddonCount = addonItems.count { it.amountDisplayOverride == "N/A" }
 

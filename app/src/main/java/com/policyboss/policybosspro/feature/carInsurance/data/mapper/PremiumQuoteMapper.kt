@@ -87,6 +87,7 @@ private fun InsurerPremiumDto.toMotorQuote(minIdv: Int, maxIdv: Int): MotorQuote
     val netPremium = (breakup?.netPremium ?: plan?.fullPremiumBreakup?.netPremium ?: 0.0).roundToInt()
     val bundleNet = (breakup?.rsaCpaBundle?.netPremium ?: plan?.fullPremiumBreakup?.rsaCpaBundle?.netPremium ?: 0.0).roundToInt()
     val isAlacarte = addonMode?.trim().equals("ALACARTE", ignoreCase = true)
+    val isBuffet = addonMode?.trim().equals("BUFFET", ignoreCase = true)
     // ALACARTE: Addon_List is the only price source, so the rows shown match the added total
     val addonPrices = if (isAlacarte) {
         parseAlacarteAddonPrices().mapValues { it.value.roundToInt() }
@@ -128,7 +129,7 @@ private fun InsurerPremiumDto.toMotorQuote(minIdv: Int, maxIdv: Int): MotorQuote
             primary = plan?.fullPremiumBreakup,
             fallback = premiumBreakup,
             addonPrices = addonPrices,
-            planAddonPremium = plan?.addonPremium
+            planAddonPremium = if (isBuffet) (plan?.addonPremium ?: 0.0) else null
         ),
         alacarteBase = if (isAlacarte) toAlacartePriceBase() else null,
         buffetPlans = if (addonMode?.trim().equals("BUFFET", ignoreCase = true)) toBuffetPlans() else emptyList()
@@ -199,9 +200,11 @@ private fun buildBreakupSnapshot(
         .map { (code, price) ->
             MotorAddOn(id = code, name = addonTitleForBreakup(code), price = price, isSelected = true)
         }
-    val addonTotal = addonItems.sumOf { it.price }
-        .takeIf { it > 0 }
-        ?: (planAddonPremium ?: 0.0).roundToInt().coerceAtLeast(0)
+    val addonTotal = if (planAddonPremium != null) {
+        planAddonPremium.roundToInt().coerceAtLeast(0)
+    } else {
+        addonItems.sumOf { it.price }
+    }
 
     return PolicyBreakupSnapshot(
         odFinalPremium = amount(pOd, fOd, "od_final_premium"),
@@ -285,7 +288,8 @@ private fun InsurerPremiumDto.toBuffetPlans(): List<BuffetPlan> = planList.map {
     }
     // The plan's own price when it is complete, else the insurer's
     val base = plan.fullPremiumBreakup?.takeIf { it.netPremium != null && it.serviceTax != null } ?: premiumBreakup
-    val addonPremium = plan.addonPremium?.coerceAtLeast(0.0) ?: addOns.sumOf { it.price }.toDouble()
+    // Buffet mode: use Plan_Addon_Premium directly (default 0.0); never sum Plan_Addon_Breakup.
+    val addonPremium = plan.addonPremium?.takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
     BuffetPlan(
         planName = plan.planName,
         addOns = addOns,

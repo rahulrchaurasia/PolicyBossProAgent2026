@@ -98,6 +98,12 @@ data class VehicleInfoResponseDto(
     @SerialName("Pyp_Policy_Number")
     @Serializable(with = LenientNullableStringSerializer::class)
     val pypPolicyNumber: String? = null,
+    @SerialName("Puc_Number")
+    @Serializable(with = LenientNullableStringSerializer::class)
+    val pucNumber: String? = null,
+    @SerialName("Puc_Expiry_Date")
+    @Serializable(with = LenientNullableStringSerializer::class)
+    val pucExpiryDate: String? = null,
     @SerialName("Vahan_Make")
     @Serializable(with = LenientNullableStringSerializer::class)
     val vahanMake: String? = null,

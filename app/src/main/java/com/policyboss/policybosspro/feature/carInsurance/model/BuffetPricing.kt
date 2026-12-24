@@ -37,6 +37,7 @@ data class BuffetSelection(
 fun List<BuffetPlan>.closestTo(selectedAddOnIds: Set<String>): BuffetPlan? = minWithOrNull(
     compareByDescending<BuffetPlan> { plan -> plan.addOns.count { it.id in selectedAddOnIds } }
         .thenBy { it.addonPremium }
+        .thenBy { it.addOns.size }
 )
 
 /**

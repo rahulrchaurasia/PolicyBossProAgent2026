@@ -66,6 +66,8 @@ data class VehiclePremiumData(
     val manufactureDateApi: String = "",
     val policyExpiryDateApi: String = "",
     val previousPolicyNumber: String = "",
+    val pucNumber: String = "",
+    val pucExpiryDateApi: String = "",
     val chassisNumber: String = "",
     val engineNumber: String = "",
     val permanentPincode: String = "",

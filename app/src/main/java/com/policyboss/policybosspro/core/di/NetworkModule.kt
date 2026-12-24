@@ -14,6 +14,7 @@ import com.policyboss.policybosspro.core.network.QuoteRequestIdentityInterceptor
 import com.policyboss.policybosspro.core.network.isPospOnboardingCall
 import com.policyboss.policybosspro.feature.bikeInsurance.data.api.BikeInsuranceApi
 import com.policyboss.policybosspro.feature.carInsurance.data.api.CarInsuranceApi
+import com.policyboss.policybosspro.feature.cvInsurance.data.api.CvInsuranceApi
 import com.policyboss.policybosspro.feature.login.data.api.LoginApi
 import com.policyboss.policybosspro.feature.pospDocs.data.api.PospOnboardingApi
 import com.policyboss.policybosspro.feature.register.data.api.RegisterApi
@@ -118,6 +119,12 @@ object NetworkModule {
     @Singleton
     fun provideBikeInsuranceApi(retrofit: Retrofit): BikeInsuranceApi {
         return retrofit.create(BikeInsuranceApi::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun provideCvInsuranceApi(retrofit: Retrofit): CvInsuranceApi {
+        return retrofit.create(CvInsuranceApi::class.java)
     }
 
     @Provides

@@ -67,6 +67,7 @@ sealed interface HomeUiEvent {
     object NavigateToPrivilegeSuccess : HomeUiEvent
     data class NavigateToCarQuotes(val registrationNumber: String) : HomeUiEvent
     data class NavigateToBikeQuotes(val registrationNumber: String) : HomeUiEvent
+    data class NavigateToCvQuotes(val registrationNumber: String) : HomeUiEvent
     data class NavigateToWebView(val url: String, val title: String) : HomeUiEvent
     data object NavigateToPospDocs : HomeUiEvent
 

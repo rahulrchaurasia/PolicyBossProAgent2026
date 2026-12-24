@@ -389,7 +389,7 @@ class HomeViewModel @Inject constructor(
                         sendEvent(HomeUiEvent.NavigateToBikeQuotes(regNo))
                     }
                     "CV", "COMMERCIAL VEHICLE" -> {
-                        sendEvent(HomeUiEvent.ShowSnackbar("Fetching quotes for $regNo ($tab)"))
+                        sendEvent(HomeUiEvent.NavigateToCvQuotes(regNo))
                     }
                     else -> {
                         sendEvent(HomeUiEvent.ShowSnackbar("Fetching quotes for $regNo ($tab)"))

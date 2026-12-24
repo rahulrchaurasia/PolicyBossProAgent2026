@@ -124,6 +124,7 @@ private fun BikeInsurerPremiumDto.toBikeQuote(
     }
 
     val isAlacarte = addonMode?.trim().equals("ALACARTE", ignoreCase = true)
+    val isBuffet = addonMode?.trim().equals("BUFFET", ignoreCase = true)
     val addonPrices = if (isAlacarte) {
         parseBikeAlacartePrices().mapValues { it.value.roundToInt() }
     } else {
@@ -172,7 +173,7 @@ private fun BikeInsurerPremiumDto.toBikeQuote(
             primary = plan?.fullPremiumBreakup,
             fallback = premiumBreakup,
             addonPrices = addonPrices,
-            planAddonPremium = plan?.addonPremium,
+            planAddonPremium = if (isBuffet) (plan?.addonPremium ?: 0.0) else null,
             bundleNet = if (isBundleActive && !isZextraPaid) bundleNet else 0,
             bundleTax = if (isBundleActive && !isZextraPaid) bundleTax else 0,
             bundleFinal = if (isBundleActive && !isZextraPaid) bundleFinal else 0
@@ -236,9 +237,11 @@ private fun buildBikeBreakupSnapshot(
     val addonItems = addonPrices.entries
         .filter { it.value > 0 }
         .map { (code, price) -> MotorAddOn(id = code, name = bikeAddonTitle(code), price = price, isSelected = true) }
-    val addonTotal = addonItems.sumOf { it.price }
-        .takeIf { it > 0 }
-        ?: (planAddonPremium ?: 0.0).roundToInt().coerceAtLeast(0)
+    val addonTotal = if (planAddonPremium != null) {
+        planAddonPremium.roundToInt().coerceAtLeast(0)
+    } else {
+        addonItems.sumOf { it.price }
+    }
 
     val net = ((primary?.netPremium ?: fallback?.netPremium) ?: 0.0).roundToInt().coerceAtLeast(0) + bundleNet
     val tax = ((primary?.serviceTax ?: fallback?.serviceTax) ?: 0.0).roundToInt().coerceAtLeast(0) + bundleTax
@@ -339,7 +342,8 @@ private fun BikeInsurerPremiumDto.toBikeBuffetPlans(): List<BikeBuffetPlan> = pl
         MotorAddOn(id = code, name = bikeAddonTitle(code), price = price, isSelected = true)
     }
     val base = plan.fullPremiumBreakup?.takeIf { it.netPremium != null && it.serviceTax != null } ?: premiumBreakup
-    val addonPremium = plan.addonPremium?.coerceAtLeast(0.0) ?: addOns.sumOf { it.price }.toDouble()
+    // Buffet mode: use Plan_Addon_Premium directly (default 0.0); never sum Plan_Addon_Breakup.
+    val addonPremium = plan.addonPremium?.takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
     BikeBuffetPlan(
         planName = plan.planName,
         addOns = addOns,
