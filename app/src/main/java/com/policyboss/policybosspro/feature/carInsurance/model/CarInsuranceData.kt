@@ -252,5 +252,8 @@ object CarInsuranceData {
         "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
     )
 
-    val years = (2026 downTo 2005).map { it.toString() }
+    val years: List<String>
+        get() = java.time.LocalDate.now().year.let { currentYear ->
+            (currentYear downTo (currentYear - 25)).map { it.toString() }
+        }
 }

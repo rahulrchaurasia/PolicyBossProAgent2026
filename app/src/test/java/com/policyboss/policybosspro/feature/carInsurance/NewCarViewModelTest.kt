@@ -614,4 +614,93 @@ class NewCarViewModelTest {
         vm.onAction(NewCarAction.OnOpenDatePicker(com.policyboss.policybosspro.feature.carInsurance.model.DatePickerType.REGISTRATION))
         assertEquals(com.policyboss.policybosspro.feature.carInsurance.model.DatePickerType.REGISTRATION, vm.uiState.value.activeDatePicker)
     }
+
+    @Test
+    fun `expiry over 90 days ago hides claim and ncb and resets ncb to zero`() {
+        val vm = NewCarViewModel(fakeRepository())
+        vm.initForMode(entryMode = CarEntryMode.WITH_CAR_NUMBER, carNumber = "RJ14-1234")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        vm.onAction(NewCarAction.OnNcbSelected(DropdownOption("35", "35%")))
+        val over90 = LocalDate.now().minusDays(95).format(DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ENGLISH))
+        vm.onAction(NewCarAction.OnOpenDatePicker(com.policyboss.policybosspro.feature.carInsurance.model.DatePickerType.POLICY_EXPIRY))
+        vm.onAction(NewCarAction.OnDateSelected(over90))
+
+        val state = vm.uiState.value
+        assertTrue(state.isPolicyExpiredOver90Days)
+        assertFalse(state.shouldShowClaimAndNcb)
+        assertEquals("0", state.selectedNcb?.value)
+    }
+
+    @Test
+    fun `toggling existing policy no clears fields and yes restores vahan lookup values`() {
+        val vm = NewCarViewModel(fakeRepository())
+        vm.initForMode(entryMode = CarEntryMode.WITH_CAR_NUMBER, carNumber = "RJ14-1234")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val initialExpiry = vm.uiState.value.policyExpiryDate
+        val initialInsurer = vm.uiState.value.selectedInsurer
+        vm.onAction(NewCarAction.OnNcbSelected(DropdownOption("20", "20%")))
+
+        vm.onAction(NewCarAction.OnExistingPolicyToggle(false))
+        assertEquals("", vm.uiState.value.policyExpiryDate)
+        assertNull(vm.uiState.value.selectedInsurer)
+        assertEquals("0", vm.uiState.value.selectedNcb?.value)
+
+        vm.onAction(NewCarAction.OnExistingPolicyToggle(true))
+        assertEquals(initialExpiry, vm.uiState.value.policyExpiryDate)
+        assertEquals(initialInsurer?.value, vm.uiState.value.selectedInsurer?.value)
+    }
+
+    @Test
+    fun `manual renew syncs manufacturing date on registration pick and validates date range`() {
+        val vm = NewCarViewModel(fakeRepository())
+        vm.initForMode(entryMode = CarEntryMode.WITHOUT_CAR_NUMBER)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val regDate = LocalDate.of(2024, 6, 15)
+        vm.onAction(NewCarAction.OnOpenDatePicker(com.policyboss.policybosspro.feature.carInsurance.model.DatePickerType.REGISTRATION))
+        vm.onAction(NewCarAction.OnDateSelected(regDate.format(DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ENGLISH))))
+
+        assertEquals("15-Jun-2024", vm.uiState.value.registrationDate)
+        assertEquals("Jun", vm.uiState.value.manufacturingMonth)
+        assertEquals("2024", vm.uiState.value.manufacturingYear)
+        assertNull(vm.uiState.value.formDateError)
+
+        // Manufacturing after registration is invalid on manual renew too
+        vm.onAction(NewCarAction.UpdateManufacturingMonth("Dec"))
+        assertEquals(
+            com.policyboss.policybosspro.feature.carInsurance.model.NewCarDateRules.ERROR_MANUFACTURED_AFTER_REGISTRATION,
+            vm.uiState.value.formDateError
+        )
+        assertFalse(vm.uiState.value.isFormValid)
+    }
+
+    @Test
+    fun `customer name strips non-letters and caps at 100 chars`() {
+        val vm = NewCarViewModel(fakeRepository())
+        vm.initForMode(entryMode = CarEntryMode.NEW_CAR)
+
+        vm.onAction(NewCarAction.OnCustomerNameChange("Rahul123@# Sharma!"))
+        assertEquals("Rahul Sharma", vm.uiState.value.customerName)
+
+        val longName = "A".repeat(120)
+        vm.onAction(NewCarAction.OnCustomerNameChange(longName))
+        assertEquals(100, vm.uiState.value.customerName.length)
+    }
+
+    @Test
+    fun `Get Quotes click on incomplete form populates field-level errors`() {
+        val vm = NewCarViewModel(fakeRepository())
+        vm.initForMode(entryMode = CarEntryMode.WITHOUT_CAR_NUMBER)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        vm.onAction(NewCarAction.OnGetQuotesClick)
+        val state = vm.uiState.value
+        assertEquals("Customer name is required", state.customerNameError)
+        assertEquals("Please select car details", state.carDetailsError)
+        assertEquals("Please select a valid RTO from the dropdown", state.rtoError)
+        assertEquals("Please select policy expiry date", state.policyExpiryDateError)
+        assertEquals("Please select previous insurer", state.previousInsurerError)
+    }
 }

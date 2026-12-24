@@ -36,11 +36,14 @@ import com.policyboss.policybosspro.feature.carInsurance.model.ModelListState
 import com.policyboss.policybosspro.feature.carInsurance.model.VehicleLookupState
 import com.policyboss.policybosspro.feature.carInsurance.model.VehicleModel
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.buildCarDetailsSummary
+import com.policyboss.policybosspro.feature.carInsurance.data.mapper.VehicleDateFormatter
+import com.policyboss.policybosspro.feature.carInsurance.data.mapper.isPolicyExpiredOver90Days
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.orderBrandModels
 import com.policyboss.policybosspro.feature.carInsurance.model.FuelVariantState
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.RtoAutoBindResult
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.resolveLockedRtoCode
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.resolveRtoAutoBind
+import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toInsurerOption
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toNewCarUiState
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toRtoOption
 import com.policyboss.policybosspro.feature.carInsurance.model.DatePickerType
@@ -190,6 +193,10 @@ class NewCarViewModel @Inject constructor(
                 policyType = com.policyboss.policybosspro.feature.carInsurance.model.PolicyType.COMPREHENSIVE,
                 customerName = if (keepCustomerName) current.customerName else "",
                 customerNameError = null,
+                carDetailsError = null,
+                policyExpiryDateError = null,
+                previousInsurerError = null,
+                tpInsurerError = null,
                 selectedRto = null,
                 rtoOptions = CarInsuranceData.rtoOptions,
                 rtoSearchQuery = "",
@@ -552,10 +559,12 @@ class NewCarViewModel @Inject constructor(
 
             is NewCarAction.OnCustomerNameChange -> {
                 if (_uiState.value.isContinueWithCarNumber) return
+                // Web parity (motor-adv2.js forceText + maxlength=100): letters and spaces only, max 100 chars
+                val sanitized = action.name.filter { it in 'a'..'z' || it in 'A'..'Z' || it == ' ' }.take(100)
                 _uiState.update {
                     it.copy(
-                        customerName = action.name,
-                        customerNameError = if (action.name.isBlank()) "Customer name is required" else null
+                        customerName = sanitized,
+                        customerNameError = if (sanitized.isBlank()) "Customer name is required" else null
                     )
                 }
             }
@@ -667,15 +676,45 @@ class NewCarViewModel @Inject constructor(
             }
 
             is NewCarAction.OnExistingPolicyToggle -> {
-                _uiState.update { it.copy(hasExistingPolicy = action.hasExisting) }
+                _uiState.update { current ->
+                    if (!action.hasExisting) {
+                        current.copy(
+                            hasExistingPolicy = false,
+                            policyExpiryDate = "",
+                            selectedInsurer = null,
+                            hasClaim = false,
+                            selectedNcb = DropdownOption("0", "0%"),
+                            policyExpiryDateError = null,
+                            previousInsurerError = null
+                        )
+                    } else {
+                        val lookup = vehicleInfo
+                        val restoredExpiry = current.policyExpiryDate.ifBlank {
+                            lookup?.policyExpiryDate.orEmpty()
+                        }
+                        val restoredInsurer = current.selectedInsurer ?: lookup?.toInsurerOption()
+                        val expiredOver90 = isPolicyExpiredOver90Days(
+                            VehicleDateFormatter.toApiDate(restoredExpiry),
+                            java.time.LocalDate.now()
+                        )
+                        current.copy(
+                            hasExistingPolicy = true,
+                            policyExpiryDate = restoredExpiry,
+                            selectedInsurer = restoredInsurer,
+                            selectedNcb = if (expiredOver90) DropdownOption("0", "0%") else current.selectedNcb,
+                            policyExpiryDateError = null,
+                            previousInsurerError = null
+                        )
+                    }
+                }
             }
 
             is NewCarAction.OnInsurerSelected -> {
-                _uiState.update { it.copy(selectedInsurer = action.option) }
+                _uiState.update { it.copy(selectedInsurer = action.option, previousInsurerError = null) }
             }
 
             is NewCarAction.OnTpInsurerSelected -> {
-                _uiState.update { it.copy(selectedTpInsurer = action.option) }
+                _uiState.update { it.copy(selectedTpInsurer = action.option, tpInsurerError = null) }
             }
 
             // Unified Car Details Selection Actions
@@ -839,6 +878,7 @@ class NewCarViewModel @Inject constructor(
                         selectedVariant = DropdownOption(variantId, action.item.displayLabel),
                         selectedFuel = DropdownOption(fuelId, chosenFuel),
                         carDetailsSummary = summary,
+                        carDetailsError = null,
                         isCarDetailsSheetOpen = false,
                         sheetSearchQuery = "",
                         draftBrandModel = null,
@@ -897,20 +937,44 @@ class NewCarViewModel @Inject constructor(
                                     activeDatePicker = null
                                 ).withNewCarDateRules()
                             } else {
-                                state.copy(
-                                    registrationDate = action.dateString,
-                                    activeDatePicker = null
-                                )
+                                // Manual Renew (motor-adv2.js selectRegDate): format date and sync mfg month/year
+                                val picked = NewCarDateRules.parseFormDate(action.dateString)
+                                if (picked != null) {
+                                    val mfgMonth = picked.format(
+                                        java.time.format.DateTimeFormatter.ofPattern("MMM", java.util.Locale.ENGLISH)
+                                    )
+                                    val mfgYear = picked.year.toString()
+                                    state.copy(
+                                        registrationDate = NewCarDateRules.formatFormDate(picked),
+                                        manufacturingMonth = mfgMonth,
+                                        manufacturingYear = mfgYear,
+                                        manufacturingDate = "01/$mfgMonth/$mfgYear",
+                                        activeDatePicker = null
+                                    )
+                                } else {
+                                    state.copy(
+                                        registrationDate = action.dateString,
+                                        activeDatePicker = null
+                                    )
+                                }
                             }
                         }
                         DatePickerType.MANUFACTURING -> state.copy(
                             manufacturingDate = action.dateString,
                             activeDatePicker = null
                         )
-                        DatePickerType.POLICY_EXPIRY -> state.copy(
-                            policyExpiryDate = action.dateString,
-                            activeDatePicker = null
-                        )
+                        DatePickerType.POLICY_EXPIRY -> {
+                            val expiredOver90 = isPolicyExpiredOver90Days(
+                                VehicleDateFormatter.toApiDate(action.dateString),
+                                java.time.LocalDate.now()
+                            )
+                            state.copy(
+                                policyExpiryDate = action.dateString,
+                                policyExpiryDateError = null,
+                                selectedNcb = if (expiredOver90) DropdownOption("0", "0%") else state.selectedNcb,
+                                activeDatePicker = null
+                            )
+                        }
                         null -> state.copy(activeDatePicker = null)
                     }
                 }
@@ -1304,6 +1368,7 @@ class NewCarViewModel @Inject constructor(
                             electricalAccessoriesAmount = "0",
                             nonElectricalAccessoriesAmount = "0",
                             antiTheftDevice = false,
+                            isAaiMember = false,
                             garageBenefit = false,
                             payAsYouDrive = false,
                             odometerReading = "",
@@ -1397,6 +1462,16 @@ class NewCarViewModel @Inject constructor(
                 }
             }
 
+            is NewCarAction.OnUpdateDraftAaiMember -> {
+                _uiState.update {
+                    it.copy(
+                        draftQuoteFilter = it.draftQuoteFilter.copy(
+                            isAaiMember = action.enabled
+                        )
+                    )
+                }
+            }
+
             is NewCarAction.OnUpdateDraftGarageBenefit -> {
                 _uiState.update {
                     it.copy(
@@ -1464,6 +1539,7 @@ class NewCarViewModel @Inject constructor(
                 val electricalBeforeApply = _uiState.value.appliedQuoteFilter.electricalAccessoriesAmount
                 val nonElectricalBeforeApply = _uiState.value.appliedQuoteFilter.nonElectricalAccessoriesAmount
                 val antiTheftBeforeApply = _uiState.value.appliedQuoteFilter.antiTheftDevice
+                val aaiMemberBeforeApply = _uiState.value.appliedQuoteFilter.isAaiMember
                 val garageBeforeApply = _uiState.value.appliedQuoteFilter.garageBenefit
                 val paydBeforeApply = _uiState.value.appliedQuoteFilter.payAsYouDrive
                 val odometerBeforeApply = _uiState.value.appliedQuoteFilter.odometerReading
@@ -1545,6 +1621,7 @@ class NewCarViewModel @Inject constructor(
                     newState.appliedQuoteFilter.nonElectricalAccessoriesAmount != nonElectricalBeforeApply
                 val discountsChanged =
                     newState.appliedQuoteFilter.antiTheftDevice != antiTheftBeforeApply ||
+                    newState.appliedQuoteFilter.isAaiMember != aaiMemberBeforeApply ||
                     newState.appliedQuoteFilter.garageBenefit != garageBeforeApply ||
                     newState.appliedQuoteFilter.payAsYouDrive != paydBeforeApply ||
                     newState.appliedQuoteFilter.odometerReading != odometerBeforeApply ||
@@ -1616,14 +1693,24 @@ class NewCarViewModel @Inject constructor(
 
         if (!state.isFormValid) {
             _uiState.update { current ->
+                val hasCarDetails = current.formattedCarDetails.isNotBlank() ||
+                    (current.selectedModel != null && current.selectedVariant != null && current.selectedFuel != null) ||
+                    (current.entryMode == CarEntryMode.WITH_CAR_NUMBER && current.carDetailsSummary.isNotBlank())
                 current.copy(
                     customerNameError = if (current.customerName.isBlank()) "Customer name is required" else current.customerNameError,
-                    rtoError = if (!current.hasValidRtoSelection) "Please select a valid RTO from the dropdown" else current.rtoError
+                    carDetailsError = if (!hasCarDetails) "Please select car details" else null,
+                    rtoError = if (!current.hasValidRtoSelection) "Please select a valid RTO from the dropdown" else current.rtoError,
+                    policyExpiryDateError = if (current.shouldShowExpiryDate && current.policyExpiryDate.isBlank()) "Please select policy expiry date" else null,
+                    previousInsurerError = if (current.shouldShowPreviousInsurer && current.selectedInsurer == null) "Please select previous insurer" else null,
+                    tpInsurerError = if (current.shouldShowTpInsurer && current.selectedTpInsurer == null) "Please select TP insurer" else null
                 )
             }
-            sendFormEvent(
-                NewCarUiEvent.ShowSnackbar(state.newCarDateError ?: MotorQuoteMessages.FILL_MANDATORY_FIELDS)
-            )
+            val message = when {
+                state.formDateError != null -> state.formDateError!!
+                !state.consentGiven -> "*You must agree to the Notice for Consent before submitting."
+                else -> MotorQuoteMessages.FILL_MANDATORY_FIELDS
+            }
+            sendFormEvent(NewCarUiEvent.ShowSnackbar(message))
             return
         }
 

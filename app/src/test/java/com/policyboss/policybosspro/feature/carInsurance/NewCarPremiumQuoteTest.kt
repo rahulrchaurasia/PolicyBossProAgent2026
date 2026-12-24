@@ -96,6 +96,24 @@ class NewCarPremiumQuoteTest {
         assertEquals(150252, request.ssId)
         assertEquals(1_500_000, request.paOwnerDriverSi)
         assertEquals("yes", request.isBundleCpaRsa)
+
+        val json = testJson.encodeToJsonElement(
+            com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumInitiateRequest.serializer(),
+            request
+        ) as kotlinx.serialization.json.JsonObject
+        listOf(
+            "is_tp_policy_exists",
+            "is_external_bifuel",
+            "vahan_cc_min",
+            "vahan_cc_max",
+            "vahan_cc_normal",
+            "vahan_cc_slab",
+            "vahan_source",
+            "vahan_full",
+            "match_vehicle_full"
+        ).forEach { key ->
+            assertTrue("expected $key to be omitted on new car", !json.containsKey(key))
+        }
     }
 
     @Test

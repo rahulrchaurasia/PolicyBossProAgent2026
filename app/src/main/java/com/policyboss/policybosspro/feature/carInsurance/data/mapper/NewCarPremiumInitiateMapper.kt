@@ -24,7 +24,8 @@ private const val NEW_CAR_REGISTRATION_SUFFIX = "-AA-1234"
 fun buildNewCarPremiumInitiateRequest(
     input: NewCarPremiumInput,
     ssId: String,
-    appVersion: String
+    appVersion: String,
+    fbaId: String = ""
 ): PremiumInitiateRequest {
     val vehicle = input.vehicle
     val name = splitCustomerName(input.customerName)
@@ -41,7 +42,9 @@ fun buildNewCarPremiumInitiateRequest(
         // No previous policy for a new car
         policyExpiryDate = "",
         prevInsurerId = 0,
-        tpInsurerId = "",
+        tpInsurerId = null,
+        isTpPolicyExists = null,
+        isExternalBifuel = null,
         previousPolicyNumber = "",
         isPolicyExist = NO,
         isBreakin = NO,
@@ -58,19 +61,20 @@ fun buildNewCarPremiumInitiateRequest(
         chassisNumber = "",
         enginNumber = "",
         permanentPincode = "",
-        vahanCcMin = 0,
-        vahanCcMax = 0,
-        vahanCcNormal = 0,
-        vahanCcSlab = "",
-        vahanSource = "",
-        vahanFull = "",
-        matchVehicleFull = "",
+        vahanCcMin = null,
+        vahanCcMax = null,
+        vahanCcNormal = null,
+        vahanCcSlab = null,
+        vahanSource = null,
+        vahanFull = null,
+        matchVehicleFull = null,
         fuelType = vehicle.fuelType,
         firstName = name.first,
         middleName = name.middle,
         lastName = name.last,
         customerName = input.customerName.trim(),
         ssId = ssId.trim().toIntOrNull() ?: 0,
+        fbaId = fbaId.trim().toIntOrNull() ?: 0,
         appVersion = appVersion,
         // Cover choices: same rules as renewal
         crn = input.crn,
@@ -87,6 +91,8 @@ fun buildNewCarPremiumInitiateRequest(
         isBundleCpaRsa = if (isCompany) NO else input.isBundleCpaRsa.yesNo(),
         isOptedStandaloneCpa = input.isOptedStandaloneCpa.yesNo(),
         isLlpd = input.isLlpd.yesNo(),
+        isLlOccupants = input.isLlOccupants.yesNo(),
+        isPaOccupants = input.isPaOccupants.yesNo(),
         paPaidDriverSi = input.paPaidDriverSi,
         isTppd = input.isTppd.yesNo(),
         paUnnamedPassengerSi = input.paUnnamedPassengerSi,
@@ -96,6 +102,7 @@ fun buildNewCarPremiumInitiateRequest(
         addonApplied = input.addonApplied.yesNo(),
         zdNoOfClaim = input.zdNoOfClaim,
         isAntitheftFit = input.isAntitheftFit.yesNo(),
+        isAaiMember = input.isAaiMember.yesNo(),
         isGarageBenefit = input.isGarageBenefit.yesNo(),
         payAsYouDrive = input.payAsYouDrive.yesNo(),
         odometerRed = input.odometerRed,

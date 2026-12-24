@@ -18,9 +18,10 @@ data class PremiumInitiateInput(
     val policyExpiryDate: String,
     val previousInsurerId: String,
     val tpInsurerId: String,
+    val hasExistingPolicy: Boolean = true,
     /**
      * Value for `is_claim_exists`: the "made any claim" radio for OD / Comprehensive,
-     * always true for TP Only, false when there is no existing policy.
+     * always true for TP Only, expired > 90 days, or when there is no existing policy.
      */
     val hasClaim: Boolean = false,
     val isPaOd: Boolean = false,
@@ -28,6 +29,8 @@ data class PremiumInitiateInput(
     val isBundleCpaRsa: Boolean = false,
     val isZextraPaymentDone: Boolean = false,
     val isLlpd: Boolean = false,
+    val isLlOccupants: Boolean = false,
+    val isPaOccupants: Boolean = false,
     val isOptedStandaloneCpa: Boolean = false,
     val paPaidDriverSi: String = "0",
     val isTppd: Boolean = false,
@@ -39,6 +42,7 @@ data class PremiumInitiateInput(
     /** Zero Dep claim limit: "1", "2", "Unlimited", or "0" when Zero Dep is not selected. */
     val zdNoOfClaim: String = "0",
     val isAntitheftFit: Boolean = false,
+    val isAaiMember: Boolean = false,
     val isGarageBenefit: Boolean = false,
     val payAsYouDrive: Boolean = false,
     val odometerRed: Int = 0,
@@ -72,12 +76,19 @@ fun NewCarUiState.toPremiumInitiateInput(vehicle: VehicleInfoDomain): PremiumIni
         customerName = customerName.trim().ifBlank { vehicle.ownerName },
         ownershipType = ownershipType,
         policyType = policyType,
+        hasExistingPolicy = shouldShowExistingPolicySection && hasExistingPolicy,
         ncbPercent = if (shouldShowClaimAndNcb) selectedNcb?.value.orEmpty().ifBlank { "0" } else "0",
         policyExpiryDate = if (shouldShowExpiryDate) policyExpiryDate else "",
-        previousInsurerId = selectedInsurer?.value.orEmpty().ifBlank { vehicle.previousInsurerId },
+        previousInsurerId = if (shouldShowPreviousInsurer) {
+            selectedInsurer?.value.orEmpty().ifBlank { vehicle.previousInsurerId }
+        } else {
+            "0"
+        },
         tpInsurerId = if (shouldShowTpInsurer) selectedTpInsurer?.value.orEmpty() else "",
         hasClaim = when {
-            !shouldShowExpiryDate -> false // no existing policy (or new car)
+            !shouldShowExistingPolicySection -> false // new car
+            !hasExistingPolicy -> true // web parity: Existing Policy = No sends is_claim_exists = "yes"
+            isPolicyExpiredOver90Days -> true // web parity: expired > 90 days sends is_claim_exists = "yes"
             policyType == PolicyType.TP_ONLY -> true
             else -> shouldShowClaimAndNcb && hasClaim
         },
@@ -86,6 +97,11 @@ fun NewCarUiState.toPremiumInitiateInput(vehicle: VehicleInfoDomain): PremiumIni
         isBundleCpaRsa = !isCompany && cpaCoverageOption == CpaCoverageOption.ZEXTRA_SWITCH,
         isZextraPaymentDone = false,
         isLlpd = if (isOdOnlyFilter) false else appliedQuoteFilter.selectedLiabilityCoverIds.contains("paid_driver_liability"),
+        isLlOccupants = if (isOdOnlyFilter) false else appliedQuoteFilter.selectedLiabilityCoverIds.contains("ll_occupants"),
+        isPaOccupants = if (isOdOnlyFilter) false else {
+            !appliedQuoteFilter.selectedUnNamedPassengerCover.isNullOrBlank() &&
+                !appliedQuoteFilter.selectedUnNamedPassengerCover.equals("No", ignoreCase = true)
+        },
         isOptedStandaloneCpa = cpaCoverageOption != CpaCoverageOption.NO_CPA,
         paPaidDriverSi = if (!isOdOnlyFilter && appliedQuoteFilter.selectedLiabilityCoverIds.contains("paid_driver_pa")) {
             "100000"
@@ -116,6 +132,7 @@ fun NewCarUiState.toPremiumInitiateInput(vehicle: VehicleInfoDomain): PremiumIni
             "0"
         },
         isAntitheftFit = if (isTpOnlyFilter) false else appliedQuoteFilter.antiTheftDevice,
+        isAaiMember = if (isTpOnlyFilter) false else appliedQuoteFilter.isAaiMember,
         isGarageBenefit = if (isTpOnlyFilter) false else appliedQuoteFilter.garageBenefit,
         payAsYouDrive = if (isTpOnlyFilter) false else appliedQuoteFilter.payAsYouDrive,
         odometerRed = if (!isTpOnlyFilter && appliedQuoteFilter.payAsYouDrive) {

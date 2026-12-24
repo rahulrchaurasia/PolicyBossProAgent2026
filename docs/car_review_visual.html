@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Car Insurance — Visual Review Report (Web vs. Mobile)</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --subtle: #64748b;
+      --primary: #1d4ed8;
+      --bucket-a: #dc2626;
+      --bucket-a-bg: #fef2f2;
+      --bucket-a-bd: #fecaca;
+      --bucket-b: #2563eb;
+      --bucket-b-bg: #eff6ff;
+      --bucket-b-bd: #bfdbfe;
+      --bucket-c: #475569;
+      --bucket-c-bg: #f1f5f9;
+      --bucket-c-bd: #cbd5e1;
+      --approve: #15803d;
+      --approve-bg: #dcfce7;
+      --optional: #b45309;
+      --optional-bg: #fef3c7;
+      --skip: #475569;
+      --skip-bg: #e2e8f0;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    /* Sticky Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+    }
+    .topbar-inner {
+      max-width: 980px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .topbar h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .topbar-sub {
+      font-size: 12.5px;
+      color: var(--subtle);
+      margin-top: 2px;
+    }
+    .nav-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .pill:hover { background: #f8fafc; }
+    .pill.active { background: var(--text); color: #fff; border-color: var(--text); }
+    .pill-a { color: var(--bucket-a); border-color: var(--bucket-a-bd); background: var(--bucket-a-bg); }
+    .pill-b { color: var(--bucket-b); border-color: var(--bucket-b-bd); background: var(--bucket-b-bg); }
+    .pill-c { color: var(--bucket-c); border-color: var(--bucket-c-bd); background: var(--bucket-c-bg); }
+    .copy-btn {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .copy-btn:hover { background: #1e40af; }
+
+    /* Main Container */
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 20px 20px 72px;
+    }
+
+    /* Bucket Header */
+    .bucket {
+      margin-top: 28px;
+      scroll-margin-top: 90px;
+    }
+    .bucket-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+      border: 1px solid var(--border);
+    }
+    .bucket-a .bucket-header { background: var(--bucket-a-bg); border-color: var(--bucket-a-bd); color: #991b1b; }
+    .bucket-b .bucket-header { background: var(--bucket-b-bg); border-color: var(--bucket-b-bd); color: #1e40af; }
+    .bucket-c .bucket-header { background: var(--bucket-c-bg); border-color: var(--bucket-c-bd); color: #334155; }
+    .bucket-header h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .bucket-count {
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0.85;
+    }
+
+    /* Summary Bar */
+    .summary-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .stat-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .stat-num { font-size: 22px; font-weight: 800; line-height: 1.1; }
+    .stat-label { font-size: 12px; color: var(--subtle); margin-top: 2px; }
+
+    /* Filter row */
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+
+    /* Item Card */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      transition: border-color 0.15s ease;
+    }
+    .card.checked {
+      border-color: #22c55e;
+      box-shadow: 0 0 0 1px #86efac;
+    }
+    .card.hidden { display: none; }
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .card-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      min-width: 240px;
+    }
+    .pick {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--approve);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .item-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 34px;
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #0f172a;
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .card-title {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .badge {
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+    .badge-flow { background: #f1f5f9; color: #334155; font-weight: 600; }
+    .badge-approve { background: var(--approve-bg); color: var(--approve); }
+    .badge-optional { background: var(--optional-bg); color: var(--optional); }
+    .badge-skip { background: var(--skip-bg); color: var(--skip); }
+
+    /* Screenshot Box */
+    .shot-wrap {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 12px;
+      text-align: center;
+    }
+    .shot-wrap img {
+      max-width: 100%;
+      width: auto;
+      height: auto;
+      border-radius: 6px;
+      border: 1px solid #e2e8f0;
+      display: block;
+      margin: 0 auto;
+    }
+    .shot-cap {
+      font-size: 11.5px;
+      color: var(--subtle);
+      margin-top: 6px;
+    }
+
+    /* Tiny JSON Diff */
+    .diff-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 640px) {
+      .diff-grid { grid-template-columns: 1fr; }
+    }
+    .diff-box {
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+    }
+    .diff-label {
+      padding: 4px 10px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .diff-web .diff-label { background: #ecfdf5; color: #065f46; border-bottom: 1px solid #a7f3d0; }
+    .diff-app .diff-label { background: #fef2f2; color: #991b1b; border-bottom: 1px solid #fecaca; }
+    .diff-box pre {
+      margin: 0;
+      padding: 8px 10px;
+      background: #0f172a;
+      color: #f1f5f9;
+      white-space: pre-wrap;
+      word-break: break-word;
+      line-height: 1.45;
+    }
+
+    /* Simple 2-line Copy */
+    .rows {
+      display: grid;
+      gap: 7px;
+      font-size: 13.5px;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 205px 1fr;
+      gap: 8px;
+      align-items: baseline;
+    }
+    @media (max-width: 640px) {
+      .row { grid-template-columns: 1fr; gap: 2px; }
+    }
+    .row-key {
+      font-weight: 700;
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+    .row-val { color: var(--text); }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div>
+        <h1>Car Insurance — Visual Review Report</h1>
+        <div class="topbar-sub">Live website (policyboss.com/car-insurance) vs. Android app &middot; No code changed yet</div>
+      </div>
+      <nav class="nav-pills">
+        <a class="pill pill-a" href="#bucket-a">Bucket A: Critical (5)</a>
+        <a class="pill pill-b" href="#bucket-b">Bucket B: Medium (10)</a>
+        <a class="pill pill-c" href="#bucket-c">Bucket C: Payload (7)</a>
+        <button class="pill copy-btn" id="copyBtn" type="button">Copy Approved (<span id="selectedCount">0</span>)</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="summary-row">
+      <div class="stat-card">
+        <div class="stat-num" style="color: var(--approve);">11</div>
+        <div class="stat-label">Recommended: Approve</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" style="color: var(--optional);">5</div>
+        <div class="stat-label">Recommended: Optional</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" style="color: var(--skip);">6</div>
+        <div class="stat-label">Recommended: Skip</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" style="color: var(--primary);">15</div>
+        <div class="stat-label">Live Screenshots Captured</div>
+      </div>
+    </section>
+
+    <div class="filter-row">
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+        <strong style="margin-right:4px;">Filter:</strong>
+        <button class="pill active" data-filter="all" type="button">All (22)</button>
+        <button class="pill" data-filter="approve" type="button">Approve (11)</button>
+        <button class="pill" data-filter="optional" type="button">Optional (5)</button>
+        <button class="pill" data-filter="skip" type="button">Skip (6)</button>
+      </div>
+      <span style="color:var(--subtle);font-size:12px;">Tick items to approve, then click <strong>Copy Approved</strong> and paste back in chat.</span>
+    </div>
+
+    <!-- ==================== BUCKET A ==================== -->
+    <section class="bucket bucket-a" id="bucket-a">
+      <div class="bucket-header">
+        <h2>Bucket A — Critical Fixes</h2>
+        <span class="bucket-count">5 items &middot; Directly affect expiry rules, break-in pricing &amp; form usability</span>
+      </div>
+
+      <!-- #3 -->
+      <article class="card" data-rec="approve" data-id="3">
+        <div class="card-top">
+          <div class="card-title-wrap">
+            <input class="pick" type="checkbox" checked aria-label="Approve item 3" />
+            <span class="item-num">#3</span>
+            <h3 class="card-title">Policy Expiry Date picker limits</h3>
+          </div>
+          <div class="badges">
+            <span class="badge badge-flow">Renew Car</span>
+            <span class="badge badge-approve">Approve</span>
+          </div>
+        </div>
+        <div class="shot-wrap">
+          <img src="screenshots/item_3.png" alt="Live Expiry Date picker capped at Feb 24, 2027" />
+          <div class="shot-cap">Live web picker (today = 24-Dec-2026): allowed range is 26-Aug-2026 to 24-Feb-2027 (days after 24 Feb are greyed out).</div>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="row-key">What Happens Now (App):</span><span class="row-val">The Expiry Date picker allows selecting any past or future date with no range limit and does not pre-select the existing date.</span></div>
+          <div class="row"><span class="row-key">What Will Change (Proposed Fix):</span><span class="row-val">Limit the Expiry Date picker to 120 days ago through 2 months ahead and highlight the current expiry date when opened.</span></div>
+        </div>
+      </article>
+
+      <!-- #4 -->
+      <article class="card" data-rec="approve" data-id="4">
+        <div class="card-top">
+          <div class="card-title-wrap">
+            <input class="pick" type="checkbox" checked aria-label="Approve item 4" />
+            <span class="item-num">#4</span>
+            <h3 class="card-title">Hide Claim &amp; NCB when expired over 90 days</h3>
+          </div>
+          <div class="badges">
+            <span class="badge badge-flow">Renew Car</span>
+            <span class="badge badge-approve">Approve</span>
+          </div>
+        </div>
+        <div class="shot-wrap">
+          <img src="screenshots/item_4.png" alt="Claim and NCB hidden when expiry is 01-Sep-2026" />
+          <div class="shot-cap">Live web with Expiry Date set to 01-Sep-2026 (&gt; 90 days expired): Claim radio and NCB dropdown disappear completely.</div>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="row-key">What Happens Now (App):</span><span class="row-val">Even if the policy expired more than 90 days ago, the app still shows Claim and NCB and can send a non-zero NCB.</span></div>
+          <div class="row"><span class="row-key">What Will Change (Proposed Fix):</span><span class="row-val">When the expiry date is more than 90 days ago, hide Claim &amp; NCB, reset NCB to 0%, and mark claim/break-in as "yes".</span></div>
+        </div>
+      </article>
+
+      <!-- #5 -->
+      <article class="card" data-rec="approve" data-id="5">
+        <div class="card-top">
+          <div class="card-title-wrap">
+            <input class="pick" type="checkbox" checked aria-label="Approve item 5" />
+            <span class="item-num">#5</span>
+            <h3 class="card-title">Fix "Existing Policy = No" hidden fields &amp; API values</h3>
+          </div>
+          <div class="badges">
+            <span class="badge badge-flow">Renew Car</span>
+            <span class="badge badge-approve">Approve</span>
+          </div>
+        </div>
+        <div class="shot-wrap">
+          <img src="screenshots/item_5.png" alt="Existing Policy set to No hides expiry, insurer, claim, and NCB" />
+          <div class="shot-cap">Live web with Existing Policy = "No": Expiry Date, Previous Insurer, Claim &amp; NCB hide, and the API sends expiry = today − 91 days, break-in = "yes", claim = "yes", prev insurer = 0.</div>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="row-key">What Happens Now (App):</span><span class="row-val">When "No" is chosen, the app sends an empty expiry date, break-in "no", claim "no", and still falls back to the Vahan previous insurer ID.</span></div>
+          <div class="row"><span class="row-key">What Will Change (Proposed Fix):</span><span class="row-val">When "No" is chosen, send expiry = today minus 91 days, break-in "yes", claim "yes", NCB "0", and previous insurer ID 0.</span></div>
+        </div>
+      </article>
+
+      <!-- #6 -->
+      <article class="card" data-rec="approve" data-id="6">
+        <div class="card-top">
+          <div class="card-title-wrap">
+            <input class="pick" type="checkbox" checked aria-label="Approve item 6" />
+            <span class="item-num">#6</span>
+            <h3 class="card-title">Restore Vahan expiry &amp; insurer when toggling "No" back to "Yes"</h3>
+          </div>
+          <div class="badges">
+            <span class="badge badge-flow">Renew Car</span>
+            <span class="badge badge-approve">Approve</span>
+          </div>
+        </div>
+        <div class="shot-wrap">
+          <img src="screenshots/item_6.png" alt="Toggling Existing Policy back to Yes restores Vahan expiry and insurer" />
+          <div class="shot-cap">Live web after toggling No &rarr; Yes: 03-Jul-2028 and SBI GENERAL are automatically filled back in from Vahan data.</div>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="row-key">What Happens Now (App):</span><span class="row-val">Switching between "No" and "Yes" only toggles the flag and never clears or restores the Vahan expiry date or insurer.</span></div>
+          <div class="row"><span class="row-key">What Will Change (Proposed Fix):</span><span class="row-val">Clear expiry and insurer when switching to "No", and re-populate them from the saved Vahan lookup when switching back to "Yes".</span></div>
+        </div>
+      </article>
+
+      <!-- #18 -->
+      <article class="card" data-rec="approve" data-id="18">
+        <div class="card-top">
+          <div class="card-title-wrap">
+            <input class="pick" type="checkbox" checked aria-label="Approve item 18" />
+            <span class="item-num">#18</span>
+            <h3 class="card-title">Keep "View Quotes" enabled &amp; show clear error on click</h3>
+          </div>
+          <div class="badges">
+            <span class="badge badge-flow">Both</span>
+            <span class="badge badge-approve">Approve</span>
+          </div>
+        </div>
+        <div class="shot-wrap">
+          <img src="screenshots/item_18.png" alt="Live red error message on View Quote click when consent unchecked" />
+          <div class="shot-cap">Live web keeps "View Quote" clickable and displays exact red validation errors (shown here for unchecked consent).</div>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="row-key">What Happens Now (App):</span><span class="row-val">The "View quotes" button stays disabled whenever any field is missing, so tapping it cannot tell the agent what is missing.</span></div>
+          <div class="row"><span class="row-key">What Will Change (Proposed Fix):</span><span class="row-val">Keep "View quotes" clickable when not loading and highlight/report the exact missing field or consent error when tapped.</span></div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ==================== BUCKET B ==================== -->
+    <section class="bucket bucket-b" id="bucket-b">
+      <div class="bucket-header">
+        <h2>Bucket B — Medium / Polish Fixes</h2>
+        <span class="bucket-count">10 items &middot; UI defaults, date guards, input rules &amp; edge cases</span>
+      </div>
+
+      <!-- #1 -->
+      <article class="card" data-rec="skip" data-id="1">
+        <div class="card-top">
+          <div class="card-title-wrap">
+            <input class="pick" type="checkbox" aria-label="Approve item 1" />
+            <span class="item-num">#1</span>
+            <h3 class="card-title">Default policy type for cars under 3 years old</h3>
+          </div>
+          <div class="badges">
+            <span class="badge badge-flow">Renew Car</span>
+            <span class="badge badge-skip">Skip</span>
+          </div>
+        </div>
+        <div class="shot-wrap">
+          <img src="screenshots/item_1.png" alt="Live fresh load of MH-05-FV-7909 selects OD Only" />
+          <div class="shot-cap">Correction after fresh live load: web's <code>modifylink()</code> actually auto-selects <strong>OD Only</strong> for this 2025 car (&lt; 3 yrs old), overriding <code>setInsSubType()</code>.</div>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="row-key">What Happens Now (App):</span><span class="row-val">The app automatically selects "OD Only" when a looked-up car is less than 3 years old.</span></div>
+          <div class="row"><span class="row-key">What Will Change (Proposed Fix):</span><span class="row-val">No change needed—the app already matches the live website's fresh-load behavior (skip unless you want Comprehensive by default).</span></div>
+        </div>
+      </article>
+
+      <!-- #2 -->
+      <article class="card" data-rec="optional" data-id="2">
+        <div class="card-top">
+          <div class="card-title-wrap">
+            <input class="pick" type="checkbox" aria-label="Approve item 2" />
+            <span class="item-num">#2</span>
+            <h3 class="card-title">Stop clamping multi-year expiry dates to Dec 31</h3>
+          </div>
+          <div class="badges">
+            <span class="badge badge-flow">Renew Car</span>
+            <span class="badge badge-optional">Optional</span>
+          </div>
+        </div>
+        <div class="shot-wrap">
+          <img src="screenshots/item_2.png" alt="Live expiry date remains 03-Jul-2028 without clamping" />
+          <div class="shot-cap">Live web keeps and sends the raw Vahan multi-year TP expiry date (<strong>03-Jul-2028</strong>) without shortening it to Dec 31.</div>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="row-key">What Happens Now (App):</span><span class="row-val">Any expiry date more than 12 months ahead (like 03-Jul-2028) is silently rewritten to Dec 31 of the current year before sending.</span></div>
+          <div class="row"><span class="row-key">What Will Change (Proposed Fix):</span><span class="row-val">Send the actual expiry date as shown on screen once you confirm the backend accepts multi-year TP expiry dates.</span></div>
+        </div>
+      </article>
+
+      <!-- #7 -->
+      <article class="card" data-rec="optional" data-id="7">
+        <div class="card-top">
+          <div class="card-title-wrap">
+            <input class="pick" type="checkbox" aria-label="Approve item 7" />
+            <span class="item-num">#7</span>
+            <h3 class="card-title">Claim radio starts blank (force agent choice)</h3>
+          </div>
+          <div class="badges">
+            <span class="badge badge-flow">Renew Car</span>
+            <span class="badge badge-optional">Optional</span>
+          </div>
+        </div>
+        <div class="shot-wrap">
+          <img src="screenshots/item_7.png" alt="Both Claim Yes and No start unselected on live web" />
+          <div class="shot-cap">Live web leaves both "Yes" and "No" unchecked under Claim history and keeps "Select NCB" visible at 0%.</div>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="row-key">What Happens Now (App):</span><span class="row-val">Claim history defaults to "No" pre-selected, and a code comment wrongly says "Yes" locks NCB (even though NCB stays editable).</span></div>
+          <div class="row"><span class="row-key">What Will Change (Proposed Fix):</span><span class="row-val">Optionally require agents to pick Yes/No explicitly (and reset NCB to 0% on Yes), or keep "No" default and just clean up the comment.</span></div>
+        </div>
+      </article>
+
+      <!-- #8 -->
+      <article class="card" data-rec="approve" data-id="8">
+        <div class="card-top">
+          <div class="card-title-wrap">
+            <input class="pick" type="checkbox" checked aria-label="Approve item 8" />
+            <span class="item-num">#8</span>
+            <h3 class="card-title">Do not send expired PUC certificate details</h3>
+          </div>
+          <div class="badges">
+            <span class="badge badge-flow">Renew Car</span>
+            <span class="badge badge-approve">Approve</span>
+          </div>
+        </div>
+        <div class="shot-wrap">
+          <img src="screenshots/item_8.png" alt="Live Vahan modal header — no PUC field is shown" />
+          <div class="shot-cap">There is no PUC input on screen—PUC comes silently from Vahan (for MH-05-FV-7909, expiry 04/07/2026 is expired, so web sends blanks).</div>
+        </div>
+        <div class="diff-grid">
+          <div class="diff-box diff-web"><div class="diff-label">Web JSON (expired PUC)</div><pre>"pucc_number": "",
+"pucc_end_date": ""</pre></div>
+          <div class="diff-box diff-app"><div class="diff-label">Mobile JSON (current)</div><pre>"pucc_number": "Newv4",
+"pucc_end_date": "04-07-2026"</pre></div>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="row-key">What Happens Now (App):</span><span class="row-val">The app always sends the Vahan PUC number and expiry date even after the PUC has already expired.</span></div>
+          <div class="row"><span class="row-key">What Will Change (Proposed Fix):</span><span class="row-val">Only send PUC number and expiry date when the PUC expiry date is today or later; otherwise send empty strings.</span></div>
+        </div>
+      </article>
+
+      <!-- #9 -->
+      <article class="card" data-rec="optional" data-id="9">
+        <div class="card-top">
+          <div class="card-title-wrap">
+            <input class="pick" type="checkbox" aria-label="Approve item 9" />
+            <span class="item-num">#9</span>
+            <h3 class="card-title">Bi-Fuel CNG/LPG kit value field (10,000–60,000)</h3>
+          </div>
+          <div class="badges">
+            <span class="badge badge-flow">Renew Car</span>
+            <span class="badge badge-optional">Optional</span>
+          </div>
+        </div>
+        <div class="shot-wrap">
+          <img src="screenshots/item_9.png" alt="Live Bi-Fuel CNG/LPG Kit Value input with validation error" />
+          <div class="shot-cap">Shown on live web when fuel includes "EXTERNAL" CNG/LPG; rejects values outside ₹10,000–₹60,000.</div>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="row-key">What Happens Now (App):</span><span class="row-val">The app has no CNG/LPG kit value input and always sends external bi-fuel as "no" with value "0".</span></div>
+          <div class="row"><span class="row-key">What Will Change (Proposed Fix):</span><span class="row-val">Add the conditional kit-value field and ₹10,000–₹60,000 validation only if you need to quote external-fitted CNG/LPG cars.</span></div>
+        </div>
+      </article>
+
+      <!-- #10 -->
+      <article class="card" data-rec="approve" data-id="10">
+        <div class="card-top">
+          <div class="card-title-wrap">
+            <input class="pick" type="checkbox" checked aria-label="Approve item 10" />
+            <span class="item-num">#10</span>
+            <h3 class="card-title">Manual Renew registration date limits &amp; dynamic year list</h3>
+          </div>
+          <div class="badges">
+            <span class="badge badge-flow">Renew Car</span>
+            <span class="badge badge-approve">Approve</span>
+          </div>
+        </div>
+        <div class="shot-wrap">
+          <img src="screenshots/item_10.png" alt="Manual Renew registration picker capped at June 24, 2026" />
+          <div class="shot-cap">Live "Continue without car number" picker (today = 24-Dec-2026): locked to 25 yrs ago through 6 months ago (25–30 Jun greyed out).</div>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="row-key">What Happens Now (App):</span><span class="row-val">Without a car number, agents can pick any registration date and the manufacturing year list is hardcoded to 2026–2005.</span></div>
+          <div class="row"><span class="row-key">What Will Change (Proposed Fix):</span><span class="row-val">Limit manual Renew registration dates to 25 years ago up to 6 months ago, auto-sync manufacturing month/year, and compute years dynamically.</span></div>
+        </div>
+      </article>
+
+      <!-- #11 -->
+      <article class="card" data-rec="approve" data-id="11">
+        <div class="card-top">
+          <div class="card-title-wrap">
+            <input class="pick" type="checkbox" checked aria-label="Approve item 11" />
+            <span class="item-num">#11</span>
+            <h3 class="card-title">Check Manufacturing vs. Registration date on Manual Renew</h3>
+          </div>
+          <div class="badges">
+            <span class="badge badge-flow">Renew Car</span>
+            <span class="badge badge-approve">Approve</span>
+          </div>
+        </div>
+        <div class="shot-wrap">
+          <img src="screenshots/item_11.png" alt="Red border and error when Mfg date is after Reg date" />
+          <div class="shot-cap">Live web blocks submitting when Manufacturing date (Dec 2026) is after Registration date (15-Jun-2026) or &gt; 2 years before it.</div>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="row-key">What Happens Now (App):</span><span class="row-val">The app validates Manufacturing vs. Registration dates only in New Car mode, not in manual Renew mode.</span></div>
+          <div class="row"><span class="row-key">What Will Change (Proposed Fix):</span><span class="row-val">Reuse the same 2-year / not-after-registration date check on the "Continue without car number" form as well.</span></div>
+        </div>
+      </article>
+
+      <!-- #12 -->
+      <article class="card" data-rec="optional" data-id="12">
+        <div class="card-top">
+          <div class="card-title-wrap">
+            <input class="pick" type="checkbox" aria-label="Approve item 12" />
+            <span class="item-num">#12</span>
+            <h3 class="card-title">Lock only the Vahan fields that were found</h3>
+          </div>
+          <div class="badges">
+            <span class="badge badge-flow">Renew Car</span>
+            <span class="badge badge-optional">Optional</span>
+          </div>
+        </div>
+        <div class="shot-wrap">
+          <img src="screenshots/item_12.png" alt="Filled Vahan fields locked grey while Registration Details stays editable" />
+          <div class="shot-cap">Live web disables only the fields returned by Vahan (name, registration date, manufacturing date) while leaving multi-city RTO editable.</div>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="row-key">What Happens Now (App):</span><span class="row-val">If even one Vahan field is missing, the app unlocks every field by switching the form to manual mode.</span></div>
+          <div class="row"><span class="row-key">What Will Change (Proposed Fix):</span><span class="row-val">Lock each Vahan field individually when present, leaving only the missing fields editable.</span></div>
+        </div>
+      </article>
+
+      <!-- #19 -->
+      <article class="card" data-rec="approve" data-id="19">
+        <div class="card-top">
+          <div class="card-title-wrap">
+            <input class="pick" type="checkbox" checked aria-label="Approve item 19" />
+            <span class="item-num">#19</span>
+            <h3 class="card-title">Customer Name: letters/spaces only &amp; 100-char limit</h3>
+          </div>
+          <div class="badges">
+            <span class="badge badge-flow">Both</span>
+            <span class="badge badge-approve">Approve</span>
+          </div>
+        </div>
+        <div class="shot-wrap">
+          <img src="screenshots/item_19.png" alt="Customer name field cleaned to Rahul Sharma" />
+          <div class="shot-cap">Typed <code>"Rahul123@# Sharma"</code> into live web: numbers and symbols were stripped immediately to <strong>"Rahul Sharma"</strong> (max 100 chars).</div>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="row-key">What Happens Now (App):</span><span class="row-val">The Customer Name input allows typing numbers, symbols, and unlimited characters.</span></div>
+          <div class="row"><span class="row-key">What Will Change (Proposed Fix):</span><span class="row-val">Allow only English letters and spaces and cap the Customer Name field at 100 characters.</span></div>
+        </div>
+      </article>
+
+      <!-- #20 -->
+      <article class="card" data-rec="approve" data-id="20">
+        <div class="card-top">
+          <div class="card-title-wrap">
+            <input class="pick" type="checkbox" checked aria-label="Approve item 20" />
+            <span class="item-num">#20</span>
+            <h3 class="card-title">Consent checkbox text typo / wording</h3>
+          </div>
+          <div class="badges">
+            <span class="badge badge-flow">Both</span>
+            <span class="badge badge-approve">Approve</span>
+          </div>
+        </div>
+        <div class="shot-wrap">
+          <img src="screenshots/item_20.png" alt="Exact consent wording on live website" />
+          <div class="shot-cap">Live web text: "I hereby give consent to process <strong>my personal information</strong>, as specified in Notice for Consent".</div>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="row-key">What Happens Now (App):</span><span class="row-val">The app says "my customers information" (missing an apostrophe and differing from the website wording).</span></div>
+          <div class="row"><span class="row-key">What Will Change (Proposed Fix):</span><span class="row-val">Update the label to "my personal information" (or "my customer's information" if legal prefers POSP wording).</span></div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ==================== BUCKET C ==================== -->
+    <section class="bucket bucket-c" id="bucket-c">
+      <div class="bucket-header">
+        <h2>Bucket C — Backend / Payload-Only Items</h2>
+        <span class="bucket-count">7 items &middot; API JSON differences only (no UI screenshot needed)</span>
+      </div>
+
+      <!-- #13 -->
+      <article class="card" data-rec="skip" data-id="13">
+        <div class="card-top">
+          <div class="card-title-wrap">
+            <input class="pick" type="checkbox" aria-label="Approve item 13" />
+            <span class="item-num">#13</span>
+            <h3 class="card-title">Insurer ID JSON type (string vs. number)</h3>
+          </div>
+          <div class="badges">
+            <span class="badge badge-flow">Renew Car</span>
+            <span class="badge badge-skip">Skip</span>
+          </div>
+        </div>
+        <div class="diff-grid">
+          <div class="diff-box diff-web"><div class="diff-label">Web JSON</div><pre>"prev_insurer_id": "0"  // or 17 / "17"
+"tp_insurer_id": "45"</pre></div>
+          <div class="diff-box diff-app"><div class="diff-label">Mobile JSON</div><pre>"prev_insurer_id": 0    // always int
+"tp_insurer_id": 45</pre></div>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="row-key">What Happens Now (App):</span><span class="row-val">The app always sends previous and TP insurer IDs as numbers (integers).</span></div>
+          <div class="row"><span class="row-key">What Will Change (Proposed Fix):</span><span class="row-val">Leave as integers unless the backend rejects numbers for any specific insurer or endpoint.</span></div>
+        </div>
+      </article>
+
+      <!-- #14 -->
+      <article class="card" data-rec="optional" data-id="14">
+        <div class="card-top">
+          <div class="card-title-wrap">
+            <input class="pick" type="checkbox" aria-label="Approve item 14" />
+            <span class="item-num">#14</span>
+            <h3 class="card-title">New Car policy_expiry_date placeholder</h3>
+          </div>
+          <div class="badges">
+            <span class="badge badge-flow">New Car</span>
+            <span class="badge badge-optional">Optional</span>
+          </div>
+        </div>
+        <div class="diff-grid">
+          <div class="diff-box diff-web"><div class="diff-label">Web JSON</div><pre>"vehicle_insurance_type": "new",
+"policy_expiry_date": "2026-09-24" // today-91d</pre></div>
+          <div class="diff-box diff-app"><div class="diff-label">Mobile JSON</div><pre>"vehicle_insurance_type": "new",
+"policy_expiry_date": ""</pre></div>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="row-key">What Happens Now (App):</span><span class="row-val">For a brand-new car, the app sends an empty string for the previous policy expiry date.</span></div>
+          <div class="row"><span class="row-key">What Will Change (Proposed Fix):</span><span class="row-val">Only change this to today minus 91 days if the backend rejects an empty expiry date for new cars.</span></div>
+        </div>
+      </article>
+
+      <!-- #15 -->
+      <article class="card" data-rec="approve" data-id="15">
+        <div class="card-top">
+          <div class="card-title-wrap">
+            <input class="pick" type="checkbox" checked aria-label="Approve item 15" />
+            <span class="item-num">#15</span>
+            <h3 class="card-title">Omit unused Vahan &amp; TP-policy keys on New Car</h3>
+          </div>
+          <div class="badges">
+            <span class="badge badge-flow">New Car</span>
+            <span class="badge badge-approve">Approve</span>
+          </div>
+        </div>
+        <div class="diff-grid">
+          <div class="diff-box diff-web"><div class="diff-label">Web JSON</div><pre>// is_tp_policy_exists: omitted
+// is_external_bifuel: omitted
+// vahan_cc_* / vahan_full: omitted</pre></div>
+          <div class="diff-box diff-app"><div class="diff-label">Mobile JSON</div><pre>"is_tp_policy_exists": "no",
+"is_external_bifuel": "no",
+"vahan_cc_min": 0, "vahan_full": ""</pre></div>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="row-key">What Happens Now (App):</span><span class="row-val">New Car requests send extra empty/zero Vahan fields plus "is_tp_policy_exists" and "is_external_bifuel".</span></div>
+          <div class="row"><span class="row-key">What Will Change (Proposed Fix):</span><span class="row-val">Make those keys nullable and omit them from New Car (and non-Vahan) requests to match the website JSON cleanly.</span></div>
+        </div>
+      </article>
+
+      <!-- #16 -->
+      <article class="card" data-rec="skip" data-id="16">
+        <div class="card-top">
+          <div class="card-title-wrap">
+            <input class="pick" type="checkbox" aria-label="Approve item 16" />
+            <span class="item-num">#16</span>
+            <h3 class="card-title">New Car first_name / last_name placeholders</h3>
+          </div>
+          <div class="badges">
+            <span class="badge badge-flow">New Car</span>
+            <span class="badge badge-skip">Skip</span>
+          </div>
+        </div>
+        <div class="diff-grid">
+          <div class="diff-box diff-web"><div class="diff-label">Web JSON</div><pre>"first_name": "NO",
+"last_name": "NAME",
+"customer_name": "Rahul Sharma"</pre></div>
+          <div class="diff-box diff-app"><div class="diff-label">Mobile JSON</div><pre>"first_name": "Rahul",
+"last_name": "Sharma",
+"customer_name": "Rahul Sharma"</pre></div>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="row-key">What Happens Now (App):</span><span class="row-val">The app splits the typed customer name into real first, middle, and last name fields.</span></div>
+          <div class="row"><span class="row-key">What Will Change (Proposed Fix):</span><span class="row-val">Keep the app's real name split since it is cleaner than sending "NO" / "NAME".</span></div>
+        </div>
+      </article>
+
+      <!-- #17 -->
+      <article class="card" data-rec="skip" data-id="17">
+        <div class="card-top">
+          <div class="card-title-wrap">
+            <input class="pick" type="checkbox" aria-label="Approve item 17" />
+            <span class="item-num">#17</span>
+            <h3 class="card-title">Special agent option: OD (3 Yr) + TP (3 Yr)</h3>
+          </div>
+          <div class="badges">
+            <span class="badge badge-flow">New Car</span>
+            <span class="badge badge-skip">Skip</span>
+          </div>
+        </div>
+        <div class="diff-grid">
+          <div class="diff-box diff-web"><div class="diff-label">Web JSON (ss_id == 7582 only)</div><pre>"vehicle_insurance_subtype": "3OD_3TP"
+// hidden for all other agents</pre></div>
+          <div class="diff-box diff-app"><div class="diff-label">Mobile JSON</div><pre>// Only "0CH_3TP" and "1CH_2TP"
+// supported on New Car</pre></div>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="row-key">What Happens Now (App):</span><span class="row-val">New Car only offers TP (3 Yr) and OD (1 Yr) + TP (3 Yr) to all agents.</span></div>
+          <div class="row"><span class="row-key">What Will Change (Proposed Fix):</span><span class="row-val">Skip unless agent ss_id 7582 specifically needs the 3OD_3TP option on mobile.</span></div>
+        </div>
+      </article>
+
+      <!-- #21 -->
+      <article class="card" data-rec="skip" data-id="21">
+        <div class="card-top">
+          <div class="card-title-wrap">
+            <input class="pick" type="checkbox" aria-label="Approve item 21" />
+            <span class="item-num">#21</span>
+            <h3 class="card-title">Initial Zextra / CPA / Add-on flags</h3>
+          </div>
+          <div class="badges">
+            <span class="badge badge-flow">Both</span>
+            <span class="badge badge-skip">Skip</span>
+          </div>
+        </div>
+        <div class="diff-grid">
+          <div class="diff-box diff-web"><div class="diff-label">Web JSON (initial search)</div><pre>// is_bundle_cpa_rsa: omitted
+// zd_no_of_claim, pay_as_you_drive: omitted
+"is_opted_standalone_cpa": "yes" // even Company</pre></div>
+          <div class="diff-box diff-app"><div class="diff-label">Mobile JSON (initial search)</div><pre>"is_bundle_cpa_rsa": "yes", // Ind default
+"is_opted_standalone_cpa": "no", // Company
+"pay_as_you_drive": "no", "zd_no_of_claim": "0"</pre></div>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="row-key">What Happens Now (App):</span><span class="row-val">The app intentionally starts Individual quotes on Zextra Switch and Company quotes on No CPA, including default add-on/discount flags.</span></div>
+          <div class="row"><span class="row-key">What Will Change (Proposed Fix):</span><span class="row-val">Keep current app behavior so the results-screen Zextra toggle stays aligned with the initial quote request.</span></div>
+        </div>
+      </article>
+
+      <!-- #22 -->
+      <article class="card" data-rec="skip" data-id="22">
+        <div class="card-top">
+          <div class="card-title-wrap">
+            <input class="pick" type="checkbox" aria-label="Approve item 22" />
+            <span class="item-num">#22</span>
+            <h3 class="card-title">Location, visitor_id &amp; mac_address metadata</h3>
+          </div>
+          <div class="badges">
+            <span class="badge badge-flow">Both</span>
+            <span class="badge badge-skip">Skip</span>
+          </div>
+        </div>
+        <div class="diff-grid">
+          <div class="diff-box diff-web"><div class="diff-label">Web JSON</div><pre>"geo_lat": 19.0467, "geo_long": 72.8522,
+"visitor_id": 6755337,
+"mac_address": "1.1.1.1" // app_version=policyboss-*</pre></div>
+          <div class="diff-box diff-app"><div class="diff-label">Mobile JSON</div><pre>"geo_lat": 0, "geo_long": 0,
+"visitor_id": "",
+// mac_address omitted</pre></div>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="row-key">What Happens Now (App):</span><span class="row-val">The app sends zero coordinates, an empty string visitor ID, and omits mac_address on premium_initiate.</span></div>
+          <div class="row"><span class="row-key">What Will Change (Proposed Fix):</span><span class="row-val">Skip unless analytics or backend explicitly requires coordinates, numeric visitor_id, or mac_address.</span></div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <div class="toast" id="toast">Copied approved item numbers!</div>
+
+  <script>
+    const cards = Array.from(document.querySelectorAll('.card'));
+    const countEl = document.getElementById('selectedCount');
+    const copyBtn = document.getElementById('copyBtn');
+    const toast = document.getElementById('toast');
+    const filterBtns = Array.from(document.querySelectorAll('[data-filter]'));
+
+    function syncCount() {
+      const checked = cards.filter(c => c.querySelector('.pick').checked);
+      cards.forEach(c => c.classList.toggle('checked', c.querySelector('.pick').checked));
+      countEl.textContent = checked.length;
+    }
+
+    cards.forEach(c => {
+      c.querySelector('.pick').addEventListener('change', syncCount);
+    });
+
+    filterBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        filterBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const f = btn.dataset.filter;
+        cards.forEach(c => {
+          c.classList.toggle('hidden', f !== 'all' && c.dataset.rec !== f);
+        });
+      });
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      const ids = cards
+        .filter(c => c.querySelector('.pick').checked)
+        .map(c => '#' + c.dataset.id);
+      const text = ids.length ? 'Apply: ' + ids.join(', ') : 'No items selected';
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      toast.textContent = 'Copied: ' + text;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2200);
+    });
+
+    syncCount();
+  </script>
+</body>
+</html>

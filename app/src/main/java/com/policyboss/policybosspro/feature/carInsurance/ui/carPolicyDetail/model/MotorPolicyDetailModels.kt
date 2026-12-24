@@ -61,15 +61,24 @@ data class PolicyBreakupDetails(
     val insurerLogoUrl: String? = null,
     val insurerLogoBackupUrl: String? = null,
     val vehicleInfo: PolicyVehicleInfo,
-    /** Own Damage premium with its discounts and NCB; null for TP-only. */
+    /** Own Damage premium (Section IV) with its discounts, NCB and add-ons; null for TP-only. */
     val baseCoverGroup: PremiumBreakupGroup?,
+    /** Section I: Liability to Third Parties. */
     val thirdPartyGroup: PremiumBreakupGroup,
     val bundleGroup: PremiumBreakupGroup?,
-    /** Add-ons; null for TP-only or when addon total is 0. */
+    /** Separate Addons group; null when add-ons are folded into Section IV or for TP-only. */
     val addonGroup: PremiumBreakupGroup?,
     val taxesGroup: PremiumBreakupGroup,
     val finalPremium: Int,
-    val showNoPaDisclaimer: Boolean = false
+    val showNoPaDisclaimer: Boolean = false,
+    /** Section II: Legal Liability to Occupants / Pillion Rider. */
+    val sectionIIGroup: PremiumBreakupGroup? = null,
+    /** Section III: Personal Accident Cover. */
+    val sectionIIIGroup: PremiumBreakupGroup? = null,
+    /** Net Insurance Premium (Excl. GST) displayed above Taxes. */
+    val netInsurancePremium: Int? = null,
+    /** Optional suffix appended to the Premium Breakup notice subtitle. */
+    val pricingNoticeSuffix: String? = null
 ) {
     val formattedFinalPremium: String
         get() = "₹${MotorQuote.formatIndianCurrency(finalPremium)}"
@@ -98,60 +107,166 @@ data class PolicyBreakupDetails(
                 planName = quote.planName?.takeIf { it.isNotBlank() } ?: if (isTpOnly) "TP" else "Basic"
             )
 
+            val selectedFilterAddOnIds = uiState?.appliedQuoteFilter?.selectedAddOnIds.orEmpty()
+            val buffet = quote.buffetSelection
+            val addonItems = if (!isTpOnly && selectedFilterAddOnIds.isNotEmpty()) {
+                val selectedItems = buildAddonBreakupItems(
+                    selectedFilterAddOnIds = selectedFilterAddOnIds,
+                    addonPrices = buildAddonPriceMap(quote = quote, snapshot = snapshot),
+                    fallbackAddOns = buildFallbackSelectedAddOns(quote = quote, snapshot = snapshot)
+                )
+                selectedItems + buffet?.extraAddOns.orEmpty().map {
+                    toAddonBreakupItem(id = it.id, title = it.name, price = it.price)
+                }
+            } else {
+                emptyList()
+            }
+            val addonTotal = when {
+                buffet != null -> buffet.addonPremium
+                addonItems.isNotEmpty() -> addonItems.sumOf { it.amount }
+                else -> 0
+            }
+            val unavailableAddonCount = addonItems.count { it.amountDisplayOverride == "N/A" }
+
+            val sectionITotal = (snapshot.tpBasic + snapshot.tpCngLpg - snapshot.tpTppd).coerceAtLeast(0)
+            val thirdPartyGroup = PremiumBreakupGroup(
+                id = "third_party",
+                categoryCaption = "Section I",
+                title = "Liability to Third Parties",
+                totalAmount = sectionITotal,
+                items = listOf(
+                    PremiumBreakupItem("Basic Third Party Premium", snapshot.tpBasic, inlineLabel = "Mandatory"),
+                    PremiumBreakupItem(
+                        "Bi Fuel Kit Liability",
+                        snapshot.tpCngLpg,
+                        inlineLabel = "Included",
+                        amountDisplayOverride = if (snapshot.tpCngLpg <= 0) "N/A" else null
+                    ),
+                    PremiumBreakupItem(
+                        "TPPD Discount",
+                        snapshot.tpTppd,
+                        isDeduction = true,
+                        inlineLabel = "Deduction",
+                        amountDisplayOverride = if (snapshot.tpTppd <= 0) "N/A" else null
+                    )
+                )
+            )
+
+            val sectionIITotal = (snapshot.tpOccupantsLl + snapshot.tpPaidDriverLl).coerceAtLeast(0)
+            val sectionIIGroup = PremiumBreakupGroup(
+                id = "section_ii",
+                categoryCaption = "Section II",
+                title = "Legal Liability to Occupants / Pillion Rider",
+                totalAmount = sectionIITotal,
+                items = listOf(
+                    PremiumBreakupItem(
+                        "Legal Liability to Occupants / Pillion Rider",
+                        snapshot.tpOccupantsLl,
+                        inlineLabel = "Choice pending · excluded from initial estimate"
+                    ),
+                    PremiumBreakupItem(
+                        "Legal Liability to Paid Driver",
+                        snapshot.tpPaidDriverLl,
+                        inlineLabel = if (snapshot.tpPaidDriverLl <= 0) "Not selected" else null
+                    )
+                )
+            )
+
+            val occupantsPa = maxOf(snapshot.tpOccupantsPa, snapshot.tpUnnamedPassengerPa)
+            val sectionIIITotal = (snapshot.tpOwnerDriverPa + occupantsPa + snapshot.tpPaidDriverPa).coerceAtLeast(0)
+            val sectionIIIGroup = PremiumBreakupGroup(
+                id = "section_iii",
+                categoryCaption = "Section III",
+                title = "Personal Accident Cover",
+                totalAmount = sectionIIITotal,
+                items = listOf(
+                    PremiumBreakupItem(
+                        "III (i) Mandatory Personal Accident Cover For Owner-Insured",
+                        snapshot.tpOwnerDriverPa,
+                        inlineLabel = "Insurer CPA"
+                    ),
+                    PremiumBreakupItem(
+                        "III (ii) PA Cover for Occupants / Pillion Rider",
+                        occupantsPa,
+                        inlineLabel = "Choice pending · excluded from initial estimate",
+                        amountDisplayOverride = if (occupantsPa <= 0) "N/A" else null
+                    ),
+                    PremiumBreakupItem(
+                        "PA Cover for Paid Driver",
+                        snapshot.tpPaidDriverPa,
+                        inlineLabel = if (snapshot.tpPaidDriverPa <= 0) "Not selected" else null
+                    )
+                )
+            )
+
+            val sectionIVTotal = if (isTpOnly) 0 else (snapshot.odFinalPremium + addonTotal).coerceAtLeast(0)
             val baseCoverGroup = if (isTpOnly) {
                 PremiumBreakupGroup(
                     id = "base_cover",
-                    categoryCaption = "Base Cover",
-                    title = "Own Damage Premium (A)",
+                    categoryCaption = "Section IV",
+                    title = "Loss of or Damage to the Vehicle Insured",
                     totalAmount = 0,
                     totalAmountDisplayOverride = "N/A",
-                    items = listOf(PremiumBreakupItem("O.D. Discount", snapshot.odDiscount))
+                    items = listOf(PremiumBreakupItem("OD Discount", snapshot.odDiscount, inlineLabel = "Deduction"))
                 )
             } else {
                 val baseItems = buildList {
-                    add(PremiumBreakupItem("Basic OD", snapshot.odBasic))
-                    add(PremiumBreakupItem("O.D. Discount", snapshot.odDiscount, isDeduction = true))
-                    if (snapshot.odElectricalAccessories > 0) {
-                        add(PremiumBreakupItem("Electrical Accessories", snapshot.odElectricalAccessories))
-                    }
-                    if (snapshot.odNonElectricalAccessories > 0) {
-                        add(PremiumBreakupItem("Non Electrical Accessories", snapshot.odNonElectricalAccessories))
-                    }
-                    add(PremiumBreakupItem("No Claim Bonus", snapshot.odNcbDiscount, isDeduction = true))
+                    add(PremiumBreakupItem("Basic OD", snapshot.odBasic, inlineLabel = "Illustrative"))
+                    add(PremiumBreakupItem("OD Discount", snapshot.odDiscount, isDeduction = true, inlineLabel = "Deduction"))
+                    add(PremiumBreakupItem("No Claim Bonus", snapshot.odNcbDiscount, isDeduction = true, inlineLabel = "Deduction"))
+                    add(
+                        PremiumBreakupItem(
+                            "Non Electrical Accessories",
+                            snapshot.odNonElectricalAccessories,
+                            inlineLabel = "Included",
+                            amountDisplayOverride = if (snapshot.odNonElectricalAccessories <= 0) "N/A" else null
+                        )
+                    )
+                    add(
+                        PremiumBreakupItem(
+                            "Electrical Accessories",
+                            snapshot.odElectricalAccessories,
+                            inlineLabel = "Included",
+                            amountDisplayOverride = if (snapshot.odElectricalAccessories <= 0) "N/A" else null
+                        )
+                    )
+                    add(
+                        PremiumBreakupItem(
+                            "Bi Fuel Kit",
+                            snapshot.odCngLpg,
+                            inlineLabel = "Included",
+                            amountDisplayOverride = if (snapshot.odCngLpg <= 0) "N/A" else null
+                        )
+                    )
+                    add(
+                        PremiumBreakupItem(
+                            "Anti Theft Discount",
+                            snapshot.odAntiTheftDiscount,
+                            isDeduction = true,
+                            inlineLabel = "Deduction",
+                            amountDisplayOverride = if (snapshot.odAntiTheftDiscount <= 0) "N/A" else null
+                        )
+                    )
+                    add(
+                        PremiumBreakupItem(
+                            "Voluntary Discount",
+                            snapshot.odVoluntaryDiscount,
+                            isDeduction = true,
+                            inlineLabel = "Deduction",
+                            amountDisplayOverride = if (snapshot.odVoluntaryDiscount <= 0) "N/A" else null
+                        )
+                    )
+                    addAll(addonItems)
                 }
                 PremiumBreakupGroup(
                     id = "base_cover",
-                    categoryCaption = "Base Cover",
-                    title = "Own Damage Premium (A)",
-                    totalAmount = snapshot.odFinalPremium,
-                    totalAmountDisplayOverride = if (snapshot.odFinalPremium <= 0) "N/A" else null,
+                    categoryCaption = "Section IV",
+                    title = "Loss of or Damage to the Vehicle Insured",
+                    totalAmount = sectionIVTotal,
+                    totalAmountDisplayOverride = if (sectionIVTotal <= 0) "N/A" else null,
                     items = baseItems
                 )
             }
-
-            val thirdPartyItems = buildList {
-                add(PremiumBreakupItem("Basic 3rd Party Premium", snapshot.tpBasic))
-                add(PremiumBreakupItem("PA Owner Driver", snapshot.tpOwnerDriverPa))
-                if (snapshot.tpUnnamedPassengerPa > 0) {
-                    add(PremiumBreakupItem("PA for Unnamed Passenger", snapshot.tpUnnamedPassengerPa))
-                }
-                if (snapshot.tpPaidDriverPa > 0) {
-                    add(PremiumBreakupItem("PA Cover For Paid Driver", snapshot.tpPaidDriverPa))
-                }
-                if (snapshot.tpPaidDriverLl > 0) {
-                    add(PremiumBreakupItem("Legal Liability To Paid Driver", snapshot.tpPaidDriverLl))
-                }
-                if (snapshot.tpTppd > 0) {
-                    add(PremiumBreakupItem("TPPD Discount", snapshot.tpTppd))
-                }
-            }
-            val thirdPartyGroup = PremiumBreakupGroup(
-                id = "third_party",
-                categoryCaption = "Third Party Cover",
-                title = "Third Party Premium (B)",
-                totalAmount = snapshot.tpFinalPremium,
-                items = thirdPartyItems
-            )
 
             val bundleGroup = if (snapshot.bundleNetPremium > 0) {
                 PremiumBreakupGroup(
@@ -165,39 +280,16 @@ data class PolicyBreakupDetails(
                 null
             }
 
-            val selectedFilterAddOnIds = uiState?.appliedQuoteFilter?.selectedAddOnIds.orEmpty()
-            // Add-ons follow the applied filter only, same as the quote card: the insurer's
-            // add-on price list is not what the agent asked for.
-            val addonGroup = if (!isTpOnly && selectedFilterAddOnIds.isNotEmpty()) {
-                val selectedItems = buildAddonBreakupItems(
-                    selectedFilterAddOnIds = selectedFilterAddOnIds,
-                    addonPrices = buildAddonPriceMap(quote = quote, snapshot = snapshot),
-                    fallbackAddOns = buildFallbackSelectedAddOns(quote = quote, snapshot = snapshot)
-                )
-                // BUFFET: the plan's extras are paid for too, so they are listed and counted
-                val buffet = quote.buffetSelection
-                val addonItems = selectedItems + buffet?.extraAddOns.orEmpty().map {
-                    toAddonBreakupItem(id = it.id, title = it.name, price = it.price)
-                }
-                PremiumBreakupGroup(
-                    id = "addons",
-                    categoryCaption = "Addons",
-                    title = "Addon Details",
-                    // Only the applied add-ons count, not every price the insurer listed
-                    totalAmount = buffet?.addonPremium ?: addonItems.sumOf { it.amount },
-                    items = addonItems
-                )
-            } else {
-                null
-            }
+            val netInsurancePremium = (sectionITotal + sectionIITotal + sectionIIITotal + sectionIVTotal + (bundleGroup?.totalAmount ?: 0))
+                .takeIf { it > 0 } ?: snapshot.netPremium.takeIf { it > 0 }
 
             val taxesGroup = PremiumBreakupGroup(
                 id = "taxes",
                 categoryCaption = "Taxes",
-                title = "GST@18",
+                title = "Applicable GST (illustrative 18%)",
                 totalAmount = snapshot.serviceTax,
-                items = emptyList(),
-                isExpandable = false
+                items = listOf(PremiumBreakupItem("Motor Insurance GST", snapshot.serviceTax)),
+                isExpandable = true
             )
 
             val isPaChosen = (uiState?.sendsInsurerCpa() == true) || snapshot.tpOwnerDriverPa > 0
@@ -211,10 +303,18 @@ data class PolicyBreakupDetails(
                 baseCoverGroup = baseCoverGroup,
                 thirdPartyGroup = thirdPartyGroup,
                 bundleGroup = bundleGroup,
-                addonGroup = addonGroup,
+                addonGroup = null,
                 taxesGroup = taxesGroup,
                 finalPremium = snapshot.finalPremium,
-                showNoPaDisclaimer = !isPaChosen
+                showNoPaDisclaimer = !isPaChosen,
+                sectionIIGroup = sectionIIGroup,
+                sectionIIIGroup = sectionIIIGroup,
+                netInsurancePremium = netInsurancePremium,
+                pricingNoticeSuffix = if (unavailableAddonCount > 0) {
+                    "$unavailableAddonCount selected add-on(s) unavailable"
+                } else {
+                    null
+                }
             )
         }
         fun createSample(
@@ -264,22 +364,22 @@ data class PolicyBreakupDetails(
             val baseCoverGroup = if (isTpOnly) {
                 PremiumBreakupGroup(
                     id = "base_cover",
-                    categoryCaption = "Base Cover",
-                    title = "Own Damage Premium (A)",
+                    categoryCaption = "Section IV",
+                    title = "Loss of or Damage to the Vehicle Insured",
                     totalAmount = 0,
                     totalAmountDisplayOverride = "N/A",
-                    items = listOf(PremiumBreakupItem("O.D. Discount", 0))
+                    items = listOf(PremiumBreakupItem("OD Discount", 0, inlineLabel = "Deduction"))
                 )
             } else {
                 PremiumBreakupGroup(
                     id = "base_cover",
-                    categoryCaption = "Base Cover",
-                    title = "Own Damage Premium (A)",
+                    categoryCaption = "Section IV",
+                    title = "Loss of or Damage to the Vehicle Insured",
                     totalAmount = netOd, // 298
                     items = listOf(
-                        PremiumBreakupItem("Basic OD", basicOd),
-                        PremiumBreakupItem("O.D. Discount", odDiscount, isDeduction = true),
-                        PremiumBreakupItem("No Claim Bonus", ncbDiscount, isDeduction = true)
+                        PremiumBreakupItem("Basic OD", basicOd, inlineLabel = "Illustrative"),
+                        PremiumBreakupItem("OD Discount", odDiscount, isDeduction = true, inlineLabel = "Deduction"),
+                        PremiumBreakupItem("No Claim Bonus", ncbDiscount, isDeduction = true, inlineLabel = "Deduction")
                     )
                 )
             }
@@ -288,12 +388,12 @@ data class PolicyBreakupDetails(
             val tpAmount = 2094
             val thirdPartyGroup = PremiumBreakupGroup(
                 id = "third_party",
-                categoryCaption = "Third Party Cover",
-                title = "Third Party Premium (B)",
+                categoryCaption = "Section I",
+                title = "Liability to Third Parties",
                 totalAmount = tpAmount,
                 items = listOf(
-                    PremiumBreakupItem("Basic 3rd Party Premium", tpAmount),
-                    PremiumBreakupItem("PA Owner Driver", 0)
+                    PremiumBreakupItem("Basic Third Party Premium", tpAmount, inlineLabel = "Mandatory"),
+                    PremiumBreakupItem("III (i) Mandatory Personal Accident Cover For Owner-Insured", 0, inlineLabel = "Insurer CPA")
                 )
             )
 
@@ -347,7 +447,7 @@ data class PolicyBreakupDetails(
             val taxesGroup = PremiumBreakupGroup(
                 id = "taxes",
                 categoryCaption = "Taxes",
-                title = "GST@18",
+                title = "Applicable GST (illustrative 18%)",
                 totalAmount = gstAmount,
                 items = emptyList(),
                 isExpandable = false
@@ -448,14 +548,20 @@ data class PolicyBreakupDetails(
             price: Int
         ): PremiumBreakupItem {
             val resolvedPrice = price.coerceAtLeast(0)
+            val displayTitle = when (id) {
+                MotorQuoteFilterData.ROAD_ASSIST_ADDON_ID -> "Roadside Assistance"
+                "addon_emergency_transport_hotel" -> "Emergency Transport & Hotel"
+                else -> title
+            }
+            val inlineStatus = when {
+                id == MotorQuoteFilterData.ZERO_DEP_ADDON_ID -> "1 Claim"
+                resolvedPrice <= 0 -> "Unavailable in captured insurer plan"
+                else -> "Selected"
+            }
             return PremiumBreakupItem(
-                label = title,
+                label = displayTitle,
                 amount = resolvedPrice,
-                inlineLabel = if (id == MotorQuoteFilterData.ZERO_DEP_ADDON_ID) {
-                    "As per policy wording"
-                } else {
-                    null
-                },
+                inlineLabel = inlineStatus,
                 amountDisplayOverride = if (resolvedPrice <= 0) "N/A" else null
             )
         }

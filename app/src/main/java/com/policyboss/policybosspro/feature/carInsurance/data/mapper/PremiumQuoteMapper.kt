@@ -87,6 +87,7 @@ private fun InsurerPremiumDto.toMotorQuote(minIdv: Int, maxIdv: Int): MotorQuote
     val netPremium = (breakup?.netPremium ?: plan?.fullPremiumBreakup?.netPremium ?: 0.0).roundToInt()
     val bundleNet = (breakup?.rsaCpaBundle?.netPremium ?: plan?.fullPremiumBreakup?.rsaCpaBundle?.netPremium ?: 0.0).roundToInt()
     val isAlacarte = addonMode?.trim().equals("ALACARTE", ignoreCase = true)
+    val isBuffet = addonMode?.trim().equals("BUFFET", ignoreCase = true)
     // ALACARTE: Addon_List is the only price source, so the rows shown match the added total
     val addonPrices = if (isAlacarte) {
         parseAlacarteAddonPrices().mapValues { it.value.roundToInt() }
@@ -128,7 +129,7 @@ private fun InsurerPremiumDto.toMotorQuote(minIdv: Int, maxIdv: Int): MotorQuote
             primary = plan?.fullPremiumBreakup,
             fallback = premiumBreakup,
             addonPrices = addonPrices,
-            planAddonPremium = plan?.addonPremium
+            planAddonPremium = if (isBuffet) (plan?.addonPremium ?: 0.0) else null
         ),
         alacarteBase = if (isAlacarte) toAlacartePriceBase() else null,
         buffetPlans = if (addonMode?.trim().equals("BUFFET", ignoreCase = true)) toBuffetPlans() else emptyList()
@@ -199,9 +200,11 @@ private fun buildBreakupSnapshot(
         .map { (code, price) ->
             MotorAddOn(id = code, name = addonTitleForBreakup(code), price = price, isSelected = true)
         }
-    val addonTotal = addonItems.sumOf { it.price }
-        .takeIf { it > 0 }
-        ?: (planAddonPremium ?: 0.0).roundToInt().coerceAtLeast(0)
+    val addonTotal = if (planAddonPremium != null) {
+        planAddonPremium.roundToInt().coerceAtLeast(0)
+    } else {
+        addonItems.sumOf { it.price }
+    }
 
     return PolicyBreakupSnapshot(
         odFinalPremium = amount(pOd, fOd, "od_final_premium"),
@@ -211,10 +214,16 @@ private fun buildBreakupSnapshot(
         odNcbDiscount = amount(pOd, fOd, "od_disc_ncb"),
         odElectricalAccessories = amount(pOd, fOd, "od_elect_access"),
         odNonElectricalAccessories = amount(pOd, fOd, "od_non_elect_access"),
+        odCngLpg = amount(pOd, fOd, "od_cng_lpg"),
+        odAntiTheftDiscount = amount(pOd, fOd, "od_disc_anti_theft"),
+        odVoluntaryDiscount = amount(pOd, fOd, "od_disc_vol_deduct"),
         tpFinalPremium = amount(pLiab, fLiab, "tp_final_premium"),
         tpBasic = amount(pLiab, fLiab, "tp_basic"),
+        tpCngLpg = amount(pLiab, fLiab, "tp_cng_lpg"),
         tpOwnerDriverPa = amount(pLiab, fLiab, "tp_cover_owner_driver_pa"),
         tpPaidDriverLl = amount(pLiab, fLiab, "tp_cover_paid_driver_ll"),
+        tpOccupantsLl = amount(pLiab, fLiab, "tp_cover_occupants_ll"),
+        tpOccupantsPa = amount(pLiab, fLiab, "tp_cover_occupants_pa"),
         tpEmployeeLl = amount(pLiab, fLiab, "tp_cover_employee_ll"),
         tpPaidDriverPa = amount(pLiab, fLiab, "tp_cover_paid_driver_pa"),
         tpUnnamedPassengerPa = amount(pLiab, fLiab, "tp_cover_unnamed_passenger_pa"),
@@ -223,6 +232,7 @@ private fun buildBreakupSnapshot(
             .roundToInt().coerceAtLeast(0),
         addonItems = addonItems,
         addonTotalPremium = addonTotal,
+        netPremium = ((primary?.netPremium ?: fallback?.netPremium) ?: 0.0).roundToInt().coerceAtLeast(0),
         serviceTax = ((primary?.serviceTax ?: fallback?.serviceTax) ?: 0.0).roundToInt().coerceAtLeast(0),
         finalPremium = ((primary?.finalPremium ?: fallback?.finalPremium) ?: 0.0).roundToInt().coerceAtLeast(0)
     )
@@ -278,7 +288,8 @@ private fun InsurerPremiumDto.toBuffetPlans(): List<BuffetPlan> = planList.map {
     }
     // The plan's own price when it is complete, else the insurer's
     val base = plan.fullPremiumBreakup?.takeIf { it.netPremium != null && it.serviceTax != null } ?: premiumBreakup
-    val addonPremium = plan.addonPremium?.coerceAtLeast(0.0) ?: addOns.sumOf { it.price }.toDouble()
+    // Buffet mode: use Plan_Addon_Premium directly (default 0.0); never sum Plan_Addon_Breakup.
+    val addonPremium = plan.addonPremium?.takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
     BuffetPlan(
         planName = plan.planName,
         addOns = addOns,
@@ -320,18 +331,29 @@ private fun parseAdditionalCoverPrices(
     val result = mutableMapOf<String, Int>()
     positiveFromMaps(breakup?.liability, planBreakup?.liability, "tp_cover_owner_driver_pa")
         ?.let { result["owner_driver_pa"] = it }
+    positiveFromMaps(breakup?.liability, planBreakup?.liability, "tp_cover_occupants_ll")
+        ?.let { result["ll_occupants"] = it }
     positiveFromMaps(breakup?.liability, planBreakup?.liability, "tp_cover_paid_driver_ll")
         ?.let { result["paid_driver_liability"] = it }
     positiveFromMaps(breakup?.liability, planBreakup?.liability, "tp_cover_paid_driver_pa")
         ?.let { result["paid_driver_pa"] = it }
     positiveFromMaps(breakup?.liability, planBreakup?.liability, "tp_cover_tppd")
         ?.let { result["limited_tp_damage"] = it }
-    positiveFromMaps(breakup?.liability, planBreakup?.liability, "tp_cover_unnamed_passenger_pa")
+    (positiveFromMaps(breakup?.liability, planBreakup?.liability, "tp_cover_occupants_pa")
+        ?: positiveFromMaps(breakup?.liability, planBreakup?.liability, "tp_cover_unnamed_passenger_pa"))
         ?.let { result["unnamed_passenger"] = it }
     positiveFromMaps(breakup?.ownDamage, planBreakup?.ownDamage, "od_elect_access")
         ?.let { result["electrical_accessories"] = it }
     positiveFromMaps(breakup?.ownDamage, planBreakup?.ownDamage, "od_non_elect_access")
         ?.let { result["non_electrical_accessories"] = it }
+    positiveFromMaps(breakup?.ownDamage, planBreakup?.ownDamage, "od_disc_anti_theft")
+        ?.let { result["anti_theft_device"] = it }
+    positiveFromMaps(breakup?.ownDamage, planBreakup?.ownDamage, "od_disc_vol_deduct")
+        ?.let { result["voluntary_excess"] = it }
+    positiveFromMaps(breakup?.ownDamage, planBreakup?.ownDamage, "od_disc_garage")
+        ?.let { result["garage_benefit"] = it }
+    positiveFromMaps(breakup?.ownDamage, planBreakup?.ownDamage, "od_disc_payd")
+        ?.let { result["pay_as_you_drive"] = it }
     return result
 }
 

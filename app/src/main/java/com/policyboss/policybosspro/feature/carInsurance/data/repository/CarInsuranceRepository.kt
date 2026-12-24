@@ -201,7 +201,8 @@ open class CarInsuranceRepository @Inject constructor(
                 input = input,
                 ssId = appDataManager.getSsId(),
                 appVersion = appVersion,
-                today = LocalDate.now()
+                today = LocalDate.now(),
+                fbaId = appDataManager.getFbaId()
             )
         }
 
@@ -215,7 +216,8 @@ open class CarInsuranceRepository @Inject constructor(
             buildNewCarPremiumInitiateRequest(
                 input = input,
                 ssId = appDataManager.getSsId(),
-                appVersion = appVersion
+                appVersion = appVersion,
+                fbaId = appDataManager.getFbaId()
             )
         }
 

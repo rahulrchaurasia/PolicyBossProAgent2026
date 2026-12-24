@@ -157,7 +157,7 @@ object CompareQuotesMapper {
                     findItemAmount(b.baseCoverGroup, "Basic OD") ?: q.breakupSnapshot?.odBasic ?: 0
                 },
                 rowFromBreakup("od_disc", "O.D. Discount", breakups) { q, b ->
-                    findItemAmount(b.baseCoverGroup, "O.D. Discount") ?: q.breakupSnapshot?.odDiscount ?: 0
+                    findItemAmount(b.baseCoverGroup, "OD Discount") ?: q.breakupSnapshot?.odDiscount ?: 0
                 },
                 rowFromBreakup("od_elect", "Electrical Accessories", breakups) { q, b ->
                     findItemAmount(b.baseCoverGroup, "Electrical Accessories")
@@ -183,10 +183,12 @@ object CompareQuotesMapper {
             },
             rows = listOf(
                 rowFromBreakup("tp_basic", "Basic 3rd Party Premium", breakups) { q, b ->
-                    findItemAmount(b.thirdPartyGroup, "Basic 3rd Party Premium") ?: q.breakupSnapshot?.tpBasic ?: 0
+                    findItemAmount(b.thirdPartyGroup, "Basic Third Party Premium") ?: q.breakupSnapshot?.tpBasic ?: 0
                 },
                 rowFromBreakup("tp_pa_owner", "PA Owner Driver", breakups) { q, b ->
-                    findItemAmount(b.thirdPartyGroup, "PA Owner Driver") ?: q.breakupSnapshot?.tpOwnerDriverPa ?: 0
+                    findItemAmount(b.sectionIIIGroup, "III (i) Mandatory Personal Accident Cover For Owner-Insured")
+                        ?: q.breakupSnapshot?.tpOwnerDriverPa
+                        ?: 0
                 },
                 rowFromBreakup("tp_pa_unnamed", "PA for Unnamed Passenger", breakups) { q, b ->
                     findItemAmount(b.thirdPartyGroup, "PA for Unnamed Passenger")

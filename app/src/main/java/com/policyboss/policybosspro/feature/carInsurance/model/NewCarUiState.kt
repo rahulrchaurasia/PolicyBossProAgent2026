@@ -159,6 +159,10 @@ data class NewCarUiState(
     // Customer Name
     val customerName: String = "",
     val customerNameError: String? = null,
+    val carDetailsError: String? = null,
+    val policyExpiryDateError: String? = null,
+    val previousInsurerError: String? = null,
+    val tpInsurerError: String? = null,
 
     // Registration Place (RTO)
     val selectedRto: DropdownOption<String>? = null,
@@ -417,6 +421,9 @@ data class NewCarUiState(
                 if (!isCompany && appliedQuoteFilter.selectedLiabilityCoverIds.contains("owner_driver_pa")) {
                     add("owner_driver_pa")
                 }
+                if (appliedQuoteFilter.selectedLiabilityCoverIds.contains("ll_occupants")) {
+                    add("ll_occupants")
+                }
                 if (appliedQuoteFilter.selectedLiabilityCoverIds.contains("paid_driver_liability")) {
                     add("paid_driver_liability")
                 }
@@ -439,6 +446,18 @@ data class NewCarUiState(
                 if (appliedQuoteFilter.isNonElectricalActive) {
                     add("non_electrical_accessories")
                 }
+                if (appliedQuoteFilter.antiTheftDevice) {
+                    add("anti_theft_device")
+                }
+                if (appliedQuoteFilter.voluntaryExcess != "No") {
+                    add("voluntary_excess")
+                }
+                if (appliedQuoteFilter.garageBenefit) {
+                    add("garage_benefit")
+                }
+                if (appliedQuoteFilter.payAsYouDrive) {
+                    add("pay_as_you_drive")
+                }
             }
         }
 
@@ -457,8 +476,22 @@ data class NewCarUiState(
     val shouldShowTpInsurer: Boolean
         get() = shouldShowExistingPolicySection && policyType == PolicyType.OD_ONLY
 
+    /** True when the selected existing-policy expiry date is more than 90 days in the past. */
+    val isPolicyExpiredOver90Days: Boolean
+        get() {
+            if (!shouldShowExpiryDate || policyExpiryDate.isBlank()) return false
+            val apiDate = com.policyboss.policybosspro.feature.carInsurance.data.mapper.VehicleDateFormatter.toApiDate(policyExpiryDate)
+            return com.policyboss.policybosspro.feature.carInsurance.data.mapper.isPolicyExpiredOver90Days(
+                apiDate,
+                java.time.LocalDate.now()
+            )
+        }
+
     val shouldShowClaimAndNcb: Boolean
-        get() = shouldShowExistingPolicySection && hasExistingPolicy && (policyType == PolicyType.OD_ONLY || policyType == PolicyType.COMPREHENSIVE)
+        get() = shouldShowExistingPolicySection &&
+            hasExistingPolicy &&
+            !isPolicyExpiredOver90Days &&
+            (policyType == PolicyType.OD_ONLY || policyType == PolicyType.COMPREHENSIVE)
 
     /**
      * NCB the new policy earns ([selectedNcb] is the previous policy's): a claim forfeits it ("N/A"),
@@ -696,10 +729,20 @@ data class NewCarUiState(
             if (!hasCarDetails) return false
 
             return when (entryMode) {
-                CarEntryMode.WITH_CAR_NUMBER,
+                CarEntryMode.WITH_CAR_NUMBER -> {
+                    if (registrationDate.isBlank()) return false
+                    if (manufacturingMonth.isBlank() || manufacturingYear.isBlank()) return false
+                    if (hasExistingPolicy) {
+                        if (shouldShowExpiryDate && policyExpiryDate.isBlank()) return false
+                        if (shouldShowPreviousInsurer && selectedInsurer == null) return false
+                    }
+                    if (shouldShowTpInsurer && selectedTpInsurer == null) return false
+                    true
+                }
                 CarEntryMode.WITHOUT_CAR_NUMBER -> {
                     if (registrationDate.isBlank()) return false
                     if (manufacturingMonth.isBlank() || manufacturingYear.isBlank()) return false
+                    if (formDateError != null) return false
                     if (hasExistingPolicy) {
                         if (shouldShowExpiryDate && policyExpiryDate.isBlank()) return false
                         if (shouldShowPreviousInsurer && selectedInsurer == null) return false
@@ -780,15 +823,22 @@ data class NewCarUiState(
     // ----- Quote filter: TP-only shows Additional Cover alone -----
 
     /**
+     * New car and manual renew: manufacturing after the registration month, or over 2 years before it.
+     * Returns null when fine or in Vahan-locked WITH_CAR_NUMBER mode.
+     */
+    val formDateError: String?
+        get() {
+            if (entryMode != CarEntryMode.NEW_CAR && entryMode != CarEntryMode.WITHOUT_CAR_NUMBER) return null
+            val registration = NewCarDateRules.parseFormDate(registrationDate) ?: return null
+            return NewCarDateRules.manufacturingError(manufacturingMonth, manufacturingYear, registration)
+        }
+
+    /**
      * New car: manufacturing after the registration month, or over 2 years before it. The form
      * only offers valid choices, so this is a safety net; null when fine or not a new car.
      */
     val newCarDateError: String?
-        get() {
-            if (!isNewCarQuote) return null
-            val registration = NewCarDateRules.parseFormDate(registrationDate) ?: return null
-            return NewCarDateRules.manufacturingError(manufacturingMonth, manufacturingYear, registration)
-        }
+        get() = if (isNewCarQuote) formDateError else null
 
     /** New car (no registration number): quotes are priced from the form, not a vahan record. */
     val isNewCarQuote: Boolean

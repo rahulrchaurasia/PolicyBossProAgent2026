@@ -41,12 +41,15 @@ fun ExistingPolicySection(
     cardTitle: String = "Policy",
     cutoutBackgroundColor: Color = Color.White,
     shouldShowExpiryDate: Boolean = true,
+    policyExpiryDateError: String? = null,
     shouldShowPreviousInsurer: Boolean = true,
+    previousInsurerError: String? = null,
     selectedInsurer: DropdownOption<String>? = null,
     insurerOptions: List<DropdownOption<String>> = emptyList(),
     onInsurerSelected: (DropdownOption<String>) -> Unit = {},
     onInsurerClick: (() -> Unit)? = null,
     shouldShowTpInsurer: Boolean = false,
+    tpInsurerError: String? = null,
     selectedTpInsurer: DropdownOption<String>? = null,
     tpInsurerOptions: List<DropdownOption<String>> = emptyList(),
     onTpInsurerSelected: (DropdownOption<String>) -> Unit = {},
@@ -122,6 +125,8 @@ fun ExistingPolicySection(
                         value = policyExpiryDate,
                         placeholder = "DD/MM/YYYY",
                         contentDescription = "Select Expiry Date",
+                        isError = !policyExpiryDateError.isNullOrBlank(),
+                        errorMessage = policyExpiryDateError,
                         onClick = onExpiryDateClick
                     )
                 }
@@ -138,6 +143,8 @@ fun ExistingPolicySection(
                             value = selectedInsurer?.label ?: "",
                             placeholder = "Select previous insurer",
                             iconRes = selectedInsurer?.iconRes,
+                            isError = !previousInsurerError.isNullOrBlank(),
+                            errorMessage = previousInsurerError,
                             onClick = onInsurerClick,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -165,6 +172,8 @@ fun ExistingPolicySection(
                             value = selectedTpInsurer?.label ?: "",
                             placeholder = "Select TP insurer",
                             iconRes = selectedTpInsurer?.iconRes,
+                            isError = !tpInsurerError.isNullOrBlank(),
+                            errorMessage = tpInsurerError,
                             onClick = onTpInsurerClick,
                             modifier = Modifier.fillMaxWidth()
                         )
