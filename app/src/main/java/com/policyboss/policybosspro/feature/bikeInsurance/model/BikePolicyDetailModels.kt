@@ -12,7 +12,9 @@ data class BikeBreakupRow(
     val subtitle: String? = null,
     val amount: Int = 0,
     val amountDisplayOverride: String? = null,
-    val isDeduction: Boolean = false
+    val isDeduction: Boolean = false,
+    /** The add-on's id; null for every other row. */
+    val addOnId: String? = null
 ) {
     val formattedAmount: String
         get() = amountDisplayOverride ?: "₹${MotorQuote.formatIndianCurrency(amount)}"
@@ -54,7 +56,12 @@ data class BikePolicyBreakupDetails(
     val taxesSection: BikeBreakupSection,
     val netPremium: Int,
     val finalPremium: Int,
-    val showNoPaDisclaimer: Boolean = true
+    val showNoPaDisclaimer: Boolean = true,
+    /** Own damage without any add-on; [sectionIV] counts the add-ons too. */
+    val ownDamagePremium: Int = 0,
+    /** Only the add-ons that are part of the premium, not everything the insurer has a price for. */
+    val chargedAddOnRows: List<BikeBreakupRow> = emptyList(),
+    val chargedAddOnTotal: Int = 0
 ) {
     val formattedNetPremium: String
         get() = "₹${MotorQuote.formatIndianCurrency(netPremium)}"
@@ -69,9 +76,9 @@ data class BikePolicyBreakupDetails(
                 id = "base_cover",
                 categoryCaption = "Base Cover",
                 title = "Own Damage Premium (A)",
-                totalAmount = sec.totalAmount,
-                totalAmountDisplayOverride = sec.totalAmountDisplayOverride,
-                items = sec.rows.map { r ->
+                totalAmount = ownDamagePremium,
+                totalAmountDisplayOverride = if (ownDamagePremium > 0) null else "N/A",
+                items = sec.rows.filter { it.addOnId == null }.map { r ->
                     PremiumBreakupItem(r.label, r.amount, amountDisplayOverride = r.amountDisplayOverride, isDeduction = r.isDeduction)
                 }
             )
@@ -103,16 +110,15 @@ data class BikePolicyBreakupDetails(
         }
 
     val addonGroup: PremiumBreakupGroup?
-        get() = sectionIV?.let { sec ->
-            val addonItems = sec.rows.filter { r ->
-                BREAKUP_ADDON_SPECS.any { it.title == r.label } && r.amount > 0
-            }
-            if (addonItems.isEmpty()) null else PremiumBreakupGroup(
+        get() = if (sectionIV == null || (chargedAddOnRows.isEmpty() && chargedAddOnTotal <= 0)) {
+            null
+        } else {
+            PremiumBreakupGroup(
                 id = "addons",
                 categoryCaption = "Addons",
                 title = "Addon Details",
-                totalAmount = addonItems.sumOf { it.amount },
-                items = addonItems.map { r ->
+                totalAmount = chargedAddOnTotal,
+                items = chargedAddOnRows.map { r ->
                     PremiumBreakupItem(r.label, r.amount, inlineLabel = r.subtitle, amountDisplayOverride = r.amountDisplayOverride)
                 }
             )
@@ -246,6 +252,7 @@ data class BikePolicyBreakupDetails(
             // Section IV — Loss of or Damage to the Vehicle Insured (+ Add-on rows)
             val selectedAddOnIds = uiState.appliedQuoteFilter.selectedAddOnIds
             var unavailableAddonCount = 0
+            var chargedAddOnRows = emptyList<BikeBreakupRow>()
             val sectionIV = if (isTpOnly) {
                 null
             } else {
@@ -272,11 +279,19 @@ data class BikePolicyBreakupDetails(
                                 label = spec.title,
                                 subtitle = rowSubtitle,
                                 amount = price,
-                                amountDisplayOverride = if (price > 0) null else "N/A"
+                                amountDisplayOverride = if (price > 0) null else "N/A",
+                                addOnId = spec.id
                             )
                         )
                     }
                 }
+                // A Buffet plan charges for all its add-ons; otherwise the chosen ones and any the insurer already included
+                val chargedAddOnIds = if (quote.buffetSelection != null) {
+                    quote.addonPrices.keys
+                } else {
+                    selectedAddOnIds + quote.alacarteBase?.includedAddonIds.orEmpty()
+                }
+                chargedAddOnRows = addonRows.filter { it.amount > 0 && it.addOnId in chargedAddOnIds }
                 val includedAddonsTotal = quote.buffetSelection?.addonPremium ?: addonRows.sumOf { it.amount }
                 val sectionIVTotal = snapshot.odFinalPremium + includedAddonsTotal
 
@@ -450,7 +465,12 @@ data class BikePolicyBreakupDetails(
                 taxesSection = taxesSection,
                 netPremium = displayNet,
                 finalPremium = displayFinal,
-                showNoPaDisclaimer = !isPaChosen
+                showNoPaDisclaimer = !isPaChosen,
+                ownDamagePremium = if (isTpOnly) 0 else snapshot.odFinalPremium,
+                chargedAddOnRows = chargedAddOnRows,
+                chargedAddOnTotal = if (isTpOnly) 0 else {
+                    quote.buffetSelection?.addonPremium ?: chargedAddOnRows.sumOf { it.amount }
+                }
             )
         }
 
