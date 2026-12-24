@@ -3,6 +3,7 @@ package com.policyboss.policybosspro.feature.common
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.net.Uri
+import android.view.ViewGroup
 import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -137,6 +138,11 @@ fun CommonWebViewScreen(
             AndroidView(
                 factory = { context ->
                     WebView(context).apply {
+                        // Without a full size the page is told its height is 0, and the KYC page then turns itself sideways
+                        layoutParams = ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.loadWithOverviewMode = true
