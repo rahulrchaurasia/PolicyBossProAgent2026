@@ -851,6 +851,36 @@ class PospDocsViewModelTest {
         assertEquals("n@b.com", data.getUserEmail())
         assertEquals(PospDocsEvent.OpenStep(PospDocStep.SELF_PHOTO), events.last())
     }
+
+    @Test fun `final submit needs consent, then OTP, then reaches done`() = flowTest { vm ->
+        vm.loadFinal(); runCurrent()
+        // No consent: the primary button does nothing
+        vm.onFinalAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertTrue(repository.calls.isEmpty())
+        assertEquals(PospFinalPhase.TERMS, vm.finalSubmit.value.phase)
+        // Consent ticked: sends the OTP and moves to the OTP phase
+        vm.onFinalAction(PospDocsAction.OnConsentChange(true)); runCurrent()
+        vm.onFinalAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(PospFinalPhase.OTP, vm.finalSubmit.value.phase)
+        assertEquals(59, vm.finalSubmit.value.resendSeconds)
+        // A wrong code shows an error and stays on OTP
+        repository.finalVerify = PospResult.Rejected(PospRejection.OTP_INCORRECT)
+        vm.onFinalAction(PospDocsAction.OnOtpChange("1111")); runCurrent()
+        assertNotNull(vm.finalSubmit.value.otpError)
+        assertEquals(PospFinalPhase.OTP, vm.finalSubmit.value.phase)
+        // The right code verifies, submits, and reaches done
+        repository.finalVerify = PospResult.Success(Unit)
+        vm.onFinalAction(PospDocsAction.OnOtpChange("2222")); runCurrent()
+        assertEquals(PospFinalPhase.DONE, vm.finalSubmit.value.phase)
+        assertEquals(listOf("sendFinalOtp n@b.com", "verifyFinalOtp 1111", "verifyFinalOtp 2222", "submitRegistration 2222"), repository.calls)
+    }
+
+    @Test fun `KYC done sends the agreement event, not close`() = flowTest { vm ->
+        repository.kyc = PospResult.Success(PospKycStatus.DONE)
+        vm.loadKyc(); runCurrent()
+        vm.onUploadedAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(PospDocsEvent.OpenFinalSubmit, events.last())
+    }
 }
 
 /** Answers from memory and records the calls, in order. */
@@ -884,6 +914,12 @@ class FakePospDocumentsRepository : PospDocumentsRepository {
 
     override suspend fun getKycStatus() = kyc.also { calls += "kyc" }
     override suspend fun logKycStarted() = kycLog.also { calls += "logKyc" }
+    var finalOtp: PospResult<Unit> = PospResult.Success(Unit)
+    var finalVerify: PospResult<Unit> = PospResult.Success(Unit)
+    var finalSubmit: PospResult<Unit> = PospResult.Success(Unit)
+    override suspend fun sendFinalOtp(email: String) = finalOtp.also { calls += "sendFinalOtp $email" }
+    override suspend fun verifyFinalOtp(otp: String, email: String) = finalVerify.also { calls += "verifyFinalOtp $otp" }
+    override suspend fun submitRegistration(otp: String) = finalSubmit.also { calls += "submitRegistration $otp" }
     override suspend fun getSavedDetails() = saved.also { calls += "details" }
     override suspend fun removeDocument(docType: PospDocType) = remove.also { calls += "remove $docType" }
     override suspend fun getDocumentStatuses() = statuses.also { calls += "statuses" }

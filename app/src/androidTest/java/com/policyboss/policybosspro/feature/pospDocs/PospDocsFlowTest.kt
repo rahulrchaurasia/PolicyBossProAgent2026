@@ -347,4 +347,7 @@ class FakePospDocumentsRepository : PospDocumentsRepository {
     }
     override suspend fun getKycStatus() = PospResult.Success(PospKycStatus.NOT_DONE)
     override suspend fun logKycStarted() = PospResult.Success(Unit).also { calls += "logKyc" }
+    override suspend fun sendFinalOtp(email: String) = PospResult.Success(Unit).also { calls += "sendFinalOtp $email" }
+    override suspend fun verifyFinalOtp(otp: String, email: String) = PospResult.Success(Unit).also { calls += "verifyFinalOtp $otp" }
+    override suspend fun submitRegistration(otp: String) = PospResult.Success(Unit).also { calls += "submitRegistration $otp" }
 }

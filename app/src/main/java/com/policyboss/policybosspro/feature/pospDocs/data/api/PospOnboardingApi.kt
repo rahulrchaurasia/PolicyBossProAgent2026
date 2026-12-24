@@ -105,6 +105,18 @@ interface PospOnboardingApi {
     @GET("${ONBOARDING}get_posp_user_status")
     suspend fun getKycStatus(@Query("Ss_Id") ssId: String): Response<JsonElement>
 
+    /** Final submit OTP. GET https://api.policyboss.com:5443/generateOTP_New/{mobile}/DOCUMENT-UPLOAD/0/0/{email} */
+    @GET("${HOST}generateOTP_New/{mobile}/DOCUMENT-UPLOAD/0/0/{email}")
+    suspend fun generateFinalOtp(@Path("mobile") mobile: String, @Path("email") email: String): Response<JsonElement>
+
+    /** Final submit OTP check. GET https://api.policyboss.com:5443/verifyOTP_New/{otp}/{mobile}/0/{email}/DOCUMENT-UPLOAD */
+    @GET("${HOST}verifyOTP_New/{otp}/{mobile}/0/{email}/DOCUMENT-UPLOAD")
+    suspend fun verifyFinalOtp(@Path("otp") otp: String, @Path("mobile") mobile: String, @Path("email") email: String): Response<JsonElement>
+
+    /** Submit + email the appointment letter. GET https://api.policyboss.com:5443/onboarding/send_appointment_letter_mail?ss_id={ssid}&otp={otp} */
+    @GET("${ONBOARDING}send_appointment_letter_mail")
+    suspend fun sendAppointmentLetter(@Query("ss_id") ssId: String, @Query("otp") otp: String): Response<JsonElement>
+
     private companion object {
         const val HOST = NetworkConstants.QUOTE_API_BASE_URL
         const val ONBOARDING = "${HOST}onboarding/"

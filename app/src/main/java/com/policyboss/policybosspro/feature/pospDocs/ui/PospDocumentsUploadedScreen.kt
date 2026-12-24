@@ -178,7 +178,7 @@ private class KycContent(val title: String, val message: String, val button: Str
 
 private fun contentFor(state: PospKycState): KycContent = when (state.status) {
     PospKycStatus.DONE -> KycContent(
-        "KYC completed!", "Your documents and KYC are done.", "Done", PospDocsAction.OnPrimaryClick
+        "KYC completed!", "One last step: read and sign the POSP agreement.", "Continue", PospDocsAction.OnPrimaryClick
     )
     PospKycStatus.IN_REVIEW -> KycContent(
         "We're checking your KYC", "This can take some time. Come back later to see the result.",

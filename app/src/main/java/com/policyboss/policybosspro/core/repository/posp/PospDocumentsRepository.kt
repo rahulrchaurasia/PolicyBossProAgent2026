@@ -65,4 +65,9 @@ interface PospDocumentsRepository {
 
     /** Creates the "KYC pending" record its result is saved in. Never call it when KYC is done. */
     suspend fun logKycStarted(): PospResult<Unit>
+
+    /** Final registration: OTP to the saved mobile, then its check, then submit. */
+    suspend fun sendFinalOtp(email: String): PospResult<Unit>
+    suspend fun verifyFinalOtp(otp: String, email: String): PospResult<Unit>
+    suspend fun submitRegistration(otp: String): PospResult<Unit>
 }

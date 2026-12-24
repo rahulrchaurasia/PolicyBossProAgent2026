@@ -11,6 +11,9 @@ sealed interface PospDocsEvent {
 
     data class OpenKyc(val url: String) : PospDocsEvent
 
+    /** The agreement + final OTP step, after KYC is done. */
+    data object OpenFinalSubmit : PospDocsEvent
+
     /** Leaves the documents flow. */
     data object Close : PospDocsEvent
 

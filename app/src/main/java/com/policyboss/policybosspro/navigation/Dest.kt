@@ -173,6 +173,9 @@ sealed class Dest {
     data class PospKyc(val url: String) : Dest()
 
     @Serializable
+    data object PospFinalSubmit : Dest()
+
+    @Serializable
     object CashlessGarage : Dest()
 
 

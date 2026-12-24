@@ -306,6 +306,21 @@ class PospDocumentsRepositoryImpl internal constructor(
         read = { if (PospOnboardingMapper.isSuccess(it)) success(PospOnboardingMapper.kycStatus(it)) else badResponse() },
     )
 
+    override suspend fun sendFinalOtp(email: String) = call(
+        request = { generateFinalOtp(it.mobile, email.trim()) },
+        read = { if (PospOnboardingMapper.isOtpSent(it)) success(Unit) else rejected(PospRejection.OTP_NOT_SENT) },
+    )
+
+    override suspend fun verifyFinalOtp(otp: String, email: String) = call(
+        request = { verifyFinalOtp(otp, it.mobile, email.trim()) },
+        read = { if (PospOnboardingMapper.isOtpSent(it)) success(Unit) else rejected(PospRejection.OTP_INCORRECT) },
+    )
+
+    override suspend fun submitRegistration(otp: String) = call(
+        request = { sendAppointmentLetter(it.ssId, otp) },
+        read = { it.orReject(PospRejection.NOT_SAVED) { } },
+    )
+
     override suspend fun logKycStarted() = call(
         request = {
             updateDocLog(

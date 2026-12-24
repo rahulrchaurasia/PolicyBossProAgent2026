@@ -202,6 +202,15 @@ fun PospDocumentsUploadedRoute(viewModel: PospDocsViewModel, onEvent: (PospDocsE
 }
 
 @Composable
+fun PospFinalSubmitRoute(viewModel: PospDocsViewModel, onEvent: (PospDocsEvent) -> Unit) {
+    val state by viewModel.finalSubmit.collectAsStateWithLifecycle()
+    LaunchedEffect(viewModel) { viewModel.loadFinal() }
+    BackHandler { viewModel.onFinalAction(PospDocsAction.OnBackClick) }
+    PospDocsEvents(viewModel, onEvent)
+    PospFinalSubmitScreen(state = state, onAction = viewModel::onFinalAction)
+}
+
+@Composable
 private fun PospDocsEvents(viewModel: PospDocsViewModel, onEvent: (PospDocsEvent) -> Unit) {
     val snackbar = LocalAppSnackbar.current
     val scope = rememberCoroutineScope()

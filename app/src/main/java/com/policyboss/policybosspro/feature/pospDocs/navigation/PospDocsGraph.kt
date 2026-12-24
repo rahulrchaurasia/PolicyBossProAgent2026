@@ -17,6 +17,7 @@ import com.policyboss.policybosspro.feature.pospDocs.ui.PospDocumentsUploadedRou
 import com.policyboss.policybosspro.feature.pospDocs.ui.PospDocumentListRoute
 import com.policyboss.policybosspro.feature.pospDocs.ui.PospEducationRoute
 import com.policyboss.policybosspro.feature.pospDocs.ui.PospEmailRoute
+import com.policyboss.policybosspro.feature.pospDocs.ui.PospFinalSubmitRoute
 import com.policyboss.policybosspro.feature.pospDocs.ui.PospKycScreen
 import com.policyboss.policybosspro.feature.pospDocs.ui.PospNomineeRoute
 import com.policyboss.policybosspro.feature.pospDocs.ui.PospOtherDetailsRoute
@@ -50,6 +51,7 @@ fun NavGraphBuilder.pospDocsGraph(appNavigator: AppNavigator) {
         composable<Dest.PospKyc> {
             PospKycScreen(url = it.toRoute<Dest.PospKyc>().url, onClose = { appNavigator.popBackToRoute(Dest.PospDocsUploaded) })
         }
+        composable<Dest.PospFinalSubmit> { PospFinalSubmitRoute(flowViewModel(appNavigator, it), onEvent) }
     }
 }
 
@@ -65,6 +67,7 @@ private fun AppNavigator.handle(event: PospDocsEvent) {
         PospDocsEvent.OpenEmail -> openFromList(Dest.PospEmail)
         PospDocsEvent.OpenUploaded -> openFromList(Dest.PospDocsUploaded)
         is PospDocsEvent.OpenKyc -> navigateTo(Dest.PospKyc(event.url)) { launchSingleTop = true }
+        PospDocsEvent.OpenFinalSubmit -> navigateTo(Dest.PospFinalSubmit) { launchSingleTop = true }
         PospDocsEvent.OpenList -> popBackToRoute(Dest.PospDocList)
         PospDocsEvent.Close -> popBackToRoute(Dest.PospDocsGraph, inclusive = true)
         is PospDocsEvent.DownloadUrl -> Unit // saved by the screen (needs a Context)

@@ -42,6 +42,8 @@ import com.policyboss.policybosspro.feature.pospDocs.model.PospField
 import com.policyboss.policybosspro.feature.pospDocs.model.PospKycPage
 import com.policyboss.policybosspro.feature.pospDocs.model.PospKycState
 import com.policyboss.policybosspro.feature.pospDocs.model.PospKycStatus
+import com.policyboss.policybosspro.feature.pospDocs.model.PospFinalPhase
+import com.policyboss.policybosspro.feature.pospDocs.model.PospFinalState
 import com.policyboss.policybosspro.feature.pospDocs.model.PospNotice
 import com.policyboss.policybosspro.feature.pospDocs.model.PospPanState
 import com.policyboss.policybosspro.feature.pospDocs.model.PospSelfPhotoState
@@ -100,6 +102,10 @@ class PospDocsViewModel @Inject constructor(
     private val _kyc = MutableStateFlow(PospKycState())
     val kyc = _kyc.asStateFlow()
     private var kycJob: Job? = null
+
+    private val _finalSubmit = MutableStateFlow(PospFinalState())
+    val finalSubmit = _finalSubmit.asStateFlow()
+    private var finalResendTimerJob: Job? = null
 
     private val _events = Channel<PospDocsEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
@@ -1197,9 +1203,98 @@ class PospDocsViewModel @Inject constructor(
             PospDocsAction.OnBackClick -> send(PospDocsEvent.OpenList)
             PospDocsAction.OnProceedToKycClick -> startKyc()
             PospDocsAction.OnRetryClick -> loadKyc()
-            // TODO(next phase): the application form and final OTP come after KYC
-            PospDocsAction.OnPrimaryClick -> send(PospDocsEvent.Close)
+            // KYC done: go to the agreement + final OTP; otherwise this button isn't shown
+            PospDocsAction.OnPrimaryClick ->
+                if (_kyc.value.status == PospKycStatus.DONE) send(PospDocsEvent.OpenFinalSubmit) else send(PospDocsEvent.Close)
             else -> Unit
+        }
+    }
+
+    // ---- agreement + final OTP ---------------------------------------------------------------
+
+    fun loadFinal() {
+        viewModelScope.launch { _finalSubmit.update { it.copy(mobile = appDataManager.getUserMobile()) } }
+    }
+
+    fun onFinalAction(action: PospDocsAction) {
+        when (action) {
+            PospDocsAction.OnBackClick -> when (_finalSubmit.value.phase) {
+                PospFinalPhase.OTP -> {
+                    finalResendTimerJob?.cancel()
+                    _finalSubmit.update { it.copy(phase = PospFinalPhase.TERMS, otp = "", otpError = null, resendMessage = null) }
+                }
+                else -> send(PospDocsEvent.OpenList)
+            }
+            is PospDocsAction.OnConsentChange -> _finalSubmit.update { it.copy(consent = action.value, notice = null) }
+            PospDocsAction.OnPrimaryClick -> when (_finalSubmit.value.phase) {
+                PospFinalPhase.TERMS -> if (_finalSubmit.value.consent) sendFinalOtp()
+                PospFinalPhase.DONE -> send(PospDocsEvent.Close)
+                PospFinalPhase.OTP -> Unit
+            }
+            is PospDocsAction.OnOtpChange -> onFinalOtpChange(action.otp)
+            PospDocsAction.OnResendOtpClick -> resendFinalOtp()
+            else -> Unit
+        }
+    }
+
+    private fun sendFinalOtp() {
+        submit {
+            _finalSubmit.update { it.copy(isLoading = true, notice = null) }
+            val result = repository.sendFinalOtp(appDataManager.getUserEmail())
+            if (result is PospResult.Success) {
+                _finalSubmit.update { it.copy(isLoading = false, phase = PospFinalPhase.OTP, otp = "", otpError = null, resendMessage = null) }
+                startFinalResendTimer()
+            } else {
+                _finalSubmit.update { it.copy(isLoading = false, notice = PospDocsMessages.notice(result)) }
+            }
+        }
+    }
+
+    private fun onFinalOtpChange(text: String) {
+        if (isSubmitting()) return
+        val otp = text.filter(Char::isDigit).take(OTP_LENGTH)
+        _finalSubmit.update { it.copy(otp = otp, otpError = null) }
+        if (otp.length < OTP_LENGTH) return
+        submit {
+            _finalSubmit.update { it.copy(isLoading = true) }
+            when (repository.verifyFinalOtp(otp, appDataManager.getUserEmail())) {
+                is PospResult.Success -> submitRegistration(otp)
+                else -> _finalSubmit.update { it.copy(isLoading = false, otpError = PospDocsMessages.rejection(PospRejection.OTP_INCORRECT)) }
+            }
+        }
+    }
+
+    private suspend fun submitRegistration(otp: String) {
+        when (val result = repository.submitRegistration(otp)) {
+            is PospResult.Success -> {
+                finalResendTimerJob?.cancel()
+                _finalSubmit.update { it.copy(isLoading = false, phase = PospFinalPhase.DONE, otp = "", otpError = null, notice = null) }
+            }
+            else -> _finalSubmit.update { it.copy(isLoading = false, otpError = PospDocsMessages.notice(result).message) }
+        }
+    }
+
+    private fun resendFinalOtp() {
+        if (_finalSubmit.value.resendSeconds > 0) return
+        submit {
+            _finalSubmit.update { it.copy(isResending = true, otp = "", otpError = null, resendMessage = null) }
+            val result = repository.sendFinalOtp(appDataManager.getUserEmail())
+            if (result is PospResult.Success) {
+                _finalSubmit.update { it.copy(isResending = false, resendMessage = PospDocsMessages.CODE_SENT_AGAIN) }
+                startFinalResendTimer()
+            } else {
+                _finalSubmit.update { it.copy(isResending = false, otpError = PospDocsMessages.notice(result).message) }
+            }
+        }
+    }
+
+    private fun startFinalResendTimer() {
+        finalResendTimerJob?.cancel()
+        finalResendTimerJob = viewModelScope.launch {
+            for (seconds in RESEND_SECONDS downTo 0) {
+                _finalSubmit.update { it.copy(resendSeconds = seconds) }
+                delay(1_000)
+            }
         }
     }
 
