@@ -7,6 +7,7 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
+import androidx.navigation.toRoute
 import com.policyboss.policybosspro.anim.NavigationAnimations
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStep
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsEvent
@@ -16,6 +17,7 @@ import com.policyboss.policybosspro.feature.pospDocs.ui.PospDocumentsUploadedRou
 import com.policyboss.policybosspro.feature.pospDocs.ui.PospDocumentListRoute
 import com.policyboss.policybosspro.feature.pospDocs.ui.PospEducationRoute
 import com.policyboss.policybosspro.feature.pospDocs.ui.PospEmailRoute
+import com.policyboss.policybosspro.feature.pospDocs.ui.PospKycScreen
 import com.policyboss.policybosspro.feature.pospDocs.ui.PospNomineeRoute
 import com.policyboss.policybosspro.feature.pospDocs.ui.PospOtherDetailsRoute
 import com.policyboss.policybosspro.feature.pospDocs.ui.PospPanRoute
@@ -45,6 +47,9 @@ fun NavGraphBuilder.pospDocsGraph(appNavigator: AppNavigator) {
         composable<Dest.PospNominee> { PospNomineeRoute(flowViewModel(appNavigator, it), onEvent) }
         composable<Dest.PospOtherDetails> { PospOtherDetailsRoute(flowViewModel(appNavigator, it), onEvent) }
         composable<Dest.PospDocsUploaded> { PospDocumentsUploadedRoute(flowViewModel(appNavigator, it), onEvent) }
+        composable<Dest.PospKyc> {
+            PospKycScreen(url = it.toRoute<Dest.PospKyc>().url, onClose = { appNavigator.popBackToRoute(Dest.PospDocsUploaded) })
+        }
     }
 }
 
@@ -59,6 +64,7 @@ private fun AppNavigator.handle(event: PospDocsEvent) {
         is PospDocsEvent.OpenStep -> openFromList(event.step.destination())
         PospDocsEvent.OpenEmail -> openFromList(Dest.PospEmail)
         PospDocsEvent.OpenUploaded -> openFromList(Dest.PospDocsUploaded)
+        is PospDocsEvent.OpenKyc -> navigateTo(Dest.PospKyc(event.url)) { launchSingleTop = true }
         PospDocsEvent.OpenList -> popBackToRoute(Dest.PospDocList)
         PospDocsEvent.Close -> popBackToRoute(Dest.PospDocsGraph, inclusive = true)
         is PospDocsEvent.DownloadUrl -> Unit // saved by the screen (needs a Context)

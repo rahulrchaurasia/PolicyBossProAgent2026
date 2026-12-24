@@ -21,6 +21,9 @@ a live run by the user on https://www.policyboss.com/posp-form.
    - **Bank or branch not found:** the user types the bank name and branch, then the account is verified.
    - **Account not verified:** the fields are cleared and the message shows again. Nothing is saved.
    - **Verified:** the log is saved with `Yes`, the cheque is uploaded, the row shows "Verified".
+   - **App only (not on the website):** after a complete read the app shows "We've read your cheque -
+     Check these details with your cheque, then tap Fetch account details.", because nothing is checked
+     or saved until that button is tapped. It shows again if the user leaves and comes back.
 4. After saving, the account number, IFSC, bank name and branch are shown. Account number and IFSC are
    locked. **Remove** clears everything.
 

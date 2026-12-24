@@ -39,6 +39,9 @@ import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsMessages
 import com.policyboss.policybosspro.feature.pospDocs.model.PospEducationState
 import com.policyboss.policybosspro.feature.pospDocs.model.PospEmailState
 import com.policyboss.policybosspro.feature.pospDocs.model.PospField
+import com.policyboss.policybosspro.feature.pospDocs.model.PospKycPage
+import com.policyboss.policybosspro.feature.pospDocs.model.PospKycState
+import com.policyboss.policybosspro.feature.pospDocs.model.PospKycStatus
 import com.policyboss.policybosspro.feature.pospDocs.model.PospNotice
 import com.policyboss.policybosspro.feature.pospDocs.model.PospPanState
 import com.policyboss.policybosspro.feature.pospDocs.model.PospSelfPhotoState
@@ -93,6 +96,10 @@ class PospDocsViewModel @Inject constructor(
     // PARTNERPOS users are not asked about GST; when the server doesn't say who is one, everyone is asked
     private val _other = MutableStateFlow(PospOtherDetailsState())
     val other = _other.asStateFlow()
+
+    private val _kyc = MutableStateFlow(PospKycState())
+    val kyc = _kyc.asStateFlow()
+    private var kycJob: Job? = null
 
     private val _events = Channel<PospDocsEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
@@ -278,13 +285,17 @@ class PospDocsViewModel @Inject constructor(
         if (item.isSaved) old.fileUri?.let(files::deleteIfCameraPhoto)
         val base = if (item.isSaved || old.isSaved) PospBankState() else old
         val bank = (sentBank ?: saved?.bank)?.takeIf { item.isSaved }
+        // Left after the cheque was read: remind again that the account is not checked yet
+        val isWaitingForCheck = !item.isSaved && base.stage == PospVerifyStage.READ &&
+            base.accountNumber.isNotEmpty() && base.ifsc.isNotEmpty()
         base.copy(
             accountNumber = bank?.accountNumber ?: base.accountNumber,
             ifsc = bank?.ifsc ?: base.ifsc,
             bankName = bank?.bankName ?: base.bankName,
             branch = bank?.branch ?: base.branch,
             stage = if (item.isSaved && item.status == PospDocStatus.VERIFIED) PospVerifyStage.VERIFIED else base.stage,
-            notice = notice, docUrl = item.docUrl, previewUrl = item.previewUrl, isSaved = item.isSaved,
+            notice = notice ?: PospDocsMessages.CHEQUE_READ.takeIf { isWaitingForCheck },
+            docUrl = item.docUrl, previewUrl = item.previewUrl, isSaved = item.isSaved,
         )
     }
 
@@ -962,7 +973,7 @@ class PospDocsViewModel @Inject constructor(
                         stage = PospVerifyStage.READ,
                         accountNumber = cheque.accountNumber,
                         ifsc = cheque.ifsc,
-                        notice = if (isComplete) null else PospDocsMessages.CHEQUE_NOT_READ,
+                        notice = if (isComplete) PospDocsMessages.CHEQUE_READ else PospDocsMessages.CHEQUE_NOT_READ,
                     )
                 }
                 result == PospResult.Rejected(PospRejection.NOT_READABLE) ->
@@ -1184,9 +1195,35 @@ class PospDocsViewModel @Inject constructor(
     fun onUploadedAction(action: PospDocsAction) {
         when (action) {
             PospDocsAction.OnBackClick -> send(PospDocsEvent.OpenList)
-            // TODO(KYC phase): needs microphone support in the app and the HyperVerge setup
-            PospDocsAction.OnProceedToKycClick -> send(PospDocsEvent.ShowMessage(PospDocsMessages.KYC_COMING_SOON))
+            PospDocsAction.OnProceedToKycClick -> startKyc()
+            PospDocsAction.OnRetryClick -> loadKyc()
+            // TODO(next phase): the application form and final OTP come after KYC
+            PospDocsAction.OnPrimaryClick -> send(PospDocsEvent.Close)
             else -> Unit
+        }
+    }
+
+    // ---- KYC ---------------------------------------------------------------------------------
+
+    /** Called every time the screen opens, also after the KYC page closed: only the server knows the result. */
+    fun loadKyc() {
+        if (kycJob?.isActive == true) return
+        _kyc.update { it.copy(isLoading = true, notice = null) }
+        kycJob = viewModelScope.launch {
+            val result = repository.getKycStatus()
+            _kyc.value = if (result is PospResult.Success) PospKycState(result.data)
+            // An old status could be wrong now
+            else PospKycState(notice = PospDocsMessages.notice(result))
+        }
+    }
+
+    private fun startKyc() {
+        if (kycJob?.isActive == true || _kyc.value.status !in KYC_CAN_START) return
+        _kyc.update { it.copy(isLoading = true, notice = null) }
+        kycJob = viewModelScope.launch {
+            val result = repository.logKycStarted()
+            _kyc.update { it.copy(isLoading = false, notice = if (result is PospResult.Success) null else PospDocsMessages.notice(result)) }
+            if (result is PospResult.Success) send(PospDocsEvent.OpenKyc(PospKycPage.url(appDataManager.getUserSsId())))
         }
     }
 
@@ -1335,5 +1372,6 @@ class PospDocsViewModel @Inject constructor(
         const val OTP_LENGTH = 4
         const val PINCODE_LENGTH = 6
         const val RESEND_SECONDS = 59
+        val KYC_CAN_START = setOf(PospKycStatus.NOT_DONE, PospKycStatus.FAILED, PospKycStatus.REJECTED)
     }
 }

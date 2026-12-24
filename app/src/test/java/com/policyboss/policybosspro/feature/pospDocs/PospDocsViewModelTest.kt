@@ -396,6 +396,41 @@ class PospDocsViewModelTest {
         assertEquals(2, vm.list.value.items.count { it.status == PospDocStatus.SAVED })
     }
 
+    @Test fun `kyc is logged first, then opened, and the result comes from the server`() = flowTest { vm ->
+        vm.loadKyc(); runCurrent(); repository.calls.clear()
+        vm.onUploadedAction(PospDocsAction.OnProceedToKycClick); vm.onUploadedAction(PospDocsAction.OnProceedToKycClick); runCurrent()
+        assertEquals(listOf("logKyc"), repository.calls)
+        val opened = events.last() as PospDocsEvent.OpenKyc
+        assertTrue(opened.url, opened.url.startsWith("https://www.policyboss.com/hyperverge_kyc?ss_id="))
+        repository.kyc = PospResult.Success(PospKycStatus.FAILED)
+        vm.loadKyc(); runCurrent()
+        assertEquals(PospKycState(PospKycStatus.FAILED), vm.kyc.value)
+    }
+
+    @Test fun `kyc that is done, in review or unknown can't be started again`() = flowTest { vm ->
+        listOf(PospResult.Success(PospKycStatus.DONE), PospResult.Success(PospKycStatus.IN_REVIEW), failed).forEach {
+            repository.kyc = it
+            vm.loadKyc(); runCurrent(); repository.calls.clear()
+            vm.onUploadedAction(PospDocsAction.OnProceedToKycClick); runCurrent()
+            assertTrue(repository.calls.isEmpty()); assertTrue(events.none { e -> e is PospDocsEvent.OpenKyc })
+        }
+        assertNotNull(vm.kyc.value.notice)
+    }
+
+    @Test fun `kyc doesn't open when it could not be logged`() = flowTest { vm ->
+        vm.loadKyc(); runCurrent(); repository.kycLog = failed
+        vm.onUploadedAction(PospDocsAction.OnProceedToKycClick); runCurrent()
+        assertTrue(events.none { it is PospDocsEvent.OpenKyc })
+        assertNotNull(vm.kyc.value.notice); assertEquals(PospKycStatus.NOT_DONE, vm.kyc.value.status)
+    }
+
+    @Test fun `only our application form ends the kyc page`() {
+        listOf("https://www.policyboss.com/posp-form", "https://policyboss.com/posp-form/?a=1", "https://www.policyboss.com/posp-form-test")
+            .forEach { assertTrue(it, PospKycPage.isFinished(it)) }
+        listOf(PospKycPage.url("101"), "https://www.policyboss.com/", "https://example.com/posp-form", "https://policyboss.com.example.com/posp-form", "about:blank", "")
+            .forEach { assertFalse(it, PospKycPage.isFinished(it)) }
+    }
+
     @Test fun `the last save finishes the flow, even with an unverified photo`() = flowTest { vm ->
         repository.statuses = PospResult.Success(
             listOf("PROFILE" to "No", "QUALIFICATION" to "NA", "PAN" to "Yes", "ADDRESS_PROOF" to "NA", "POSP_ACC_DOC" to "Yes").map { record(it.first, it.second) }
@@ -403,8 +438,6 @@ class PospDocsViewModelTest {
         vm.loadStatuses(); runCurrent(); fillNominee(vm); fillOther(vm, gst = false)
         vm.onOtherDetailsAction(PospDocsAction.OnPrimaryClick); runCurrent()
         assertEquals(PospDocsEvent.OpenUploaded, events.last())
-        vm.onUploadedAction(PospDocsAction.OnProceedToKycClick); runCurrent()
-        assertEquals(PospDocsEvent.ShowMessage(PospDocsMessages.KYC_COMING_SOON), events.last())
         vm.onListAction(PospDocsAction.OnPrimaryClick); runCurrent()
         assertEquals(PospDocsEvent.OpenUploaded, events.last())
     }
@@ -751,6 +784,17 @@ class PospDocsViewModelTest {
         assertEquals(PospDocStatus.VERIFIED, vm.list.value.items.first { it.step == PospDocStep.BANK }.status)
     }
 
+    @Test fun `a cheque that was read reminds to check the account, also after coming back`() = flowTest { vm ->
+        vm.onChequePicked("c"); bankTo(vm); runCurrent()
+        assertEquals(PospDocsMessages.CHEQUE_READ, vm.bank.value.notice); assertEquals(PospVerifyStage.READ, vm.bank.value.stage)
+        vm.onBankAction(PospDocsAction.OnBackClick); runCurrent()
+        reopen(vm, PospDocStep.BANK, emptyList())
+        assertEquals("1234567890", vm.bank.value.accountNumber); assertEquals(PospDocsMessages.CHEQUE_READ, vm.bank.value.notice)
+        repository.account = PospResult.Rejected(PospRejection.NOT_VERIFIED)
+        bankTo(vm); runCurrent()
+        assertEquals(PospDocsMessages.ACCOUNT_NOT_VERIFIED, vm.bank.value.notice)
+    }
+
     @Test fun `an unknown bank is typed, an unverified account goes no further`() = flowTest { vm ->
         repository.cheque = PospResult.Success(PospCheque("1234567890", ""))
         repository.bank = PospResult.Rejected(PospRejection.BANK_NOT_FOUND)
@@ -835,6 +879,11 @@ class FakePospDocumentsRepository : PospDocumentsRepository {
     var saved: PospResult<PospSavedDetails?> = PospResult.Success(null)
     var remove: PospResult<Unit> = PospResult.Success(Unit)
 
+    var kyc: PospResult<PospKycStatus> = PospResult.Success(PospKycStatus.NOT_DONE)
+    var kycLog: PospResult<Unit> = PospResult.Success(Unit)
+
+    override suspend fun getKycStatus() = kyc.also { calls += "kyc" }
+    override suspend fun logKycStarted() = kycLog.also { calls += "logKyc" }
     override suspend fun getSavedDetails() = saved.also { calls += "details" }
     override suspend fun removeDocument(docType: PospDocType) = remove.also { calls += "remove $docType" }
     override suspend fun getDocumentStatuses() = statuses.also { calls += "statuses" }

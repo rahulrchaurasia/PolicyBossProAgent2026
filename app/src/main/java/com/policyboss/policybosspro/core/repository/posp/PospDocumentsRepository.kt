@@ -14,6 +14,7 @@ import com.policyboss.policybosspro.feature.pospDocs.data.model.PospProfileDetai
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospResult
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospSavedDetails
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospVerifiedByApi
+import com.policyboss.policybosspro.feature.pospDocs.model.PospKycStatus
 
 /**
  * POSP documents, for the logged-in user.
@@ -59,4 +60,9 @@ interface PospDocumentsRepository {
 
     suspend fun saveAddress(address: PospAddressDetails): PospResult<Unit>
     suspend fun saveProfileDetails(details: PospProfileDetails): PospResult<Unit>
+
+    suspend fun getKycStatus(): PospResult<PospKycStatus>
+
+    /** Creates the "KYC pending" record its result is saved in. Never call it when KYC is done. */
+    suspend fun logKycStarted(): PospResult<Unit>
 }

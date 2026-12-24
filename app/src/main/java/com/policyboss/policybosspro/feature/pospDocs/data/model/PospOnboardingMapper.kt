@@ -5,6 +5,7 @@ import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStatus
 import com.policyboss.policybosspro.feature.pospDocs.model.PospMaritalStatus
 import com.policyboss.policybosspro.feature.pospDocs.model.PospQualification
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStep
+import com.policyboss.policybosspro.feature.pospDocs.model.PospKycStatus
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -155,6 +156,22 @@ object PospOnboardingMapper {
         "Yes" -> true
         "No" -> false
         else -> null
+    }
+
+    // ---- KYC ---------------------------------------------------------------------------------
+
+    fun kycStatus(body: JsonElement): PospKycStatus {
+        val user = body.at("data")
+        return when {
+            user.text("Is_KYC_Rejected").equals("Yes", ignoreCase = true) -> PospKycStatus.REJECTED
+            else -> when (user.text("KYC_Status").uppercase()) {
+                "SUCCESS" -> PospKycStatus.DONE
+                "", "PENDING" -> PospKycStatus.NOT_DONE
+                "FAIL", "FAILED" -> PospKycStatus.FAILED
+                // TODO(backend): confirm what KYC_Status is while HyperVerge reviews it by hand
+                else -> PospKycStatus.IN_REVIEW
+            }
+        }
     }
 
     // ---- status ------------------------------------------------------------------------------

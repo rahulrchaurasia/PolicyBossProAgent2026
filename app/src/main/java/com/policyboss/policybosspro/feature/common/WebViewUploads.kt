@@ -23,7 +23,7 @@ import com.policyboss.policybosspro.ui.components.bottomSheet.UploadBottomSheet
 import com.policyboss.policybosspro.utils.createTempPictureUri
 
 /**
- * Lets a website inside the web view pick files and use the camera.
+ * Lets a website inside the web view pick files and use the camera and microphone.
  *
  * The website waits for an answer to every request, so each one is always answered, also when
  * the user cancels. Without that, the website's Browse button stops working until a reload.
@@ -36,7 +36,7 @@ class WebViewUploads internal constructor() {
     internal var showSheet by mutableStateOf(false)
     internal var imagesOnly by mutableStateOf(false)
     internal var photoUri: Uri? = null
-    internal var askCameraForWebsite: () -> Unit = {}
+    internal var askForWebsite: (permissions: List<String>) -> Unit = {}
 
     /** The website's Browse button was tapped. */
     fun onShowFileChooser(callback: ValueCallback<Array<Uri>>, acceptTypes: Array<String>) {
@@ -47,16 +47,16 @@ class WebViewUploads internal constructor() {
         showSheet = true
     }
 
-    /** The website asked to use the live camera. Anything other than video is never granted. */
+    /** The website asked to use the live camera or microphone. Nothing else is ever granted. */
     fun onPermissionRequest(request: PermissionRequest) {
-        val wantsCamera = PermissionRequest.RESOURCE_VIDEO_CAPTURE in request.resources
-        if (!wantsCamera || !WebCameraPolicy.isTrusted(request.origin.toString())) {
+        val permissions = WebCameraPolicy.permissionsFor(request.resources)
+        if (permissions.isEmpty() || !WebCameraPolicy.isTrusted(request.origin.toString())) {
             request.deny()
             return
         }
         finishCamera(granted = false)
         cameraRequest = request
-        askCameraForWebsite()
+        askForWebsite(permissions)
     }
 
     fun onPermissionRequestCanceled(request: PermissionRequest) {
@@ -72,7 +72,7 @@ class WebViewUploads internal constructor() {
         val request = cameraRequest ?: return
         cameraRequest = null
         if (granted) {
-            request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+            request.grant(request.resources)
         } else {
             request.deny()
         }
@@ -109,22 +109,24 @@ fun rememberWebViewUploads(): WebViewUploads {
             takePhoto()
         } else {
             uploads.finishFile(null)
-            context.showCameraBlocked()
+            context.showBlocked(micNeeded = false)
         }
     }
 
     val websitePermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { answers ->
+        // Android can answer with an empty map when the question was interrupted
+        val granted = answers.isNotEmpty() && answers.values.all { it }
         uploads.finishCamera(granted)
-        if (!granted) context.showCameraBlocked()
+        if (!granted) context.showBlocked(micNeeded = Manifest.permission.RECORD_AUDIO in answers)
     }
 
-    uploads.askCameraForWebsite = {
-        if (context.hasCameraPermission()) {
+    uploads.askForWebsite = { permissions ->
+        if (permissions.all(context::hasPermission)) {
             uploads.finishCamera(granted = true)
         } else {
-            websitePermissionLauncher.launch(Manifest.permission.CAMERA)
+            websitePermissionLauncher.launch(permissions.toTypedArray())
         }
     }
 
@@ -169,14 +171,16 @@ fun rememberWebViewUploads(): WebViewUploads {
     return uploads
 }
 
-private fun Context.hasCameraPermission(): Boolean =
-    ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
-        PackageManager.PERMISSION_GRANTED
+private fun Context.hasCameraPermission(): Boolean = hasPermission(Manifest.permission.CAMERA)
 
-private fun Context.showCameraBlocked() {
+private fun Context.hasPermission(permission: String): Boolean =
+    ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+
+private fun Context.showBlocked(micNeeded: Boolean) {
     Toast.makeText(
         this,
-        "Camera is not allowed. Turn it on in app settings, or choose a photo instead.",
+        if (micNeeded) "Camera and microphone are both needed. Turn them on in app settings, then try again."
+        else "Camera is not allowed. Turn it on in app settings, or choose a photo instead.",
         Toast.LENGTH_LONG
     ).show()
 }

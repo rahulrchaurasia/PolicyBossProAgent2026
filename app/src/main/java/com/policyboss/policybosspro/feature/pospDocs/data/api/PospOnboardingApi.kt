@@ -101,6 +101,10 @@ interface PospOnboardingApi {
     @POST("${ONBOARDING}update_posp_user_test")
     suspend fun updateProfile(@FieldMap fields: Map<String, String>): Response<JsonElement>
 
+    /** KYC result. GET https://api.policyboss.com:5443/onboarding/get_posp_user_status?Ss_Id={ssid} */
+    @GET("${ONBOARDING}get_posp_user_status")
+    suspend fun getKycStatus(@Query("Ss_Id") ssId: String): Response<JsonElement>
+
     private companion object {
         const val HOST = NetworkConstants.QUOTE_API_BASE_URL
         const val ONBOARDING = "${HOST}onboarding/"

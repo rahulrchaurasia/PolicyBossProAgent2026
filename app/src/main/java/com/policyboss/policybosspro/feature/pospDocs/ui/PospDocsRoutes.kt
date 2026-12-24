@@ -195,7 +195,10 @@ fun PospOtherDetailsRoute(viewModel: PospDocsViewModel, onEvent: (PospDocsEvent)
 fun PospDocumentsUploadedRoute(viewModel: PospDocsViewModel, onEvent: (PospDocsEvent) -> Unit) {
     BackHandler { viewModel.onUploadedAction(PospDocsAction.OnBackClick) }
     PospDocsEvents(viewModel, onEvent)
-    PospDocumentsUploadedScreen(onAction = viewModel::onUploadedAction)
+    val state by viewModel.kyc.collectAsStateWithLifecycle()
+    // Runs again on every return from the KYC page
+    LaunchedEffect(viewModel) { viewModel.loadKyc() }
+    PospDocumentsUploadedScreen(state = state, onAction = viewModel::onUploadedAction)
 }
 
 @Composable

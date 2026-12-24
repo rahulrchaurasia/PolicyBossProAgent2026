@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertAll
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -28,6 +29,7 @@ import com.policyboss.policybosspro.feature.pospDocs.ui.PospEducationScreen
 import com.policyboss.policybosspro.feature.pospDocs.ui.PospPanScreen
 import com.policyboss.policybosspro.ui.theme.PolicyBossTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -72,6 +74,22 @@ class PospPanScreenTest {
         compose.onAllNodesWithText(PospDocsMessages.PAN_ALREADY_REGISTERED).onLast().assertIsDisplayed()
         compose.onNodeWithText("Submit").assertIsDisplayed()
         screenshot("duplicate")
+    }
+
+    @Test
+    fun readCheque_saysWhatToTapNext() {
+        compose.setContent {
+            PolicyBossTheme {
+                PospBankScreen(PospBankState("sample.jpg", "1234567890", "ABCD0123456", stage = PospVerifyStage.READ, notice = PospDocsMessages.CHEQUE_READ), { actions += it })
+            }
+        }
+        screenshot("cheque_read")
+        // All of it above the button, without scrolling
+        val message = compose.onNodeWithText(PospDocsMessages.CHEQUE_READ.message).assertIsDisplayed().getUnclippedBoundsInRoot()
+        val button = compose.onNodeWithText("Fetch account details").getUnclippedBoundsInRoot()
+        assertTrue(message.bottom < button.top)
+        compose.onNodeWithText("Fetch account details").performClick()
+        assertEquals(listOf<PospDocsAction>(PospDocsAction.OnPrimaryClick), actions)
     }
 
     @Test

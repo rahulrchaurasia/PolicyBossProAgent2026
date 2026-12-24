@@ -299,6 +299,28 @@ class PospDocumentsRepositoryImpl internal constructor(
 
     private fun yesNo(value: Boolean) = if (value) "Yes" else "No"
 
+    // ---- KYC ---------------------------------------------------------------------------------
+
+    override suspend fun getKycStatus() = call(
+        request = { getKycStatus(it.ssId) },
+        read = { if (PospOnboardingMapper.isSuccess(it)) success(PospOnboardingMapper.kycStatus(it)) else badResponse() },
+    )
+
+    override suspend fun logKycStarted() = call(
+        request = {
+            updateDocLog(
+                mapOf(
+                    "User_Id" to it.ssId,
+                    "Verified_By_API" to PospVerifiedByApi.NA.value,
+                    "Uploaded_By_Ss_Id" to it.ssId,
+                    "Doc_Type" to "KYC",
+                    "Status" to "Pending",
+                )
+            )
+        },
+        read = { it.orReject(PospRejection.NOT_SAVED) { } },
+    )
+
     // ---- calls -------------------------------------------------------------------------------
 
     private suspend fun <T> readDocument(

@@ -9,6 +9,8 @@ sealed interface PospDocsEvent {
     /** "Documents uploaded!" */
     data object OpenUploaded : PospDocsEvent
 
+    data class OpenKyc(val url: String) : PospDocsEvent
+
     /** Leaves the documents flow. */
     data object Close : PospDocsEvent
 

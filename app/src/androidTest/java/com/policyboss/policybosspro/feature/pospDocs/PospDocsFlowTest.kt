@@ -345,4 +345,6 @@ class FakePospDocumentsRepository : PospDocumentsRepository {
         calls += "saveProfile"
         lastProfile = details
     }
+    override suspend fun getKycStatus() = PospResult.Success(PospKycStatus.NOT_DONE)
+    override suspend fun logKycStarted() = PospResult.Success(Unit).also { calls += "logKyc" }
 }

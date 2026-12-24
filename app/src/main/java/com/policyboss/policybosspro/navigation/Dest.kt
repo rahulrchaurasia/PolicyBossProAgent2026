@@ -170,6 +170,9 @@ sealed class Dest {
     data object PospDocsUploaded : Dest()
 
     @Serializable
+    data class PospKyc(val url: String) : Dest()
+
+    @Serializable
     object CashlessGarage : Dest()
 
 

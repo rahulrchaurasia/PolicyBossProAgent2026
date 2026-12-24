@@ -263,6 +263,25 @@ class PospDocumentsRepositoryTest {
         assertEquals(listOf("Mother", "Nom", "05-06-1960", "", "Yes"), listOf("Nominee_Relationship", "Nominee_Name", "Nominee_DOB_On_Pan", "Nominee_Pan", "Is_GST_Registration").map { other[it] })
     }
 
+    @Test fun `kyc is logged as pending like the website, and its status is read`() = runTest {
+        answering(ok).logKycStarted()
+        assertEquals("https://api.policyboss.com:5443/onboarding/update_doc_log", sent.last().url)
+        assertEquals(mapOf("User_Id" to "101", "Verified_By_API" to "NA", "Uploaded_By_Ss_Id" to "101", "Doc_Type" to "KYC", "Status" to "Pending"), sent.last().form)
+        mapOf(
+            """"KYC_Status":"SUCCESS","Is_KYC_Rejected":"No"""" to PospKycStatus.DONE,
+            """"KYC_Status":"SUCCESS","Is_KYC_Rejected":"Yes"""" to PospKycStatus.REJECTED,
+            """"KYC_Status":"FAIL"""" to PospKycStatus.FAILED,
+            """"KYC_Status":"Pending"""" to PospKycStatus.NOT_DONE,
+            """"KYC_Status":null""" to PospKycStatus.NOT_DONE,
+            """"Pan_No":"x"""" to PospKycStatus.NOT_DONE,
+            """"KYC_Status":"manualReview"""" to PospKycStatus.IN_REVIEW,
+        ).forEach { (fields, status) ->
+            assertEquals(fields, PospResult.Success(status), answering("""{"Status":"Success","data":{$fields}}""").getKycStatus())
+        }
+        assertEquals("https://api.policyboss.com:5443/onboarding/get_posp_user_status?Ss_Id=101", sent.last().url)
+        assertTrue(answering(no).getKycStatus() is PospResult.Failed)
+    }
+
     @Test fun `failures get their own kind`() = runTest {
         fun kind(r: PospResult<*>) = (r as PospResult.Failed).error.kind
         assertEquals(ErrorKind.SERVER_UNAVAILABLE, kind(answering("{}", 503).getDocumentStatuses()))

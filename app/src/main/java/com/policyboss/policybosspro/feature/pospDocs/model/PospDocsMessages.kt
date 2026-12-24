@@ -8,7 +8,6 @@ import com.policyboss.policybosspro.feature.pospDocs.data.model.PospResult
 object PospDocsMessages {
 
     const val CANNOT_OPEN_FILE = "We couldn't open this file. Choose another one."
-    const val KYC_COMING_SOON = "KYC is coming soon."
     const val ALREADY_SUBMITTED = "You've already submitted this document."
     const val NOMINEE_FIRST = "Please add the nominee details first."
     const val CODE_SENT_AGAIN = "We've sent the code again."
@@ -37,6 +36,13 @@ object PospDocsMessages {
     val CHEQUE_NOT_READ = PospNotice(
         title = "We couldn't read your cheque",
         message = "Type your account number and IFSC below, or retake the image.",
+        isError = false,
+    )
+
+    /** The account is not checked or saved yet, so this names the next button. */
+    val CHEQUE_READ = PospNotice(
+        title = "We've read your cheque",
+        message = "Check these details with your cheque, then tap Fetch account details.",
         isError = false,
     )
 
