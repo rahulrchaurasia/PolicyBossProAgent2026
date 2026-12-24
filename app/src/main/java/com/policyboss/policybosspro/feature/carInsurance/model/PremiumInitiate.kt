@@ -18,9 +18,10 @@ data class PremiumInitiateInput(
     val policyExpiryDate: String,
     val previousInsurerId: String,
     val tpInsurerId: String,
+    val hasExistingPolicy: Boolean = true,
     /**
      * Value for `is_claim_exists`: the "made any claim" radio for OD / Comprehensive,
-     * always true for TP Only, false when there is no existing policy.
+     * always true for TP Only, expired > 90 days, or when there is no existing policy.
      */
     val hasClaim: Boolean = false,
     val isPaOd: Boolean = false,
@@ -75,12 +76,19 @@ fun NewCarUiState.toPremiumInitiateInput(vehicle: VehicleInfoDomain): PremiumIni
         customerName = customerName.trim().ifBlank { vehicle.ownerName },
         ownershipType = ownershipType,
         policyType = policyType,
+        hasExistingPolicy = shouldShowExistingPolicySection && hasExistingPolicy,
         ncbPercent = if (shouldShowClaimAndNcb) selectedNcb?.value.orEmpty().ifBlank { "0" } else "0",
         policyExpiryDate = if (shouldShowExpiryDate) policyExpiryDate else "",
-        previousInsurerId = selectedInsurer?.value.orEmpty().ifBlank { vehicle.previousInsurerId },
+        previousInsurerId = if (shouldShowPreviousInsurer) {
+            selectedInsurer?.value.orEmpty().ifBlank { vehicle.previousInsurerId }
+        } else {
+            "0"
+        },
         tpInsurerId = if (shouldShowTpInsurer) selectedTpInsurer?.value.orEmpty() else "",
         hasClaim = when {
-            !shouldShowExpiryDate -> false // no existing policy (or new car)
+            !shouldShowExistingPolicySection -> false // new car
+            !hasExistingPolicy -> true // web parity: Existing Policy = No sends is_claim_exists = "yes"
+            isPolicyExpiredOver90Days -> true // web parity: expired > 90 days sends is_claim_exists = "yes"
             policyType == PolicyType.TP_ONLY -> true
             else -> shouldShowClaimAndNcb && hasClaim
         },

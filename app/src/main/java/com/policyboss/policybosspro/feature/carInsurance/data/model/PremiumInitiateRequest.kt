@@ -43,7 +43,8 @@ data class PremiumInitiateRequest(
     @SerialName("pay_as_you_drive") val payAsYouDrive: String = NO,
     @SerialName("odometer_red") val odometerRed: Int = 0,
     @SerialName("insured_no_of_kms") val insuredNoOfKms: String = "0",
-    @SerialName("is_external_bifuel") val isExternalBifuel: String = NO,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("is_external_bifuel") val isExternalBifuel: String? = null,
     @SerialName("is_aai_member") val isAaiMember: String = NO,
     @SerialName("fuel_type") val fuelType: String,
     @SerialName("external_bifuel_type") val externalBifuelType: String = "",
@@ -127,13 +128,20 @@ data class PremiumInitiateRequest(
     @SerialName("customer_name") val customerName: String,
     @SerialName("permanent_pincode") val permanentPincode: String,
     @SerialName("previous_policy_number") val previousPolicyNumber: String,
-    @SerialName("vahan_cc_min") val vahanCcMin: Int,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("vahan_cc_min") val vahanCcMin: Int? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
     @SerialName("vahan_cc_max") val vahanCcMax: Int? = null,
-    @SerialName("vahan_cc_normal") val vahanCcNormal: Int,
-    @SerialName("vahan_cc_slab") val vahanCcSlab: String,
-    @SerialName("vahan_source") val vahanSource: String,
-    @SerialName("vahan_full") val vahanFull: String,
-    @SerialName("match_vehicle_full") val matchVehicleFull: String
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("vahan_cc_normal") val vahanCcNormal: Int? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("vahan_cc_slab") val vahanCcSlab: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("vahan_source") val vahanSource: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("vahan_full") val vahanFull: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("match_vehicle_full") val matchVehicleFull: String? = null
 ) {
     companion object {
         const val YES = "yes"

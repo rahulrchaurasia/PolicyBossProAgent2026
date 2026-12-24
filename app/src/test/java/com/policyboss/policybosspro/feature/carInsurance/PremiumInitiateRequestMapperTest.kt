@@ -180,9 +180,17 @@ class PremiumInitiateRequestMapperTest {
         val existing = build(formState { copy(hasExistingPolicy = true) })
         assertEquals("yes", existing.isPolicyExist)
 
-        // No existing policy hides expiry and claim questions, so all three flags are "no"
-        val noPolicy = build(formState { copy(hasExistingPolicy = false, hasClaim = true, policyExpiryDate = "25-Nov-2026") })
-        assertEquals(listOf("no", "no", "no"), listOf(noPolicy.isPolicyExist, noPolicy.isClaimExists, noPolicy.isBreakin))
+        // Existing Policy = No (web parity): expiry = today - 91 days, breakin = yes, claim = yes, NCB = 0, prev_insurer_id = 0
+        val noPolicy = build(formState { copy(hasExistingPolicy = false, hasClaim = false, selectedNcb = DropdownOption("25", "25%"), policyExpiryDate = "25-Nov-2026") })
+        assertEquals(listOf("no", "yes", "yes"), listOf(noPolicy.isPolicyExist, noPolicy.isClaimExists, noPolicy.isBreakin))
+        assertEquals("2026-08-27", noPolicy.policyExpiryDate)
+        assertEquals(0, noPolicy.prevInsurerId)
+        assertEquals("0", noPolicy.vehicleNcbCurrent)
+
+        // Expired > 90 days ago (today = 2026-11-26, 2026-08-27 is 91 days ago): claim = yes, breakin = yes, NCB = 0
+        val expiredOver90 = build(formState { copy(hasClaim = false, selectedNcb = DropdownOption("35", "35%"), policyExpiryDate = "27-Aug-2026") })
+        assertEquals(listOf("yes", "yes", "yes"), listOf(expiredOver90.isPolicyExist, expiredOver90.isClaimExists, expiredOver90.isBreakin))
+        assertEquals("0", expiredOver90.vehicleNcbCurrent)
 
         // TP Only has no claim question and always sends "yes"
         val tp = build(formState { copy(policyType = PolicyType.TP_ONLY, hasClaim = false) })
@@ -464,6 +472,41 @@ class PremiumInitiateRequestMapperTest {
         assertEquals(false, firstJson.containsKey("is_recommended_vehicle"))
         assertEquals(false, firstJson.containsKey("posp_erp_id"))
         assertEquals(false, firstJson.containsKey("quote_od_discount"))
+    }
+
+    @Test
+    fun `expired PUC is omitted while valid PUC is sent`() {
+        val expiredVehicle = vehicle.copy(
+            premiumData = vehicle.premiumData.copy(pucNumber = "PUC123", pucExpiryDateApi = "25-11-2026")
+        )
+        val expiredReq = buildPremiumInitiateRequest(
+            formState().toPremiumInitiateInput(expiredVehicle),
+            ssId = "150253", appVersion = "policyboss-1.5.6.1", today = today
+        )
+        assertEquals("", expiredReq.puccNumber)
+        assertEquals("", expiredReq.puccEndDate)
+
+        val validVehicle = vehicle.copy(
+            premiumData = vehicle.premiumData.copy(pucNumber = "PUC123", pucExpiryDateApi = "26-11-2026")
+        )
+        val validReq = buildPremiumInitiateRequest(
+            formState().toPremiumInitiateInput(validVehicle),
+            ssId = "150253", appVersion = "policyboss-1.5.6.1", today = today
+        )
+        assertEquals("PUC123", validReq.puccNumber)
+        assertEquals("26-11-2026", validReq.puccEndDate)
+    }
+
+    @Test
+    fun `non-fastlane renew omits vahan metadata keys`() {
+        val nonFastlane = vehicle.copy(premiumData = vehicle.premiumData.copy(isFastlaneRegistration = false))
+        val req = buildPremiumInitiateRequest(
+            formState().toPremiumInitiateInput(nonFastlane),
+            ssId = "150253", appVersion = "policyboss-1.5.6.1", today = today
+        )
+        val obj = testJson.encodeToJsonElement(PremiumInitiateRequest.serializer(), req).jsonObject
+        listOf("vahan_cc_min", "vahan_cc_max", "vahan_cc_normal", "vahan_cc_slab", "vahan_source", "vahan_full", "match_vehicle_full")
+            .forEach { key -> assertFalse("expected $key to be omitted", obj.containsKey(key)) }
     }
 
     @Test
