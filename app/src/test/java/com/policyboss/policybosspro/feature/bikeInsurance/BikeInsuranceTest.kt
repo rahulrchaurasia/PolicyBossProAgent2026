@@ -22,6 +22,7 @@ import com.policyboss.policybosspro.feature.bikeInsurance.model.BikeQuotePopup
 import com.policyboss.policybosspro.feature.bikeInsurance.model.BikeRenewPremiumInput
 import com.policyboss.policybosspro.feature.bikeInsurance.model.NewBikePremiumInput
 import com.policyboss.policybosspro.feature.bikeInsurance.model.NewBikeVehicle
+import com.policyboss.policybosspro.feature.bikeInsurance.model.priceQuotes
 import com.policyboss.policybosspro.feature.bikeInsurance.viewmodel.BikeViewModel
 import com.policyboss.policybosspro.feature.carInsurance.ThrowingCarInsuranceApi
 import com.policyboss.policybosspro.feature.carInsurance.data.model.FuelVariantResponseDto
@@ -536,6 +537,93 @@ class BikeInsuranceTest {
         val compare = BikeCompareQuotesMapper.map(listOf(quote), uiState)
         assertEquals("Bundle Details", compare.bundleSection?.title)
         assertEquals(2023, compare.columns.single().finalPremium)
+    }
+
+    /** Zero Dep 300 and Engine 200 are priced; only Zero Dep is chosen. */
+    private fun bikeAddonQuote(mode: String, plans: String = "") = testJson.decodeFromString(
+        BikePremiumListResponseDto.serializer(),
+        """
+        {
+          "Summary": { "Request_Unique_Id": "SRN-ADDON", "Status": "complete", "Total": 1, "Pending": 0, "Success": 1, "Fail": 0 },
+          "Response": [
+            {
+              "Service_Log_Id": 4001,
+              "Insurer_Id": 1,
+              "Addon_Mode": "$mode",
+              "Insurer": { "Insurer_ID": 1, "Insurer_Code": "BAJAJ", "Insurer_Name": "Bajaj Allianz" },
+              "Addon_List": { "addon_zero_dep_cover": 300, "addon_engine_protector_cover": 200 },
+              "Premium_Breakup": {
+                "own_damage": { "od_basic": 800, "od_final_premium": 800 },
+                "liability": { "tp_basic": 700, "tp_final_premium": 700 },
+                "net_premium": 1500, "service_tax": 270, "final_premium": 1770
+              }$plans
+            }
+          ]
+        }
+        """.trimIndent()
+    ).toBikeQuoteList("SRN-ADDON").quotes.single()
+
+    private fun bikeStateWithAddons(vararg ids: String) =
+        com.policyboss.policybosspro.feature.bikeInsurance.model.BikeUiState(
+            cpaOption = BikeCpaOption.NO_CPA,
+            appliedQuoteFilter = com.policyboss.policybosspro.feature.bikeInsurance.model.BikeUiState()
+                .appliedQuoteFilter.copy(selectedAddOnIds = ids.toSet())
+        )
+
+    private fun assertSummaryAddsUp(breakup: BikePolicyBreakupDetails) = assertEquals(
+        breakup.finalPremium,
+        listOfNotNull(
+            breakup.baseCoverGroup, breakup.thirdPartyGroup, breakup.addonGroup, breakup.bundleGroup, breakup.taxesGroup
+        ).sumOf { it.totalAmount }
+    )
+
+    @Test
+    fun `bike compare and summary keep add-ons out of own damage and count only the chosen ones`() {
+        val state = bikeStateWithAddons(BikeQuoteFilterData.ZERO_DEP_ADDON_ID)
+        val quote = state.priceQuotes(listOf(bikeAddonQuote("ALACARTE"))).single()
+        val breakup = BikePolicyBreakupDetails.fromQuote(quote, state)
+
+        assertEquals(800, breakup.baseCoverGroup!!.totalAmount)
+        assertFalse(breakup.baseCoverGroup!!.items.any { it.label == "Zero Depreciation" })
+        assertEquals(300, breakup.addonGroup!!.totalAmount)
+        assertEquals(2124, breakup.finalPremium)
+        assertSummaryAddsUp(breakup)
+
+        val compare = BikeCompareQuotesMapper.map(listOf(quote), state)
+        assertEquals(listOf("₹800"), compare.odSection.totals)
+        assertEquals(listOf("₹300"), compare.addonSection!!.totals)
+        assertEquals(listOf("Zero Depreciation"), compare.addonSection!!.rows.map { it.label })
+    }
+
+    @Test
+    fun `bike summary lists no add-ons when none are chosen`() {
+        val state = bikeStateWithAddons()
+        val breakup = BikePolicyBreakupDetails.fromQuote(
+            state.priceQuotes(listOf(bikeAddonQuote("ALACARTE"))).single(), state
+        )
+        assertEquals(800, breakup.baseCoverGroup!!.totalAmount)
+        assertNull(breakup.addonGroup)
+        assertSummaryAddsUp(breakup)
+    }
+
+    @Test
+    fun `bike buffet summary uses the plan add-on premium`() {
+        val state = bikeStateWithAddons(BikeQuoteFilterData.ZERO_DEP_ADDON_ID)
+        val plans = """,
+              "Plan_List": [
+                {
+                  "Plan_Name": "Gold",
+                  "Plan_Addon_Breakup": { "addon_zero_dep_cover": 300, "addon_engine_protector_cover": 200 },
+                  "Plan_Addon_Premium": 450
+                }
+              ]"""
+        val quote = state.priceQuotes(listOf(bikeAddonQuote("BUFFET", plans))).single()
+        assertEquals(450, quote.buffetSelection?.addonPremium)
+        val breakup = BikePolicyBreakupDetails.fromQuote(quote, state)
+        assertEquals(800, breakup.baseCoverGroup!!.totalAmount)
+        assertEquals(450, breakup.addonGroup!!.totalAmount)
+        assertEquals(listOf("Zero Depreciation", "Engine Protection"), breakup.addonGroup!!.items.map { it.label })
+        assertSummaryAddsUp(breakup)
     }
 
     @Test
