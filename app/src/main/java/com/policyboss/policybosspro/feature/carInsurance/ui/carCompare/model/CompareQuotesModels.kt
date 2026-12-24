@@ -143,14 +143,12 @@ object CompareQuotesMapper {
         val odSection = CompareAccordionSectionModel(
             id = CompareQuotesUiState.SECTION_OD,
             title = "Own Damage Premium (A)",
-            totals = breakups.map { (_, breakup) ->
-                val group = breakup.baseCoverGroup
-                when {
-                    group == null -> "N/A"
-                    group.totalAmountDisplayOverride != null -> group.totalAmountDisplayOverride
-                    group.totalAmount > 0 -> "₹${MotorQuote.formatIndianCurrency(group.totalAmount)}"
-                    else -> "N/A"
-                }
+            // The insurer's own damage only: the base cover group also counts the add-ons, which are section (C) here
+            totals = breakups.map { (quote, breakup) ->
+                formatCurrencyOrNa(
+                    if (uiState?.isTpOnlyFilter == true) 0
+                    else quote.breakupSnapshot?.odFinalPremium ?: breakup.baseCoverGroup?.totalAmount ?: 0
+                )
             },
             rows = listOf(
                 rowFromBreakup("od_basic", "Basic OD", breakups) { q, b ->
@@ -178,10 +176,11 @@ object CompareQuotesMapper {
         val tpSection = CompareAccordionSectionModel(
             id = CompareQuotesUiState.SECTION_TP,
             title = "Third Party Premium (B)",
-            totals = breakups.map { (_, breakup) ->
-                formatCurrencyOrNa(breakup.thirdPartyGroup.totalAmount)
+            // All liability and personal accident covers listed below, not only the breakup's Section I
+            totals = breakups.map { (quote, breakup) ->
+                formatCurrencyOrNa(quote.breakupSnapshot?.tpFinalPremium ?: breakup.thirdPartyGroup.totalAmount)
             },
-            rows = listOf(
+            rows = listOfNotNull(
                 rowFromBreakup("tp_basic", "Basic 3rd Party Premium", breakups) { q, b ->
                     findItemAmount(b.thirdPartyGroup, "Basic Third Party Premium") ?: q.breakupSnapshot?.tpBasic ?: 0
                 },
@@ -191,7 +190,7 @@ object CompareQuotesMapper {
                         ?: 0
                 },
                 rowFromBreakup("tp_pa_unnamed", "PA for Unnamed Passenger", breakups) { q, b ->
-                    findItemAmount(b.thirdPartyGroup, "PA for Unnamed Passenger")
+                    findItemAmount(b.sectionIIIGroup, "III (ii) PA Cover for Occupants / Pillion Rider")
                         ?: q.breakupSnapshot?.tpUnnamedPassengerPa
                         ?: 0
                 },
@@ -205,6 +204,9 @@ object CompareQuotesMapper {
                         ?: q.breakupSnapshot?.tpPaidDriverLl
                         ?: 0
                 },
+                rowFromBreakup("tp_ll_occupants", "Legal Liability To Occupants", breakups) { q, _ ->
+                    q.breakupSnapshot?.tpOccupantsLl ?: 0
+                }.takeIf { breakups.any { (quote, _) -> (quote.breakupSnapshot?.tpOccupantsLl ?: 0) > 0 } },
                 rowFromBreakup("tp_ll_employee", "Legal Liability To Employee", breakups) { q, _ ->
                     q.breakupSnapshot?.tpEmployeeLl ?: 0
                 },
@@ -216,17 +218,13 @@ object CompareQuotesMapper {
 
         val addonRows = MotorQuoteFilterData.addOnItems.mapNotNull { filterItem ->
             val anyPresent = breakups.any { (_, breakup) ->
-                breakup.addonGroup?.items?.any { it.label.equals(filterItem.title, ignoreCase = true) } == true
+                breakup.addOnItems.any { it.addOnId == filterItem.id }
             }
             if (!anyPresent) {
                 null
             } else {
                 val values = breakups.map { (_, breakup) ->
-                    val amount = breakup.addonGroup?.items
-                        ?.firstOrNull { it.label.equals(filterItem.title, ignoreCase = true) }
-                        ?.amount
-                        ?: 0
-                    formatCurrencyOrNa(amount)
+                    formatCurrencyOrNa(breakup.addOnItems.firstOrNull { it.addOnId == filterItem.id }?.amount ?: 0)
                 }
                 CompareGridRowModel(
                     id = filterItem.id,
@@ -245,7 +243,7 @@ object CompareQuotesMapper {
             id = CompareQuotesUiState.SECTION_ADDONS,
             title = "Addon Details (C)",
             totals = breakups.map { (_, breakup) ->
-                formatCurrencyOrNa(breakup.addonGroup?.totalAmount ?: 0)
+                formatCurrencyOrNa(breakup.addOnTotal)
             },
             rows = addonRows
         )

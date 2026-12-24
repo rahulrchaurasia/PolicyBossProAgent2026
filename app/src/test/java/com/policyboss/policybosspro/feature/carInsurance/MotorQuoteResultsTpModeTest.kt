@@ -40,14 +40,14 @@ class MotorQuoteResultsTpModeTest {
         val breakup = PolicyBreakupDetails.createSample(quote = quote, uiState = state(PolicyType.TP_ONLY))
 
         assertNotNull(breakup.baseCoverGroup)
-        assertEquals("Own Damage Premium (A)", breakup.baseCoverGroup?.title)
+        assertEquals("Loss of or Damage to the Vehicle Insured", breakup.baseCoverGroup?.title)
         assertEquals("N/A", breakup.baseCoverGroup?.formattedTotalAmount)
-        assertEquals(listOf("O.D. Discount" to "₹0"), breakup.baseCoverGroup?.items?.map { it.label to it.formattedAmount })
+        assertEquals(listOf("OD Discount" to "₹0"), breakup.baseCoverGroup?.items?.map { it.label to it.formattedAmount })
         assertNull(breakup.baseCoverGroup?.standaloneItem)
         assertNull(breakup.addonGroup)
         assertNull(breakup.vehicleInfo.idv)
         assertNull(breakup.vehicleInfo.newNcb)
-        assertEquals("Third Party Premium (B)", breakup.thirdPartyGroup.title)
+        assertEquals("Liability to Third Parties", breakup.thirdPartyGroup.title)
 
         val labels = listOfNotNull(breakup.thirdPartyGroup, breakup.bundleGroup, breakup.taxesGroup)
             .flatMap { group -> group.items.map { it.label } + listOfNotNull(group.standaloneItem?.label) }
@@ -62,7 +62,7 @@ class MotorQuoteResultsTpModeTest {
         assertNotNull(breakup.addonGroup)
         assertEquals(110831, breakup.vehicleInfo.idv)
         assertEquals("20%", breakup.vehicleInfo.newNcb)
-        assertEquals("Third Party Premium (B)", breakup.thirdPartyGroup.title)
+        assertEquals("Liability to Third Parties", breakup.thirdPartyGroup.title)
     }
 
     @Test

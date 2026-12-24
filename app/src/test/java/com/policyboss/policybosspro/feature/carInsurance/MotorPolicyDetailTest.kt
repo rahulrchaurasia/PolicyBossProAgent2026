@@ -49,23 +49,23 @@ class MotorPolicyDetailTest {
         assertEquals("20%", breakup.vehicleInfo.newNcb)
 
         // Verify Base Cover (No Claim Bonus inside list, regular styling)
-        assertEquals("Base Cover", breakup.baseCoverGroup!!.categoryCaption)
-        assertEquals("Own Damage Premium (A)", breakup.baseCoverGroup!!.title)
+        assertEquals("Section IV", breakup.baseCoverGroup!!.categoryCaption)
+        assertEquals("Loss of or Damage to the Vehicle Insured", breakup.baseCoverGroup!!.title)
         assertEquals(298, breakup.baseCoverGroup!!.totalAmount)
         assertEquals("₹298", breakup.baseCoverGroup!!.formattedTotalAmount)
         assertNull(breakup.baseCoverGroup!!.standaloneItem)
         assertEquals(
-            listOf("Basic OD", "O.D. Discount", "No Claim Bonus"),
+            listOf("Basic OD", "OD Discount", "No Claim Bonus"),
             breakup.baseCoverGroup!!.items.map { it.label }
         )
 
         // Verify Third Party Cover
-        assertEquals("Third Party Cover", breakup.thirdPartyGroup.categoryCaption)
-        assertEquals("Third Party Premium (B)", breakup.thirdPartyGroup.title)
+        assertEquals("Section I", breakup.thirdPartyGroup.categoryCaption)
+        assertEquals("Liability to Third Parties", breakup.thirdPartyGroup.title)
         assertEquals(2094, breakup.thirdPartyGroup.totalAmount)
         assertEquals("₹2,094", breakup.thirdPartyGroup.formattedTotalAmount)
         assertEquals(
-            listOf("Basic 3rd Party Premium", "PA Owner Driver"),
+            listOf("Basic Third Party Premium", "III (i) Mandatory Personal Accident Cover For Owner-Insured"),
             breakup.thirdPartyGroup.items.map { it.label }
         )
 
@@ -85,11 +85,11 @@ class MotorPolicyDetailTest {
             ),
             breakup.addonGroup!!.items.map { it.label to it.formattedAmount }
         )
-        assertEquals("As per policy wording", breakup.addonGroup!!.items[0].inlineLabel)
+        assertEquals("1 Claim", breakup.addonGroup!!.items[0].inlineLabel)
 
         // Verify Taxes
         assertEquals("Taxes", breakup.taxesGroup.categoryCaption)
-        assertEquals("GST@18", breakup.taxesGroup.title)
+        assertEquals("Applicable GST (illustrative 18%)", breakup.taxesGroup.title)
         assertTrue(breakup.taxesGroup.totalAmount >= 629)
 
         // Verify Final Premium
@@ -153,31 +153,38 @@ class MotorPolicyDetailTest {
         assertEquals(
             listOf(
                 "Basic OD" to "₹1,000",
-                "O.D. Discount" to "- ₹100",
-                "Electrical Accessories" to "₹400",
+                "OD Discount" to "- ₹100",
+                "No Claim Bonus" to "- ₹75",
                 "Non Electrical Accessories" to "₹225",
-                "No Claim Bonus" to "- ₹75"
+                "Electrical Accessories" to "₹400",
+                "Bi Fuel Kit" to "N/A",
+                "Anti Theft Discount" to "N/A",
+                "Voluntary Discount" to "N/A"
             ),
             details.baseCoverGroup!!.items.map { it.label to it.formattedAmount }
         )
 
-        assertEquals(2569, details.thirdPartyGroup.totalAmount)
+        // Sections I, II and III together are the insurer's third party premium: 2,569
+        assertEquals(2094, details.thirdPartyGroup.totalAmount)
+        assertEquals(50, details.sectionIIGroup!!.totalAmount)
+        assertEquals(425, details.sectionIIIGroup!!.totalAmount)
+        // The Buy Now summary lists every part of the premium
         assertEquals(
             listOf(
-                "Basic 3rd Party Premium" to "₹2,094",
-                "PA Owner Driver" to "₹325",
-                "PA for Unnamed Passenger" to "₹50",
-                "PA Cover For Paid Driver" to "₹50",
-                "Legal Liability To Paid Driver" to "₹50"
+                "Loss of or Damage to the Vehicle Insured" to "₹1,400",
+                "Liability to Third Parties" to "₹2,094",
+                "Legal Liability to Occupants / Pillion Rider" to "₹50",
+                "Personal Accident Cover" to "₹425",
+                "Applicable GST (illustrative 18%)" to "₹749"
             ),
-            details.thirdPartyGroup.items.map { it.label to it.formattedAmount }
+            details.summaryRows
         )
         assertEquals(false, details.showNoPaDisclaimer)
 
         // bundle_net_premium == 0 -> hidden
         assertEquals(null, details.bundleGroup)
         // No add-ons applied in the filter -> hidden, even though the insurer listed prices
-        assertEquals(null, details.addonGroup)
+        assertTrue(details.addOnItems.isEmpty())
         // Applied add-ons -> shown in exact Card Quote order with the insurer's prices
         val withAddOns = PolicyBreakupDetails.fromQuote(
             quote = quote,
@@ -187,15 +194,16 @@ class MotorPolicyDetailTest {
                 )
             )
         )
-        assertEquals(599, withAddOns.addonGroup!!.totalAmount)
+        assertEquals(599, withAddOns.addOnTotal)
+        assertEquals(1400 + 599, withAddOns.baseCoverGroup!!.totalAmount)
         assertEquals(
             listOf(
                 "Zero Depreciation" to "₹500",
-                "RoadSide Assistance" to "₹99"
+                "Roadside Assistance" to "₹99"
             ),
-            withAddOns.addonGroup!!.items.map { it.label to it.formattedAmount }
+            withAddOns.addOnItems.map { it.label to it.formattedAmount }
         )
-        assertEquals("As per policy wording", withAddOns.addonGroup!!.items[0].inlineLabel)
+        assertEquals("1 Claim", withAddOns.addOnItems[0].inlineLabel)
 
         assertEquals(749, details.taxesGroup.totalAmount)
         assertEquals(4912, details.finalPremium)
@@ -255,17 +263,17 @@ class MotorPolicyDetailTest {
         )
         val subsetDetails = PolicyBreakupDetails.fromQuote(quote = quote, uiState = subsetUiState)
         // Only applied add-ons count: Zero Dep 3,118 (the others are N/A for this insurer)
-        assertEquals(3118, subsetDetails.addonGroup!!.totalAmount)
+        assertEquals(3118, subsetDetails.addOnTotal)
         assertEquals(
             listOf(
                 "Zero Depreciation" to "₹3,118",
-                "RoadSide Assistance" to "N/A",
+                "Roadside Assistance" to "N/A",
                 "Tyre Cover" to "N/A",
                 "Legal Assistance" to "N/A"
             ),
-            subsetDetails.addonGroup!!.items.map { it.label to it.formattedAmount }
+            subsetDetails.addOnItems.map { it.label to it.formattedAmount }
         )
-        assertEquals("As per policy wording", subsetDetails.addonGroup!!.items[0].inlineLabel)
+        assertEquals("1 Claim", subsetDetails.addOnItems[0].inlineLabel)
 
         // 2. All 17 selected: all 17 appear in exact MotorQuoteFilterData.addOnItems order
         val all17UiState = NewCarUiState(
@@ -274,11 +282,11 @@ class MotorPolicyDetailTest {
             )
         )
         val all17Details = PolicyBreakupDetails.fromQuote(quote = quote, uiState = all17UiState)
-        assertEquals(8878, all17Details.addonGroup!!.totalAmount)
+        assertEquals(8878, all17Details.addOnTotal)
         assertEquals(
             listOf(
                 "Zero Depreciation" to "₹3,118",
-                "RoadSide Assistance" to "N/A",
+                "Roadside Assistance" to "N/A",
                 "Engine Protection" to "N/A",
                 "Consumables" to "₹600",
                 "Key Cover" to "₹250",
@@ -287,7 +295,7 @@ class MotorPolicyDetailTest {
                 "Invoice Cover" to "N/A",
                 "Daily Allowance" to "N/A",
                 "Loss of Personal Belonging" to "₹4,910",
-                "Emerg Transport & Hotel" to "N/A",
+                "Emergency Transport & Hotel" to "N/A",
                 "Accident Shield" to "N/A",
                 "Hydrostatic Lock" to "N/A",
                 "Inconvenience Allowance" to "N/A",
@@ -295,21 +303,20 @@ class MotorPolicyDetailTest {
                 "Passenger Assistance" to "N/A",
                 "Legal Assistance" to "N/A"
             ),
-            all17Details.addonGroup!!.items.map { it.label to it.formattedAmount }
+            all17Details.addOnItems.map { it.label to it.formattedAmount }
         )
 
         // Third Party assertions remain intact
         assertEquals(
             listOf(
-                "Basic 3rd Party Premium" to "₹2,094",
-                "PA Owner Driver" to "₹0",
-                "PA for Unnamed Passenger" to "₹50",
-                "PA Cover For Paid Driver" to "₹25",
-                "Legal Liability To Paid Driver" to "₹50",
-                "TPPD Discount" to "₹100"
+                "Basic Third Party Premium" to "₹2,094",
+                "Bi Fuel Kit Liability" to "N/A",
+                "TPPD Discount" to "- ₹100"
             ),
             all17Details.thirdPartyGroup.items.map { it.label to it.formattedAmount }
         )
+        assertEquals(50, all17Details.sectionIIGroup!!.totalAmount)
+        assertEquals(75, all17Details.sectionIIIGroup!!.totalAmount)
     }
 
     @Test
@@ -345,18 +352,19 @@ class MotorPolicyDetailTest {
         val details = PolicyBreakupDetails.fromQuote(quote = quote, uiState = uiState)
 
         assertNotNull(details.baseCoverGroup)
-        assertEquals("Own Damage Premium (A)", details.baseCoverGroup?.title)
+        assertEquals("Loss of or Damage to the Vehicle Insured", details.baseCoverGroup?.title)
         assertEquals("N/A", details.baseCoverGroup?.formattedTotalAmount)
-        assertEquals(listOf("O.D. Discount" to "₹0"), details.baseCoverGroup?.items?.map { it.label to it.formattedAmount })
+        assertEquals(listOf("OD Discount" to "₹0"), details.baseCoverGroup?.items?.map { it.label to it.formattedAmount })
         assertEquals(null, details.baseCoverGroup?.standaloneItem)
         assertTrue(details.showNoPaDisclaimer)
 
-        assertEquals("Third Party Premium (B)", details.thirdPartyGroup.title)
+        assertEquals("Liability to Third Parties", details.thirdPartyGroup.title)
         assertEquals("₹2,094", details.thirdPartyGroup.formattedTotalAmount)
         assertEquals(
             listOf(
-                "Basic 3rd Party Premium" to "₹2,094",
-                "PA Owner Driver" to "₹0"
+                "Basic Third Party Premium" to "₹2,094",
+                "Bi Fuel Kit Liability" to "N/A",
+                "TPPD Discount" to "N/A"
             ),
             details.thirdPartyGroup.items.map { it.label to it.formattedAmount }
         )

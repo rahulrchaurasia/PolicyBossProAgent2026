@@ -87,7 +87,7 @@ class AlacartePricingTest {
         val details = quote.details(state)
 
         assertEquals(49270, quote.finalPremium)
-        assertEquals(1743, details.addonGroup!!.totalAmount)
+        assertEquals(1743, details.addOnTotal)
         assertEquals(8869, details.taxesGroup.totalAmount)
         assertEquals(58139, details.finalPremium)
     }
@@ -103,8 +103,8 @@ class AlacartePricingTest {
         assertEquals(56100, details.finalPremium)
         // Plan_List prices (999 and 777) are ignored
         assertEquals(
-            listOf("RoadSide Assistance" to "₹15", "Accident Shield" to "N/A"),
-            details.addonGroup!!.items.map { it.label to it.formattedAmount }
+            listOf("Roadside Assistance" to "₹15", "Accident Shield" to "N/A"),
+            details.addOnItems.map { it.label to it.formattedAmount }
         )
     }
 

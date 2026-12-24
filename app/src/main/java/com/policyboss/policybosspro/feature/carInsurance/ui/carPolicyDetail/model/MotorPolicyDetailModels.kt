@@ -29,7 +29,9 @@ data class PremiumBreakupItem(
     val amount: Int,
     val isDeduction: Boolean = false,
     val inlineLabel: String? = null,
-    val amountDisplayOverride: String? = null
+    val amountDisplayOverride: String? = null,
+    /** The add-on's id; null for every other row. */
+    val addOnId: String? = null
 ) {
     val formattedAmount: String
         get() = amountDisplayOverride
@@ -78,10 +80,25 @@ data class PolicyBreakupDetails(
     /** Net Insurance Premium (Excl. GST) displayed above Taxes. */
     val netInsurancePremium: Int? = null,
     /** Optional suffix appended to the Premium Breakup notice subtitle. */
-    val pricingNoticeSuffix: String? = null
+    val pricingNoticeSuffix: String? = null,
+    /** The applied add-ons on their own; [baseCoverGroup] lists and counts them too. */
+    val addOnItems: List<PremiumBreakupItem> = emptyList(),
+    val addOnTotal: Int = 0
 ) {
     val formattedFinalPremium: String
         get() = "₹${MotorQuote.formatIndianCurrency(finalPremium)}"
+
+    /** One line per part of the premium. Sections II and III only when they cost something. */
+    val summaryRows: List<Pair<String, String>>
+        get() = listOfNotNull(
+            baseCoverGroup,
+            thirdPartyGroup,
+            sectionIIGroup?.takeIf { it.totalAmount > 0 },
+            sectionIIIGroup?.takeIf { it.totalAmount > 0 },
+            addonGroup,
+            bundleGroup,
+            taxesGroup
+        ).map { it.title to it.formattedTotalAmount }
 
     companion object {
         fun fromQuote(
@@ -314,7 +331,9 @@ data class PolicyBreakupDetails(
                     "$unavailableAddonCount selected add-on(s) unavailable"
                 } else {
                     null
-                }
+                },
+                addOnItems = addonItems,
+                addOnTotal = if (isTpOnly) 0 else addonTotal
             )
         }
         fun createSample(
@@ -464,7 +483,9 @@ data class PolicyBreakupDetails(
                 bundleGroup = bundleGroup,
                 addonGroup = addonGroup,
                 taxesGroup = taxesGroup,
-                finalPremium = if (q.finalPremium > 0) q.finalPremium else calculatedFinal
+                finalPremium = if (q.finalPremium > 0) q.finalPremium else calculatedFinal,
+                addOnItems = addonGroup?.items.orEmpty(),
+                addOnTotal = addonGroup?.totalAmount ?: 0
             )
         }
 
@@ -562,7 +583,8 @@ data class PolicyBreakupDetails(
                 label = displayTitle,
                 amount = resolvedPrice,
                 inlineLabel = inlineStatus,
-                amountDisplayOverride = if (resolvedPrice <= 0) "N/A" else null
+                amountDisplayOverride = if (resolvedPrice <= 0) "N/A" else null,
+                addOnId = id
             )
         }
     }

@@ -114,7 +114,7 @@ class PremiumInitiateRequestMapperTest {
         assertEquals("K10BN7092461", request.enginNumber)
         assertEquals("yes", request.isFastlaneManufacture)
         assertEquals("yes", request.isFastlaneRegistration)
-        assertEquals("", request.tpInsurerId)
+        assertEquals(null, request.tpInsurerId)
         assertEquals("415408", request.permanentPincode)
         assertEquals("POPMCAR00100050920", request.previousPolicyNumber)
         assertEquals(600, request.vahanCcMin)
@@ -212,11 +212,11 @@ class PremiumInitiateRequestMapperTest {
 
         val od = build(formState { copy(policyType = PolicyType.OD_ONLY, selectedTpInsurer = DropdownOption("12", "ICICI")) })
         assertEquals("1OD_0TP", od.vehicleInsuranceSubtype)
-        assertEquals("12", od.tpInsurerId)
+        assertEquals(12, od.tpInsurerId)
 
         val tp = build(formState { copy(policyType = PolicyType.TP_ONLY) })
         assertEquals("0CH_1TP", tp.vehicleInsuranceSubtype)
-        assertEquals("", tp.tpInsurerId)
+        assertEquals(null, tp.tpInsurerId)
     }
 
     @Test
@@ -231,7 +231,7 @@ class PremiumInitiateRequestMapperTest {
         assertEquals("MH-01-BB-0197", formatRegistrationNumber("mh 01 bb 0197"))
         assertEquals("DL-03-C-1234", formatRegistrationNumber("DL3C1234"))
         assertEquals(1000 to 1500, vahanCcRange("1000_TO_1500"))
-        assertEquals(1500 to 0, vahanCcRange("1500_ABOVE"))
+        assertEquals(1500 to null, vahanCcRange("1500_ABOVE"))
         assertEquals(0 to 0, vahanCcRange(""))
     }
 
