@@ -149,13 +149,11 @@ class PospDocsFlowTest {
         waitFor("PAN Verification")
         picture.writeBytes(copy)
         pick("Tap to upload a photo or PDF")
-        tap("Fetch PAN number")
-        waitFor("Fetch PAN details")
-        shot("6_pan_read")
+        // One tap reads the number and checks it, then the verified details wait for Continue
         tap("Fetch PAN details")
         waitFor("PAN NAME")
-        shot("7_pan_verified")
-        tap("Submit")
+        shot("6_pan_verified")
+        tap("Continue")
 
         waitFor("Address line 1")
         select("Select address proof", "Voter ID card")
@@ -174,10 +172,8 @@ class PospDocsFlowTest {
         picture.writeBytes(copy)
         pick("Upload a cancelled cheque")
         tap("Fetch account number")
+        // A verified account at a known bank uploads the cheque by itself
         tap("Fetch account details")
-        waitFor("Test Bank")
-        shot("b_bank")
-        tap("Submit")
 
         waitFor("Relation to nominee")
         select("Select relation", "Self")
@@ -217,8 +213,8 @@ class PospDocsFlowTest {
         runBlocking { data.saveUserEmail("a@b.com"); data.saveUserMobile("9000000000"); data.saveUserSsId("101"); data.markPospDetailsSaved() }
         val repository = FakePospDocumentsRepository()
         repository.statuses = PospResult.Success(
-            listOf("PROFILE", "QUALIFICATION", "ADDRESS_PROOF", "POSP_ACC_DOC").map { PospDocumentRecord(it, "Pending", "Yes", "", true) } +
-                PospDocumentRecord("PAN", "A-Reject", "Yes", "The photo is not clear", true)
+            listOf("PROFILE", "QUALIFICATION", "ADDRESS_PROOF", "POSP_ACC_DOC").map { PospDocumentRecord(it, "Pending", "Yes", "", "https://files.example/$it.jpg") } +
+                PospDocumentRecord("PAN", "A-Reject", "Yes", "The photo is not clear", "https://files.example/PAN.jpg")
         )
         val online = object : ConnectivityObserver {
             override val isConnected: Flow<Boolean> = flowOf(true)
@@ -314,7 +310,10 @@ class FakePospDocumentsRepository : PospDocumentsRepository {
     var saved: PospResult<PospSavedDetails?> = PospResult.Success(null)
 
     override suspend fun getSavedDetails() = saved.also { calls += "details" }
+    override suspend fun getTraining() = PospResult.Success(PospTraining(isStarted = true)).also { calls += "training" }
+    override suspend fun startTraining() = PospResult.Success(Unit).also { calls += "startTraining" }
     override suspend fun getDocumentStatuses() = statuses.also { calls += "statuses" }
+    override suspend fun removeDocument(docType: PospDocType) = PospResult.Success(Unit).also { calls += "remove $docType" }
     override suspend fun sendOtp(email: String) = PospResult.Success(Unit).also { calls += "sendOtp $email" }
     override suspend fun resendOtp(email: String) = PospResult.Success(Unit).also { calls += "resendOtp" }
     override suspend fun verifyOtp(otp: String) = this.otp.also { calls += "verifyOtp $otp" }
@@ -344,4 +343,9 @@ class FakePospDocumentsRepository : PospDocumentsRepository {
         calls += "saveProfile"
         lastProfile = details
     }
+    override suspend fun getKycStatus() = PospResult.Success(PospKycStatus.NOT_DONE)
+    override suspend fun logKycStarted() = PospResult.Success(Unit).also { calls += "logKyc" }
+    override suspend fun sendFinalOtp(email: String) = PospResult.Success(Unit).also { calls += "sendFinalOtp $email" }
+    override suspend fun verifyFinalOtp(otp: String, email: String) = PospResult.Success(Unit).also { calls += "verifyFinalOtp $otp" }
+    override suspend fun submitRegistration(otp: String) = PospResult.Success(Unit).also { calls += "submitRegistration $otp" }
 }

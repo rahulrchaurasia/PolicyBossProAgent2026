@@ -36,12 +36,15 @@ data class PremiumInitiateRequest(
     @SerialName("registration_no") val registrationNo: String,
     @SerialName("regno_rtocode") val regnoRtoCode: String,
     @SerialName("is_llpd") val isLlpd: String = NO,
+    @SerialName("is_ll_occupants") val isLlOccupants: String = NO,
+    @SerialName("is_pa_occupants") val isPaOccupants: String = NO,
     @SerialName("is_antitheft_fit") val isAntitheftFit: String = NO,
     @SerialName("is_garage_benefit") val isGarageBenefit: String = NO,
     @SerialName("pay_as_you_drive") val payAsYouDrive: String = NO,
     @SerialName("odometer_red") val odometerRed: Int = 0,
     @SerialName("insured_no_of_kms") val insuredNoOfKms: String = "0",
-    @SerialName("is_external_bifuel") val isExternalBifuel: String = NO,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("is_external_bifuel") val isExternalBifuel: String? = null,
     @SerialName("is_aai_member") val isAaiMember: String = NO,
     @SerialName("fuel_type") val fuelType: String,
     @SerialName("external_bifuel_type") val externalBifuelType: String = "",
@@ -84,7 +87,8 @@ data class PremiumInitiateRequest(
     @SerialName("is_breakin") val isBreakin: String,
     @SerialName("is_inspection_done") val isInspectionDone: String = NO,
     @SerialName("is_policy_exist") val isPolicyExist: String,
-    @SerialName("is_tp_policy_exists") val isTpPolicyExists: String = NO,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("is_tp_policy_exists") val isTpPolicyExists: String? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     @SerialName("is_ll_emp") val isLlEmp: String? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER)
@@ -119,17 +123,25 @@ data class PremiumInitiateRequest(
     @SerialName("is_tppd") val isTppd: String = NO,
     @SerialName("pucc_end_date") val puccEndDate: String = "",
     @SerialName("pucc_number") val puccNumber: String = "",
-    @SerialName("tp_insurer_id") val tpInsurerId: String,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("tp_insurer_id") val tpInsurerId: Int? = null,
     @SerialName("customer_name") val customerName: String,
     @SerialName("permanent_pincode") val permanentPincode: String,
     @SerialName("previous_policy_number") val previousPolicyNumber: String,
-    @SerialName("vahan_cc_min") val vahanCcMin: Int,
-    @SerialName("vahan_cc_max") val vahanCcMax: Int,
-    @SerialName("vahan_cc_normal") val vahanCcNormal: Int,
-    @SerialName("vahan_cc_slab") val vahanCcSlab: String,
-    @SerialName("vahan_source") val vahanSource: String,
-    @SerialName("vahan_full") val vahanFull: String,
-    @SerialName("match_vehicle_full") val matchVehicleFull: String
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("vahan_cc_min") val vahanCcMin: Int? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("vahan_cc_max") val vahanCcMax: Int? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("vahan_cc_normal") val vahanCcNormal: Int? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("vahan_cc_slab") val vahanCcSlab: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("vahan_source") val vahanSource: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("vahan_full") val vahanFull: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("match_vehicle_full") val matchVehicleFull: String? = null
 ) {
     companion object {
         const val YES = "yes"

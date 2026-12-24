@@ -155,7 +155,7 @@ fun NewCarScreen(
                     PrimaryCTAButton(
                         text = if (uiState.isLoading) "Processing..." else "View quotes",
                         onClick = { onAction(NewCarAction.OnGetQuotesClick) },
-                        enabled = uiState.isFormValid && !uiState.isLoading,
+                        enabled = !uiState.isLoading,
                         containerColor = AppColors.PrimaryBlue,
                         contentColor = Color.White,
                         arrowBackgroundColor = Color.White,
@@ -163,7 +163,7 @@ fun NewCarScreen(
                         shape = RoundedCornerShape(999.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
+                            .heightIn(min = 52.dp)
                     )
                 }
             }
@@ -236,7 +236,7 @@ fun NewCarScreen(
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
+                            .heightIn(min = 52.dp)
                     )
                 }
 
@@ -244,6 +244,8 @@ fun NewCarScreen(
                 CarDetailsSelectorField(
                     value = uiState.formattedCarDetails,
                     onClick = { onAction(NewCarAction.OpenCarDetailsSheet) },
+                    isError = !uiState.carDetailsError.isNullOrBlank(),
+                    errorMessage = uiState.carDetailsError,
                     // Read-only after the results-screen Edit: same customer, same CRN
                     enabled = !uiState.isEditingFromResults,
                     modifier = Modifier.fillMaxWidth()
@@ -305,9 +307,11 @@ fun NewCarScreen(
                         onExistingPolicyToggle = { onAction(NewCarAction.OnExistingPolicyToggle(it)) },
                         questionLabel = uiState.existingPolicyQuestionLabel,
                         shouldShowExpiryDate = uiState.shouldShowExpiryDate,
+                        policyExpiryDateError = uiState.policyExpiryDateError,
                         policyExpiryDate = uiState.policyExpiryDate,
                         onExpiryDateClick = { onAction(NewCarAction.OnOpenDatePicker(DatePickerType.POLICY_EXPIRY)) },
                         shouldShowPreviousInsurer = uiState.shouldShowPreviousInsurer,
+                        previousInsurerError = uiState.previousInsurerError,
                         selectedInsurer = uiState.selectedInsurer,
                         insurerOptions = uiState.insurerOptions,
                         onInsurerSelected = { onAction(NewCarAction.OnInsurerSelected(it)) },
@@ -316,6 +320,7 @@ fun NewCarScreen(
                             activeBottomSheet = CarInsuranceBottomSheet.INSURER
                         },
                         shouldShowTpInsurer = uiState.shouldShowTpInsurer,
+                        tpInsurerError = uiState.tpInsurerError,
                         selectedTpInsurer = uiState.selectedTpInsurer,
                         tpInsurerOptions = uiState.tpInsurerOptions,
                         onTpInsurerSelected = { onAction(NewCarAction.OnTpInsurerSelected(it)) },
@@ -523,21 +528,42 @@ fun NewCarScreen(
 
     // Date Picker Dialog
     if (uiState.activeDatePicker != null) {
-        // New car registration: only the last 6 months up to today can be picked (as on the website)
-        val isNewCarRegistration = uiState.isNewCarQuote && uiState.activeDatePicker == DatePickerType.REGISTRATION
+        val today = java.time.LocalDate.now()
+        val (constraint, initialMillis) = when {
+            // New car registration: last 6 months up to today (as on the website)
+            uiState.isNewCarQuote && uiState.activeDatePicker == DatePickerType.REGISTRATION -> {
+                DateConstraint.PastMonths(NewCarDateRules.REGISTRATION_MONTHS_BACK) to
+                    NewCarDateRules.parseFormDate(uiState.registrationDate)?.let(NewCarDateRules::toPickerMillis)
+            }
+            // Manual renew registration: 25 years ago up to 6 months ago (as on the website)
+            uiState.entryMode == CarEntryMode.WITHOUT_CAR_NUMBER && uiState.activeDatePicker == DatePickerType.REGISTRATION -> {
+                val minDate = today.minusYears(25)
+                val maxDate = today.minusMonths(6)
+                val parsed = NewCarDateRules.parseFormDate(uiState.registrationDate)
+                val inRange = parsed?.takeIf { !it.isBefore(minDate) && !it.isAfter(maxDate) }
+                DateConstraint.Between(
+                    startDateMillis = NewCarDateRules.toPickerMillis(minDate),
+                    endDateMillis = NewCarDateRules.toPickerMillis(maxDate)
+                ) to inRange?.let(NewCarDateRules::toPickerMillis)
+            }
+            // Policy expiry date: 120 days ago up to 2 months ahead (as on the website)
+            uiState.activeDatePicker == DatePickerType.POLICY_EXPIRY -> {
+                val minDate = today.minusDays(120)
+                val maxDate = today.plusMonths(2)
+                val parsed = NewCarDateRules.parseFormDate(uiState.policyExpiryDate)
+                val inRange = parsed?.takeIf { !it.isBefore(minDate) && !it.isAfter(maxDate) }
+                DateConstraint.Between(
+                    startDateMillis = NewCarDateRules.toPickerMillis(minDate),
+                    endDateMillis = NewCarDateRules.toPickerMillis(maxDate)
+                ) to inRange?.let(NewCarDateRules::toPickerMillis)
+            }
+            else -> DateConstraint.Any to null
+        }
         AppDatePickerDialog(
             onDismiss = { onAction(NewCarAction.OnDismissDatePicker) },
             onDateSelected = { onAction(NewCarAction.OnDateSelected(it)) },
-            dateConstraint = if (isNewCarRegistration) {
-                DateConstraint.PastMonths(NewCarDateRules.REGISTRATION_MONTHS_BACK)
-            } else {
-                DateConstraint.Any
-            },
-            initialSelectedDateMillis = if (isNewCarRegistration) {
-                NewCarDateRules.parseFormDate(uiState.registrationDate)?.let(NewCarDateRules::toPickerMillis)
-            } else {
-                null
-            }
+            dateConstraint = constraint,
+            initialSelectedDateMillis = initialMillis
         )
     }
 

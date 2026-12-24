@@ -4,6 +4,7 @@ import com.policyboss.policybosspro.feature.pospDocs.data.model.PospAddressDetai
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospBankBranch
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospCheque
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospCity
+import com.policyboss.policybosspro.feature.pospDocs.data.model.PospDocType
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospDocumentRecord
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospDocumentUpload
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospFile
@@ -13,6 +14,8 @@ import com.policyboss.policybosspro.feature.pospDocs.data.model.PospProfileDetai
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospResult
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospSavedDetails
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospVerifiedByApi
+import com.policyboss.policybosspro.feature.pospDocs.model.PospKycStatus
+import com.policyboss.policybosspro.feature.pospDocs.model.PospTraining
 
 /**
  * POSP documents, for the logged-in user.
@@ -53,6 +56,24 @@ interface PospDocumentsRepository {
     suspend fun logDocument(upload: PospDocumentUpload, verified: PospVerifiedByApi): PospResult<Unit>
     suspend fun uploadDocument(upload: PospDocumentUpload): PospResult<Unit>
 
+    /** Removes an uploaded document from the server, so the step can be filled in again. */
+    suspend fun removeDocument(docType: PospDocType): PospResult<Unit>
+
     suspend fun saveAddress(address: PospAddressDetails): PospResult<Unit>
     suspend fun saveProfileDetails(details: PospProfileDetails): PospResult<Unit>
+
+    suspend fun getKycStatus(): PospResult<PospKycStatus>
+
+    /** Creates the "KYC pending" record its result is saved in. Never call it when KYC is done. */
+    suspend fun logKycStarted(): PospResult<Unit>
+
+    suspend fun getTraining(): PospResult<PospTraining>
+
+    /** Only on the user's own tap: the server records the start date. */
+    suspend fun startTraining(): PospResult<Unit>
+
+    /** Final registration: OTP to the saved mobile, then its check, then submit. */
+    suspend fun sendFinalOtp(email: String): PospResult<Unit>
+    suspend fun verifyFinalOtp(otp: String, email: String): PospResult<Unit>
+    suspend fun submitRegistration(otp: String): PospResult<Unit>
 }

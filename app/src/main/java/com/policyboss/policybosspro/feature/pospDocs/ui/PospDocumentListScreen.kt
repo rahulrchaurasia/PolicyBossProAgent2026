@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.policyboss.policybosspro.R
+import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospDocThumbnail
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocListItem
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocListState
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStatus
@@ -95,18 +96,23 @@ private fun PospDocumentRow(item: PospDocListItem, onClick: () -> Unit, enabled:
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .background(AppColors.BlueTintBackground, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = item.step.icon,
-                contentDescription = null,
-                tint = AppColors.PrimaryBlue,
-                modifier = Modifier.size(24.dp)
-            )
+        if (item.docUrl.isNotBlank()) {
+            // Show the uploaded document itself, so the user recognises what's attached.
+            PospDocThumbnail(docUrl = item.previewUrl, modifier = Modifier.size(44.dp))
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .background(AppColors.BlueTintBackground, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = item.step.icon,
+                    contentDescription = null,
+                    tint = AppColors.PrimaryBlue,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
         }
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {

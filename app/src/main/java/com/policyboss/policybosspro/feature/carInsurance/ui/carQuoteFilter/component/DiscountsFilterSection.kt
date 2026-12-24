@@ -55,6 +55,8 @@ fun DiscountsFilterSection(
     onSelectInsuredKms: (String) -> Unit,
     onSelectVoluntaryExcess: (String) -> Unit,
     modifier: Modifier = Modifier,
+    isAaiMember: Boolean = false,
+    onUpdateAaiMember: (Boolean) -> Unit = {},
     kmsOptions: List<String> = MotorQuoteFilterData.insuredKmsOptions,
     excessOptions: List<String> = MotorQuoteFilterData.voluntaryExcessOptions
 ) {
@@ -112,9 +114,18 @@ fun DiscountsFilterSection(
             )
         }
 
+        Spacer(modifier = Modifier.height(18.dp))
+
+        // 4. Member of Auto Mobile Association
+        YesNoRadioRow(
+            label = "Member of Auto Mobile Association:",
+            selected = isAaiMember,
+            onSelect = onUpdateAaiMember
+        )
+
         Spacer(modifier = Modifier.height(20.dp))
 
-        // 4. Voluntary Excess
+        // 5. Voluntary Excess
         VoluntaryExcessRadioGroup(
             voluntaryExcess = voluntaryExcess,
             excessOptions = excessOptions,

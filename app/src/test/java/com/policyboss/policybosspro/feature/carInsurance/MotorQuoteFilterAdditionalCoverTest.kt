@@ -40,17 +40,15 @@ class MotorQuoteFilterAdditionalCoverTest {
     }
 
     @Test
-    fun `additionalCoverItems matches expected 4 liability covers from reference screenshot`() {
+    fun `additionalCoverItems are the owner PA cover and legal liability for occupants`() {
         val items = MotorQuoteFilterData.additionalCoverItems
-        assertEquals(4, items.size)
-        assertEquals("owner_driver_pa", items[0].id)
-        assertEquals("Owner Driver PA Cover", items[0].title)
-        assertEquals("paid_driver_liability", items[1].id)
-        assertEquals("Paid Driver Legal Liability", items[1].title)
-        assertEquals("paid_driver_pa", items[2].id)
-        assertEquals("Paid Driver PA Cover", items[2].title)
-        assertEquals("limited_tp_damage", items[3].id)
-        assertEquals("Limited 3rd Party Damage of 6,000", items[3].title)
+        assertEquals(
+            listOf(
+                "owner_driver_pa" to "Mandatory Personal Accident Cover For Owner-Insured",
+                "ll_occupants" to "Legal Liability For Occupants"
+            ),
+            items.map { it.id to it.title }
+        )
     }
 
     @Test
@@ -172,29 +170,24 @@ class MotorQuoteFilterAdditionalCoverTest {
     }
 
     @Test
-    fun `Individual registration shows all 4 additional cover items including owner driver pa`() {
+    fun `Individual registration shows both additional cover items including owner driver pa`() {
         val individualState = com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiState(
             ownershipType = com.policyboss.policybosspro.feature.carInsurance.model.OwnershipType.INDIVIDUAL
         )
         assertFalse(individualState.isCompany)
         assertTrue(individualState.isIndividual)
-        assertEquals(4, individualState.visibleAdditionalCoverItems.size)
+        assertEquals(2, individualState.visibleAdditionalCoverItems.size)
         assertTrue(individualState.visibleAdditionalCoverItems.any { it.id == "owner_driver_pa" })
     }
 
     @Test
-    fun `Company registration shows only 3 additional cover items excluding owner driver pa`() {
+    fun `Company registration hides the owner driver pa cover`() {
         val companyState = com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiState(
             ownershipType = com.policyboss.policybosspro.feature.carInsurance.model.OwnershipType.COMPANY
         )
         assertTrue(companyState.isCompany)
         assertFalse(companyState.isIndividual)
-        assertEquals(3, companyState.visibleAdditionalCoverItems.size)
-        assertFalse(companyState.visibleAdditionalCoverItems.any { it.id == "owner_driver_pa" })
-        assertEquals(
-            listOf("paid_driver_liability", "paid_driver_pa", "limited_tp_damage"),
-            companyState.visibleAdditionalCoverItems.map { it.id }
-        )
+        assertEquals(listOf("ll_occupants"), companyState.visibleAdditionalCoverItems.map { it.id })
     }
 
     @Test
@@ -292,7 +285,7 @@ class MotorQuoteFilterAdditionalCoverTest {
         val filterWithOwnerPa = QuoteFilterState(
             isIdvExplicitlyChanged = false,
             selectedAddOnIds = emptySet(),
-            selectedLiabilityCoverIds = setOf("owner_driver_pa", "paid_driver_liability"),
+            selectedLiabilityCoverIds = setOf("owner_driver_pa", "ll_occupants"),
             selectedUnNamedPassengerCover = "No",
             electricalAccessoriesAmount = "0",
             nonElectricalAccessoriesAmount = "0",
@@ -305,9 +298,8 @@ class MotorQuoteFilterAdditionalCoverTest {
             ownershipType = com.policyboss.policybosspro.feature.carInsurance.model.OwnershipType.COMPANY,
             draftQuoteFilter = filterWithOwnerPa
         )
-        assertEquals(3, companyState.visibleAdditionalCoverItems.size)
-        assertFalse(companyState.visibleAdditionalCoverItems.any { it.id == "owner_driver_pa" })
-        // Only paid_driver_liability is counted; hidden owner_driver_pa is excluded
+        assertEquals(listOf("ll_occupants"), companyState.visibleAdditionalCoverItems.map { it.id })
+        // Only ll_occupants is counted; hidden owner_driver_pa is excluded
         assertEquals(1, companyState.draftFilterCount)
     }
 }

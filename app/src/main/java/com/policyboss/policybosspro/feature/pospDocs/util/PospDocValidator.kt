@@ -9,7 +9,9 @@ import com.policyboss.policybosspro.feature.pospDocs.model.PospNomineeRelation
 import com.policyboss.policybosspro.feature.pospDocs.model.PospNomineeState
 import com.policyboss.policybosspro.feature.pospDocs.model.PospOtherDetailsState
 import com.policyboss.policybosspro.feature.pospDocs.model.PospPanState
+import com.policyboss.policybosspro.ui.components.datePicker.DateConstraint
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.ResolverStyle
 
@@ -83,6 +85,18 @@ object PospDocValidator {
         }
     }
 
+    /** Every nominee must be an adult, so a user under 33 can't have a child (15 years younger) as nominee. */
+    fun nomineeRelation(
+        relation: PospNomineeRelation?,
+        userDob: String,
+        today: LocalDate = LocalDate.now(),
+    ): String? {
+        if (relation == null) return "Select your relation to the nominee."
+        val user = parseDate(userDob) ?: return null
+        val hasNoAdultChild = relation.isChild && user.plusYears(PARENT_CHILD_GAP_YEARS).isAfter(latestAdultDob(today))
+        return "Your child must be at least 18 to be your nominee. Choose another relation.".takeIf { hasNoAdultChild }
+    }
+
     fun nomineeDob(
         value: String,
         relation: PospNomineeRelation,
@@ -91,7 +105,8 @@ object PospDocValidator {
     ): String? {
         val nominee = parseDate(value) ?: return "Select the nominee's date of birth."
         if (nominee.isAfter(today)) return "The date of birth can't be in the future."
-        // Without the user's own date there is nothing to compare with (same as the website)
+        if (nominee.isAfter(latestAdultDob(today))) return "The nominee must be at least 18 years old."
+        // Without the user's own date there is nothing more to compare with (same as the website)
         val user = parseDate(userDob) ?: return null
         val tooClose = when {
             relation.isParent -> nominee.plusYears(PARENT_CHILD_GAP_YEARS).isAfter(user)
@@ -101,6 +116,36 @@ object PospDocValidator {
         return if (tooClose) "Check this date. There must be at least 15 years between parent and child." else null
     }
 
+    /**
+     * Calendar limits for the nominee's birthdate, so an invalid date can't be picked in the
+     * first place. Kept in step with [nomineeDob]: always 18 or older, and for a parent or child also
+     * 15 years apart from the user, when the user's own date is known.
+     */
+    fun nomineeDobConstraint(
+        relation: PospNomineeRelation?,
+        userDob: String,
+        today: LocalDate = LocalDate.now(),
+    ): DateConstraint {
+        val latestAdult = latestAdultDob(today)
+        val user = parseDate(userDob)
+        var earliest = (user ?: today).minusYears(100)
+        var latest = latestAdult
+        if (user != null && relation?.isParent == true) {
+            latest = minOf(latestAdult, user.minusYears(PARENT_CHILD_GAP_YEARS))
+        }
+        if (user != null && relation?.isChild == true) {
+            // No date fits a user under 33; nomineeRelation() says so
+            user.plusYears(PARENT_CHILD_GAP_YEARS).takeIf { !it.isAfter(latestAdult) }?.let { earliest = it }
+        }
+        return DateConstraint.Between(earliest.utcMillis(), latest.utcMillis())
+    }
+
+    /** Someone born on this day turns 18 today. */
+    private fun latestAdultDob(today: LocalDate): LocalDate = today.minusYears(MIN_AGE_YEARS)
+
+    private fun LocalDate.utcMillis(): Long =
+        atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+
     // ---- whole steps -------------------------------------------------------------------------
 
     fun education(state: PospEducationState): PospErrors = errorsOf(
@@ -109,9 +154,16 @@ object PospDocValidator {
     )
 
     fun panDetails(state: PospPanState): PospErrors = errorsOf(
-        PospField.PAN_FILE to requiredFile(state.fileUri, "Upload your PAN card."),
+        PospField.PAN_FILE to requiredFile(state.fileUri, "Upload your PAN card.", state.docUrl),
         PospField.PAN_NUMBER to pan(state.pan),
         PospField.PAN_NAME to ("Enter the name on your PAN.".takeIf { state.name.isBlank() }),
+        PospField.PAN_DOB to adultDob(state.dob),
+    )
+
+    /** Manual submit after verification failed: PAN + DOB only, as the website asks (name is not collected). */
+    fun panManual(state: PospPanState): PospErrors = errorsOf(
+        PospField.PAN_FILE to requiredFile(state.fileUri, "Upload your PAN card.", state.docUrl),
+        PospField.PAN_NUMBER to pan(state.pan),
         PospField.PAN_DOB to adultDob(state.dob),
     )
 
@@ -129,7 +181,7 @@ object PospDocValidator {
     )
 
     fun bankDetails(state: PospBankState): PospErrors = errorsOf(
-        PospField.CHEQUE to requiredFile(state.fileUri, "Upload a cancelled cheque."),
+        PospField.CHEQUE to requiredFile(state.fileUri, "Upload a cancelled cheque.", state.docUrl),
         PospField.ACCOUNT_NUMBER to accountNumber(state.accountNumber),
         PospField.IFSC to ifsc(state.ifsc),
         PospField.BANK_NAME to ("Enter the bank name.".takeIf { state.bankName.isBlank() }),
@@ -137,8 +189,8 @@ object PospDocValidator {
     )
 
     fun nominee(state: PospNomineeState, userDob: String, today: LocalDate = LocalDate.now()): PospErrors {
-        val relation = state.relation
-            ?: return mapOf(PospField.NOMINEE_RELATION to "Select your relation to the nominee.")
+        nomineeRelation(state.relation, userDob, today)?.let { return mapOf(PospField.NOMINEE_RELATION to it) }
+        val relation = state.relation ?: return emptyMap()
         if (!state.needsDetails) return emptyMap()
         return errorsOf(
             PospField.NOMINEE_NAME to when {
@@ -160,7 +212,10 @@ object PospDocValidator {
         PospField.CONSENT to ("Please give your consent to continue.".takeIf { !state.hasConsent }),
     )
 
-    private fun requiredFile(uri: String?, message: String): String? = message.takeIf { uri.isNullOrBlank() }
+    // A file is required unless the user has a local one picked, or one is already on the server
+    // (manage mode: [docUrl] is set and the step just needs to proceed, not re-upload).
+    private fun requiredFile(uri: String?, message: String, docUrl: String = ""): String? =
+        message.takeIf { uri.isNullOrBlank() && docUrl.isBlank() }
 
     private fun errorsOf(vararg checks: Pair<PospField, String?>): PospErrors =
         checks.mapNotNull { (field, error) -> error?.let { field to it } }.toMap()

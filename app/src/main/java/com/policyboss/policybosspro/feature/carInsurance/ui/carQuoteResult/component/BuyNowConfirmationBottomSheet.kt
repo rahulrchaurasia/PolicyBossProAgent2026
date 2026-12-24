@@ -216,21 +216,7 @@ private fun BuyNowConfirmationContent(
 
                         HorizontalDivider(color = AppColors.Slate200, thickness = 0.8.dp)
 
-                        val summaryRows = buildList {
-                            breakupDetails.baseCoverGroup?.let {
-                                add(it.title to it.formattedTotalAmount)
-                            }
-                            add(breakupDetails.thirdPartyGroup.title to breakupDetails.thirdPartyGroup.formattedTotalAmount)
-                            breakupDetails.addonGroup?.let {
-                                add(it.title to it.formattedTotalAmount)
-                            }
-                            breakupDetails.bundleGroup?.let {
-                                add(it.title to it.formattedTotalAmount)
-                            }
-                            add(breakupDetails.taxesGroup.title to breakupDetails.taxesGroup.formattedTotalAmount)
-                        }
-
-                        summaryRows.forEachIndexed { index, (label, amount) ->
+                        breakupDetails.summaryRows.forEachIndexed { index, (label, amount) ->
                             if (index > 0) {
                                 HorizontalDivider(color = AppColors.Slate100, thickness = 0.8.dp)
                             }

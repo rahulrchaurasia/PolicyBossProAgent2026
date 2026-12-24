@@ -50,7 +50,30 @@ data class PospDocListItem(
     val status: PospDocStatus = PospDocStatus.NOT_STARTED,
     /** The reviewer's reason when [status] is REJECTED. */
     val remark: String? = null,
-)
+    /** The uploaded file's URL, "" when the step has no document on the server. For download. */
+    val docUrl: String = "",
+    /** [docUrl] as the screens show it, see [withDocVersion]. */
+    val previewUrl: String = "",
+    /** The back of a Voter ID, "" for everything else. */
+    val backDocUrl: String = "",
+    val backPreviewUrl: String = "",
+) {
+    /** Makes the screens load this document again. */
+    fun withFreshPreview(version: Long) = copy(
+        previewUrl = withDocVersion(docUrl, version),
+        backPreviewUrl = withDocVersion(backDocUrl, version),
+    )
+}
+
+/**
+ * The server keeps the same URL when a document is replaced, so the image cache would keep showing the
+ * old one. A new number at the end makes it a new URL for the cache; the server ignores it.
+ */
+fun withDocVersion(docUrl: String, version: Long): String = when {
+    docUrl.isBlank() -> ""
+    '?' in docUrl -> "$docUrl&v=$version"
+    else -> "$docUrl?v=$version"
+}
 
 @Immutable
 data class PospDocListState(

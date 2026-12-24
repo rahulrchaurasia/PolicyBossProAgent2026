@@ -2,8 +2,10 @@ package com.policyboss.policybosspro.feature.pospDocs.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,10 +13,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -28,19 +33,25 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsAction
+import com.policyboss.policybosspro.feature.pospDocs.model.PospKycState
+import com.policyboss.policybosspro.feature.pospDocs.model.PospKycStatus
+import com.policyboss.policybosspro.feature.pospDocs.model.PospNotice
 import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospDocumentTopBar
+import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospNoticeBanner
 import com.policyboss.policybosspro.ui.components.button.PrimaryCTAButton
 import com.policyboss.policybosspro.ui.theme.AppColors
 import com.policyboss.policybosspro.ui.theme.PolicyBossTheme
 import com.policyboss.policybosspro.ui.theme.bodyMediumNormal
 import com.policyboss.policybosspro.ui.theme.labelMediumSemiBold
 
-/** End of the documents flow. KYC itself is a later phase. */
+/** All documents are sent: starts KYC and shows how it went. */
 @Composable
 fun PospDocumentsUploadedScreen(
+    state: PospKycState,
     onAction: (PospDocsAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val content = contentFor(state)
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -85,27 +96,37 @@ fun PospDocumentsUploadedScreen(
             Column(
                 modifier = Modifier
                     .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp)
                     .padding(top = 32.dp, bottom = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "Documents uploaded!",
+                    text = content.title,
                     style = MaterialTheme.typography.headlineLarge,
                     color = AppColors.TextPrimary,
                     textAlign = TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "KYC verification is pending. Kindly complete your KYC to get certified as POSP",
+                    text = content.message,
                     style = MaterialTheme.typography.bodyMediumNormal,
                     color = AppColors.TextSecondary,
                     textAlign = TextAlign.Center
                 )
+                if (content.canStart) {
+                    Spacer(modifier = Modifier.height(20.dp))
+                    KycTips()
+                }
+                if (state.notice != null) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    PospNoticeBanner(state.notice)
+                }
                 Spacer(modifier = Modifier.height(24.dp))
                 PrimaryCTAButton(
-                    text = "Proceed to KYC",
-                    onClick = { onAction(PospDocsAction.OnProceedToKycClick) },
+                    text = if (state.isLoading) "Please wait" else content.button,
+                    onClick = { onAction(content.action) },
+                    enabled = !state.isLoading,
                     textStyle = MaterialTheme.typography.labelMediumSemiBold,
                     containerColor = AppColors.PrimaryBlue,
                     contentColor = AppColors.White,
@@ -117,8 +138,99 @@ fun PospDocumentsUploadedScreen(
     }
 }
 
+/** The reasons KYC fails most easily: the page's session ends after 5 minutes, and a photo of a screen is refused. */
+private val KYC_TIPS = listOf(
+    "Use your original card, not a photo on a screen.",
+    "Keep the whole card inside the frame.",
+    "Finish within 5 minutes.",
+)
+
+@Composable
+private fun KycTips() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(AppColors.BlueTintBackground, RoundedCornerShape(12.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        KYC_TIPS.forEach { tip ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(
+                    imageVector = Icons.Outlined.CheckCircle,
+                    contentDescription = null,
+                    tint = AppColors.PrimaryBlue,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = tip,
+                    style = MaterialTheme.typography.bodyMediumNormal,
+                    color = AppColors.TextPrimary
+                )
+            }
+        }
+    }
+}
+
+private class KycContent(val title: String, val message: String, val button: String, val action: PospDocsAction) {
+    val canStart get() = action == PospDocsAction.OnProceedToKycClick
+}
+
+private fun contentFor(state: PospKycState): KycContent = when (state.status) {
+    PospKycStatus.DONE -> KycContent(
+        "KYC completed!", "One last step: read and sign the POSP agreement.", "Continue", PospDocsAction.OnPrimaryClick
+    )
+    PospKycStatus.IN_REVIEW -> KycContent(
+        "We're checking your KYC", "This can take some time. Come back later to see the result.",
+        "Check again", PospDocsAction.OnRetryClick
+    )
+    PospKycStatus.FAILED -> KycContent(
+        "KYC not completed", "Check these tips, sit in good light and try again.",
+        "Try KYC again", PospDocsAction.OnProceedToKycClick
+    )
+    PospKycStatus.REJECTED -> KycContent(
+        "Please do your KYC again", "Our team couldn't approve the last one.",
+        "Start KYC again", PospDocsAction.OnProceedToKycClick
+    )
+    PospKycStatus.NOT_DONE -> KycContent(
+        "Documents uploaded!",
+        "KYC is the next step. Keep your PAN card or driving license ready. You'll need your camera and microphone.",
+        "Proceed to KYC", PospDocsAction.OnProceedToKycClick
+    )
+    // Not known yet, or the server couldn't be reached
+    null -> KycContent("Documents uploaded!", "KYC is the next step.", "Try again", PospDocsAction.OnRetryClick)
+}
+
+@Composable
+private fun PreviewScreen(state: PospKycState) {
+    PolicyBossTheme { PospDocumentsUploadedScreen(state, {}) }
+}
+
 @Preview(name = "Documents uploaded", widthDp = 375, heightDp = 812)
 @Composable
-private fun PospDocumentsUploadedPreview() {
-    PolicyBossTheme { PospDocumentsUploadedScreen({}) }
-}
+private fun NotDonePreview() = PreviewScreen(PospKycState(PospKycStatus.NOT_DONE))
+
+@Preview(name = "Checking", widthDp = 375, heightDp = 812)
+@Composable
+private fun LoadingPreview() = PreviewScreen(PospKycState(isLoading = true))
+
+@Preview(name = "Failed", widthDp = 375, heightDp = 812)
+@Composable
+private fun FailedPreview() = PreviewScreen(PospKycState(PospKycStatus.FAILED))
+
+@Preview(name = "Rejected", widthDp = 375, heightDp = 812)
+@Composable
+private fun RejectedPreview() = PreviewScreen(PospKycState(PospKycStatus.REJECTED))
+
+@Preview(name = "In review", widthDp = 375, heightDp = 812)
+@Composable
+private fun InReviewPreview() = PreviewScreen(PospKycState(PospKycStatus.IN_REVIEW))
+
+@Preview(name = "Done", widthDp = 375, heightDp = 812)
+@Composable
+private fun DonePreview() = PreviewScreen(PospKycState(PospKycStatus.DONE))
+
+@Preview(name = "No connection", widthDp = 375, heightDp = 812)
+@Composable
+private fun NoConnectionPreview() =
+    PreviewScreen(PospKycState(notice = PospNotice("No internet connection", "Check your connection and try again.")))

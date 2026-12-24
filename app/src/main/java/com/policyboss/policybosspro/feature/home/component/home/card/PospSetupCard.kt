@@ -395,8 +395,8 @@ private fun PospSetupCardDesignPreview() {
             steps = listOf(
                 PospSetupStep(
                     PospSetupStepType.TRAINING_EXAM,
-                    PospSetupStepStatus.LOCKED,
-                    note = "Exam unlocks in 3 days"
+                    PospSetupStepStatus.IN_PROGRESS,
+                    note = "Upload documents to unlock exam"
                 ),
                 PospSetupStep(PospSetupStepType.DOCS_KYC),
                 PospSetupStep(PospSetupStepType.PAYMENT),

@@ -252,6 +252,11 @@ class PospDocumentsRepositoryImpl internal constructor(
         }
     }
 
+    override suspend fun removeDocument(docType: PospDocType) = call(
+        request = { removeDocument(it.ssId, docType.name) },
+        read = { it.orReject(PospRejection.NOT_REMOVED) { } },
+    )
+
     // ---- address, nominee and other details ----------------------------------------------------
 
     override suspend fun saveAddress(address: PospAddressDetails) = call(
@@ -293,6 +298,53 @@ class PospDocumentsRepositoryImpl internal constructor(
     }
 
     private fun yesNo(value: Boolean) = if (value) "Yes" else "No"
+
+    // ---- KYC ---------------------------------------------------------------------------------
+
+    override suspend fun getKycStatus() = call(
+        request = { getUserStatus(it.ssId) },
+        read = { if (PospOnboardingMapper.isSuccess(it)) success(PospOnboardingMapper.kycStatus(it)) else badResponse() },
+    )
+
+    override suspend fun getTraining() = call(
+        request = { getUserStatus(it.ssId) },
+        read = { if (PospOnboardingMapper.isSuccess(it)) success(PospOnboardingMapper.trainingStatus(it)) else badResponse() },
+    )
+
+    override suspend fun startTraining() = call(
+        request = { startTraining(it.ssId) },
+        read = { it.orReject(PospRejection.TRAINING_NOT_STARTED) { } },
+    )
+
+    override suspend fun sendFinalOtp(email: String) = call(
+        request = { generateFinalOtp(it.mobile, email.trim()) },
+        read = { if (PospOnboardingMapper.isOtpSent(it)) success(Unit) else rejected(PospRejection.OTP_NOT_SENT) },
+    )
+
+    override suspend fun verifyFinalOtp(otp: String, email: String) = call(
+        request = { verifyFinalOtp(otp, it.mobile, email.trim()) },
+        read = { if (PospOnboardingMapper.isOtpSent(it)) success(Unit) else rejected(PospRejection.OTP_INCORRECT) },
+    )
+
+    override suspend fun submitRegistration(otp: String) = call(
+        request = { sendAppointmentLetter(it.ssId, otp) },
+        read = { it.orReject(PospRejection.NOT_SAVED) { } },
+    )
+
+    override suspend fun logKycStarted() = call(
+        request = {
+            updateDocLog(
+                mapOf(
+                    "User_Id" to it.ssId,
+                    "Verified_By_API" to PospVerifiedByApi.NA.value,
+                    "Uploaded_By_Ss_Id" to it.ssId,
+                    "Doc_Type" to "KYC",
+                    "Status" to "Pending",
+                )
+            )
+        },
+        read = { it.orReject(PospRejection.NOT_SAVED) { } },
+    )
 
     // ---- calls -------------------------------------------------------------------------------
 

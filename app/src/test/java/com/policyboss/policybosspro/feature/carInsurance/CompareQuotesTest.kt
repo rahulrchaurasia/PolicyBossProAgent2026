@@ -202,6 +202,8 @@ class CompareQuotesTest {
         assertEquals(listOf("N/A", "N/A", "₹25"), mapped3.tpSection.rows[5].values)
         assertEquals(listOf("N/A", "N/A", "₹100"), mapped3.tpSection.rows[6].values)
 
+        assertEquals(listOf("N/A", "N/A", "₹100"), mapped3.tpSection.rows[2].values)
+
         // Addon rows follow exact Card Quote sequence and include N/A for selected unpriced items
         val addonSection = mapped3.addonSection!!
         assertEquals(
@@ -211,6 +213,7 @@ class CompareQuotesTest {
         assertEquals("As per policy wording", addonSection.rows[0].inlineLabel)
         assertEquals(listOf("N/A", "₹100", "₹15"), addonSection.rows[1].values)
         assertEquals(listOf("N/A", "N/A", "N/A"), addonSection.rows[3].values)
+        assertEquals(listOf("₹4,203", "₹4,610"), addonSection.totals.take(2))
 
         // GST row
         assertEquals("Service Tax/GST (D)", mapped3.gstRow.label)

@@ -3,6 +3,7 @@ package com.policyboss.policybosspro.feature.common
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.net.Uri
+import android.view.ViewGroup
 import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -36,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -55,15 +57,24 @@ fun CommonWebViewScreen(
     title: String,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
-    bottomBar: @Composable () -> Unit = {}
+    bottomBar: @Composable () -> Unit = {},
+    /** Replaces both back buttons; without it Back first goes back inside the website. */
+    onBackClick: (() -> Unit)? = null,
+    /** Called before a page opens; true keeps the website from opening it. */
+    onPageOpening: (url: String) -> Boolean = { false },
+    /** Lets the website start its camera preview and video by itself. */
+    autoplayMedia: Boolean = false
 ) {
+    val currentOnPageOpening by rememberUpdatedState(onPageOpening)
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var progress by remember { mutableFloatStateOf(0f) }
     var isLoading by remember { mutableStateOf(true) }
     val uploads = rememberWebViewUploads()
 
     BackHandler {
-        if (webViewRef?.canGoBack() == true) {
+        if (onBackClick != null) {
+            onBackClick()
+        } else if (webViewRef?.canGoBack() == true) {
             webViewRef?.goBack()
         } else {
             onNavigateBack()
@@ -88,7 +99,7 @@ fun CommonWebViewScreen(
                     },
                     navigationIcon = {
                         AppBackButton(
-                            onClick = onNavigateBack,
+                            onClick = onBackClick ?: onNavigateBack,
                             tint = AppColors.TextPrimary
                         )
                     },
@@ -127,10 +138,16 @@ fun CommonWebViewScreen(
             AndroidView(
                 factory = { context ->
                     WebView(context).apply {
+                        // Without a full size the page is told its height is 0, and the KYC page then turns itself sideways
+                        layoutParams = ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.loadWithOverviewMode = true
                         settings.useWideViewPort = true
+                        if (autoplayMedia) settings.mediaPlaybackRequiresUserGesture = false
                         webViewClient = object : WebViewClient() {
                             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                                 super.onPageStarted(view, url, favicon)
@@ -146,7 +163,8 @@ fun CommonWebViewScreen(
                                 view: WebView?,
                                 request: WebResourceRequest?
                             ): Boolean {
-                                return false
+                                if (request?.isForMainFrame != true) return false
+                                return currentOnPageOpening(request.url.toString())
                             }
                         }
                         webChromeClient = object : WebChromeClient() {
@@ -181,7 +199,13 @@ fun CommonWebViewScreen(
                         webViewRef = this
                     }
                 },
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
+                // Also turns off a camera or microphone the website still has on
+                onRelease = { webView ->
+                    webViewRef = null
+                    webView.stopLoading()
+                    webView.destroy()
+                }
             )
         }
     }

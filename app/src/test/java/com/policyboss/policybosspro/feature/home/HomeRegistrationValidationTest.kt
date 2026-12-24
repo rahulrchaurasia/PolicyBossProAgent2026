@@ -276,7 +276,7 @@ class HomeRegistrationValidationTest {
     }
 
     @Test
-    fun `valid TW registration does not navigate to Car Insurance`() = runTest {
+    fun `valid TW registration opens Bike Insurance, not Car Insurance`() = runTest {
         val vm = createViewModel()
         val events = mutableListOf<HomeUiEvent>()
         val job = launch { vm.uiEvent.collect { events.add(it) } }
@@ -287,14 +287,14 @@ class HomeRegistrationValidationTest {
         advanceUntilIdle()
 
         assertFalse(events.any { it is HomeUiEvent.NavigateToCarQuotes })
-        assertTrue(events.any { it is HomeUiEvent.ShowSnackbar && it.message.contains("Two-wheeler") })
+        assertTrue(HomeUiEvent.NavigateToBikeQuotes("MH02AB1234") in events)
         assertNull(vm.uiState.value.registrationError)
 
         job.cancel()
     }
 
     @Test
-    fun `CV registration preserves existing behavior and does not navigate to Car Insurance`() = runTest {
+    fun `CV registration opens CV Insurance, not Car Insurance`() = runTest {
         val vm = createViewModel()
         val events = mutableListOf<HomeUiEvent>()
         val job = launch { vm.uiEvent.collect { events.add(it) } }
@@ -305,7 +305,7 @@ class HomeRegistrationValidationTest {
         advanceUntilIdle()
 
         assertFalse(events.any { it is HomeUiEvent.NavigateToCarQuotes })
-        assertTrue(events.any { it is HomeUiEvent.ShowSnackbar && it.message.contains("Fetching quotes for MH12Q1234 (CV)") })
+        assertTrue(HomeUiEvent.NavigateToCvQuotes("MH12Q1234") in events)
         assertNull(vm.uiState.value.registrationError)
 
         job.cancel()

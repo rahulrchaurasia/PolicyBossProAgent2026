@@ -29,7 +29,7 @@ fun PospEducationScreen(
         title = step.title,
         subtitle = step.subtitle,
         fileUri = state.fileUri,
-        primaryText = "Submit",
+        primaryText = if (state.isSaved) "Continue" else "Submit",
         onPickClick = { onAction(PospDocsAction.OnPickFileClick(PospField.EDUCATION_FILE)) },
         onPrimaryClick = { onAction(PospDocsAction.OnPrimaryClick) },
         onBackClick = { onAction(PospDocsAction.OnBackClick) },
@@ -42,7 +42,12 @@ fun PospEducationScreen(
         ),
         fileError = state.errors[PospField.EDUCATION_FILE],
         notice = state.notice,
-        isLoading = state.isLoading
+        isLoading = state.isLoading,
+        docUrl = state.previewUrl,
+        isLocked = state.isSaved,
+        note = "POSP must be at least 10th pass.",
+        onDownloadDoc = { onAction(PospDocsAction.OnDownloadDocClick) },
+        onRemoveDoc = { onAction(PospDocsAction.OnRemoveDocClick) },
     ) {
         Spacer(modifier = Modifier.height(16.dp))
         PospDropdown(
@@ -51,7 +56,9 @@ fun PospEducationScreen(
             selected = state.qualification,
             optionLabel = { it.label },
             onSelected = { onAction(PospDocsAction.OnQualificationSelected(it)) },
-            placeholder = "Select qualification",
+            // Saved, but its value couldn't be loaded
+            placeholder = if (state.isSaved) "Saved" else "Select qualification",
+            enabled = !state.isSaved,
             error = state.errors[PospField.QUALIFICATION]
         )
     }
@@ -75,6 +82,17 @@ private fun PospEducationFilledPreview() {
 @Composable
 private fun PospEducationLoadingPreview() {
     PolicyBossTheme { PospEducationScreen(PospEducationState("preview.pdf", PospQualification.TENTH, isLoading = true), {}) }
+}
+
+@Preview(name = "Saved", widthDp = 375, heightDp = 812)
+@Composable
+private fun PospEducationSavedPreview() {
+    PolicyBossTheme {
+        val url = "https://example.com/preview.jpg"
+        PospEducationScreen(
+            PospEducationState(qualification = PospQualification.TENTH, docUrl = url, previewUrl = url, isSaved = true), {}
+        )
+    }
 }
 
 @Preview(name = "Errors", widthDp = 375, heightDp = 900)

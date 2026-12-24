@@ -1,5 +1,11 @@
 package com.policyboss.policybosspro.feature.pospDocs.ui.components
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import com.policyboss.policybosspro.ui.theme.AppColors
+import com.policyboss.policybosspro.ui.theme.bodyMediumNormal
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -37,6 +43,14 @@ fun PospSingleDocumentUploadScreen(
     isPrimaryEnabled: Boolean = true,
     isLoading: Boolean = false,
     onPreviousClick: (() -> Unit)? = null,
+    /** When set, the document is already on the server: show Download / Remove for it. */
+    docUrl: String = "",
+    /** The saved document can't be replaced or edited until it is removed. */
+    isLocked: Boolean = false,
+    /** A requirement that always stays on screen. */
+    note: String? = null,
+    onDownloadDoc: () -> Unit = {},
+    onRemoveDoc: () -> Unit = {},
     extraContent: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     PospStepScaffold(
@@ -52,18 +66,48 @@ fun PospSingleDocumentUploadScreen(
         onPreviousClick = onPreviousClick,
         belowCard = notice?.let { { PospNoticeBanner(it) } }
     ) {
+        if (note != null) {
+            Text(
+                text = "Note: $note",
+                style = MaterialTheme.typography.bodyMediumNormal,
+                color = AppColors.TextSecondary,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+        val hasPreview = fileUri != null || docUrl.isNotBlank()
         PospUploadBox(
             fileUri = fileUri,
             onPickClick = onPickClick,
             iconRes = iconRes,
             emptyText = emptyText,
             description = title,
-            height = if (isPortrait && fileUri != null) 230.dp else 190.dp,
+            height = if (isPortrait && hasPreview) 230.dp else 190.dp,
             isPortrait = isPortrait,
-            error = fileError
+            error = fileError,
+            existingDocUrl = docUrl,
+            isLocked = isLocked,
         )
+        // Show Download / Remove only for the document already on the server, not a just-picked file.
+        if (docUrl.isNotBlank() && fileUri == null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            PospUploadedFileActions(
+                fileName = title,
+                onDownload = onDownloadDoc,
+                onRemove = onRemoveDoc,
+                enabled = !isLoading,
+            )
+            if (isLocked) {
+                Text(
+                    text = "To change this, remove it first.",
+                    style = MaterialTheme.typography.bodyMediumNormal,
+                    color = AppColors.TextSecondary,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        }
         extraContent?.invoke(this)
-        if (fileUri == null && infoTitle != null) {
+        if (!hasPreview && infoTitle != null) {
             Spacer(modifier = Modifier.height(16.dp))
             PospIrdaiInfoBox(title = infoTitle, items = infoItems)
         }

@@ -57,13 +57,16 @@ fun PremiumBreakupSection(
     breakupDetails: PolicyBreakupDetails,
     modifier: Modifier = Modifier
 ) {
-    // Track expanded state for accordions (collapsed for Base Cover when OD is N/A)
+    // Track expanded state for accordions (Section I, II, III, IV order)
     val expandedStates = remember(breakupDetails.baseCoverGroup?.totalAmountDisplayOverride) {
         mutableStateMapOf(
-            "base_cover" to (breakupDetails.baseCoverGroup?.totalAmountDisplayOverride == null),
             "third_party" to true,
+            "section_ii" to true,
+            "section_iii" to false,
+            "base_cover" to (breakupDetails.baseCoverGroup?.totalAmountDisplayOverride == null),
             "bundle" to true,
-            "addons" to false
+            "addons" to false,
+            "taxes" to false
         )
     }
 
@@ -80,12 +83,58 @@ fun PremiumBreakupSection(
             color = AppColors.TextPrimary
         )
 
+        Spacer(modifier = Modifier.height(2.dp))
+
+        val noticeSubtitle = buildString {
+            append("Illustrative premium breakup · Not an insurer quotation")
+            breakupDetails.pricingNoticeSuffix?.takeIf { it.isNotBlank() }?.let {
+                append(" · ")
+                append(it)
+            }
+        }
+        Text(
+            text = noticeSubtitle,
+            fontSize = 12.sp,
+            color = AppColors.TextSecondary
+        )
+
         Spacer(modifier = Modifier.height(14.dp))
 
-        // ==========================================
-        // 2. Base Cover Group
-        // ==========================================
-        // Absent for TP-only (no own-damage cover)
+        // Section I: Liability to Third Parties
+        BreakupAccordionGroup(
+            group = breakupDetails.thirdPartyGroup,
+            isExpanded = expandedStates["third_party"] == true,
+            onToggleExpand = {
+                expandedStates["third_party"] = !(expandedStates["third_party"] ?: false)
+            }
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Section II: Legal Liability to Occupants / Pillion Rider
+        breakupDetails.sectionIIGroup?.let { sectionII ->
+            BreakupAccordionGroup(
+                group = sectionII,
+                isExpanded = expandedStates["section_ii"] == true,
+                onToggleExpand = {
+                    expandedStates["section_ii"] = !(expandedStates["section_ii"] ?: false)
+                }
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
+        // Section III: Personal Accident Cover
+        breakupDetails.sectionIIIGroup?.let { sectionIII ->
+            BreakupAccordionGroup(
+                group = sectionIII,
+                isExpanded = expandedStates["section_iii"] == true,
+                onToggleExpand = {
+                    expandedStates["section_iii"] = !(expandedStates["section_iii"] ?: false)
+                }
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
+        // Section IV: Loss of or Damage to the Vehicle Insured (OD + Add-ons)
         breakupDetails.baseCoverGroup?.let { baseCover ->
             BreakupAccordionGroup(
                 group = baseCover,
@@ -97,21 +146,7 @@ fun PremiumBreakupSection(
             Spacer(modifier = Modifier.height(12.dp))
         }
 
-        // ==========================================
-        // 3. Third Party Cover Group
-        // ==========================================
-        BreakupAccordionGroup(
-            group = breakupDetails.thirdPartyGroup,
-            isExpanded = expandedStates["third_party"] == true,
-            onToggleExpand = {
-                expandedStates["third_party"] = !(expandedStates["third_party"] ?: false)
-            }
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // ==========================================
-        // 4. Bundle Details Group
-        // ==========================================
+        // Bundle Details Group (if present)
         breakupDetails.bundleGroup?.let { bundle ->
             BreakupAccordionGroup(
                 group = bundle,
@@ -123,10 +158,7 @@ fun PremiumBreakupSection(
             Spacer(modifier = Modifier.height(12.dp))
         }
 
-        // ==========================================
-        // 5. Addons Group
-        // ==========================================
-        // Absent for TP-only (no add-ons)
+        // Separate Addons Group (legacy/sample fallback if non-null)
         breakupDetails.addonGroup?.let { addons ->
             BreakupAccordionGroup(
                 group = addons,
@@ -138,44 +170,85 @@ fun PremiumBreakupSection(
             Spacer(modifier = Modifier.height(12.dp))
         }
 
-        // ==========================================
-        // 6. Taxes Group Card
-        // ==========================================
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            color = Color.White,
-            border = BorderStroke(1.dp, AppColors.Slate200),
-            shadowElevation = 2.dp
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp)
+        // Net Insurance Premium (Excl. GST)
+        breakupDetails.netInsurancePremium?.let { netPremium ->
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = AppColors.Slate50,
+                border = BorderStroke(1.dp, AppColors.Slate200),
+                shadowElevation = 1.dp
             ) {
-                Text(
-                    text = breakupDetails.taxesGroup.categoryCaption,
-                    fontSize = 12.sp,
-                    color = AppColors.TextSecondary
-                )
-                Spacer(modifier = Modifier.height(4.dp))
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = breakupDetails.taxesGroup.title,
-                        fontSize = 14.5.sp,
+                        text = "Net Insurance Premium (Excl. GST)",
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = AppColors.TextPrimary
                     )
                     Text(
-                        text = breakupDetails.taxesGroup.formattedTotalAmount,
+                        text = "₹${MotorQuote.formatIndianCurrency(netPremium)}",
                         fontSize = 14.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.TextPrimary
                     )
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
+        // Taxes Group Card
+        if (breakupDetails.taxesGroup.isExpandable && breakupDetails.taxesGroup.items.isNotEmpty()) {
+            BreakupAccordionGroup(
+                group = breakupDetails.taxesGroup,
+                isExpanded = expandedStates["taxes"] == true,
+                onToggleExpand = {
+                    expandedStates["taxes"] = !(expandedStates["taxes"] ?: false)
+                }
+            )
+        } else {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = Color.White,
+                border = BorderStroke(1.dp, AppColors.Slate200),
+                shadowElevation = 2.dp
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                ) {
+                    Text(
+                        text = breakupDetails.taxesGroup.categoryCaption,
+                        fontSize = 12.sp,
+                        color = AppColors.TextSecondary
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = breakupDetails.taxesGroup.title,
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = AppColors.TextPrimary
+                        )
+                        Text(
+                            text = breakupDetails.taxesGroup.formattedTotalAmount,
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AppColors.TextPrimary
+                        )
+                    }
                 }
             }
         }

@@ -111,17 +111,17 @@ class BuffetPricingTest {
         assertEquals("https://example.test/407", quote.buyNowUrl)
         assertEquals("ARN-4", quote.id)
         assertEquals(emptyList<Any>(), quote.extras())
-        val addons = quote.details(*selected).addonGroup!!
+        val addons = quote.details(*selected)
         // Plan_Addon_Premium 4753.62, not the rounded rows (4755) or Addon_List
-        assertEquals(4754, addons.totalAmount)
+        assertEquals(4754, addons.addOnTotal)
         assertEquals(
             listOf(
                 "Zero Depreciation" to "₹1,585",
-                "RoadSide Assistance" to "N/A",
+                "Roadside Assistance" to "N/A",
                 "Engine Protection" to "₹1,585",
                 "Consumables" to "₹1,585"
             ),
-            addons.items.map { it.label to it.formattedAmount }
+            addons.addOnItems.map { it.label to it.formattedAmount }
         )
         // The card reads its rows from addonPrices
         assertEquals(setOf(zeroDep, engine, consumables), quote.addonPrices.keys)
@@ -145,7 +145,7 @@ class BuffetPricingTest {
         val quote = price(future, key)
         check(quote, arrayOf(key), "Basic", 9713, 1748, 11462)
         assertEquals(emptyList<Any>(), quote.extras())
-        assertEquals(listOf("Key Cover" to "N/A"), quote.details(key).addonGroup!!.items.map { it.label to it.formattedAmount })
+        assertEquals(listOf("Key Cover" to "N/A"), quote.details(key).addOnItems.map { it.label to it.formattedAmount })
     }
 
     @Test
@@ -156,11 +156,11 @@ class BuffetPricingTest {
             listOf("Key Cover" to 100, "Loss of Personal Belonging" to 500, "Zero Depreciation" to 5081),
             quote.extras()
         )
-        val addons = quote.details(road, consumables).addonGroup!!
-        assertEquals(8199, addons.totalAmount)
+        val addons = quote.details(road, consumables)
+        assertEquals(8199, addons.addOnTotal)
         assertEquals(
-            listOf("RoadSide Assistance", "Consumables", "Key Cover", "Loss of Personal Belonging", "Zero Depreciation"),
-            addons.items.map { it.label }
+            listOf("Roadside Assistance", "Consumables", "Key Cover", "Loss of Personal Belonging", "Zero Depreciation"),
+            addons.addOnItems.map { it.label }
         )
     }
 
@@ -172,14 +172,14 @@ class BuffetPricingTest {
         assertEquals(listOf("Key Cover" to 87), quote.extras())
         assertEquals(
             listOf("N/A", "N/A", "N/A", "N/A", "₹87"),
-            quote.details(*selected).addonGroup!!.items.map { it.formattedAmount }
+            quote.details(*selected).addOnItems.map { it.formattedAmount }
         )
     }
 
     @Test
-    fun `missing plan values fall back to the insurer price and the add-on sum`() {
+    fun `missing plan price falls back to the insurer price and a missing add-on premium adds nothing`() {
         val quote = price(row(plan(1, "Gold", null, zeroDep to 1000, full = null)), zeroDep)
-        assertEquals(10713, quote.finalPremium)
+        assertEquals(9713, quote.finalPremium)
         assertEquals("Gold", quote.planName)
     }
 

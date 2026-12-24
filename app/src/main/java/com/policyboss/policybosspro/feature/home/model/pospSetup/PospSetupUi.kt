@@ -40,7 +40,7 @@ data class PospSetupUi(
 data class PospSetupStep(
     val type: PospSetupStepType,
     val status: PospSetupStepStatus = PospSetupStepStatus.NOT_STARTED,
-    /** Overrides the chip text, e.g. "Exam unlocks in 3 days" from the server. */
+    /** Overrides the chip text, e.g. "12 of 30 hrs done" from the server. */
     val note: String? = null,
 )
 

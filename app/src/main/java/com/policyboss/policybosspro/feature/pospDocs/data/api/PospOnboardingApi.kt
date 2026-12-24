@@ -23,9 +23,19 @@ interface PospOnboardingApi {
     @GET("${ONBOARDING}get_posp_doc_log_details")
     suspend fun getDocumentStatuses(@Query("User_Id") ssId: String): Response<JsonElement>
 
-    /** What the user saved earlier. GET https://api.policyboss.com:5443/onboarding/get_posp_doc_details?User_Id={ssid} */
-    @GET("${ONBOARDING}get_posp_doc_details")
-    suspend fun getSavedDetails(@Query("User_Id") ssId: String): Response<JsonElement>
+    /**
+     * What the user saved earlier, in `POSP_USER`. GET https://horizon.policyboss.com:5443/posps/dsas/view/{ssid}
+     * The website's get_user_status needs its login session, and get_posp_doc_details doesn't have these fields.
+     */
+    @GET("${NetworkConstants.BASE_URL}posps/dsas/view/{ssid}")
+    suspend fun getSavedDetails(@Path("ssid") ssId: String): Response<JsonElement>
+
+    /** Removes one uploaded document. GET https://api.policyboss.com:5443/onboarding/remove_documents?User_Id={ssid}&Doc_Type={type} */
+    @GET("${ONBOARDING}remove_documents")
+    suspend fun removeDocument(
+        @Query("User_Id") ssId: String,
+        @Query("Doc_Type") docType: String,
+    ): Response<JsonElement>
 
     /** GET https://api.policyboss.com:5443/generateOTP/{mobile}/{email}/EduApp/515/EduApp */
     @GET("${HOST}generateOTP/{mobile}/{email}/EduApp/515/EduApp")
@@ -90,6 +100,26 @@ interface PospOnboardingApi {
     @FormUrlEncoded
     @POST("${ONBOARDING}update_posp_user_test")
     suspend fun updateProfile(@FieldMap fields: Map<String, String>): Response<JsonElement>
+
+    /** KYC result and training. GET https://api.policyboss.com:5443/onboarding/get_posp_user_status?Ss_Id={ssid} */
+    @GET("${ONBOARDING}get_posp_user_status")
+    suspend fun getUserStatus(@Query("Ss_Id") ssId: String): Response<JsonElement>
+
+    /** Starts the 30-hour training. GET https://api.policyboss.com:5443/onboarding/start_training_call?ss_id={ssid} */
+    @GET("${ONBOARDING}start_training_call")
+    suspend fun startTraining(@Query("ss_id") ssId: String): Response<JsonElement>
+
+    /** Final submit OTP. GET https://api.policyboss.com:5443/generateOTP_New/{mobile}/DOCUMENT-UPLOAD/0/0/{email} */
+    @GET("${HOST}generateOTP_New/{mobile}/DOCUMENT-UPLOAD/0/0/{email}")
+    suspend fun generateFinalOtp(@Path("mobile") mobile: String, @Path("email") email: String): Response<JsonElement>
+
+    /** Final submit OTP check. GET https://api.policyboss.com:5443/verifyOTP_New/{otp}/{mobile}/0/{email}/DOCUMENT-UPLOAD */
+    @GET("${HOST}verifyOTP_New/{otp}/{mobile}/0/{email}/DOCUMENT-UPLOAD")
+    suspend fun verifyFinalOtp(@Path("otp") otp: String, @Path("mobile") mobile: String, @Path("email") email: String): Response<JsonElement>
+
+    /** Submit + email the appointment letter. GET https://api.policyboss.com:5443/onboarding/send_appointment_letter_mail?ss_id={ssid}&otp={otp} */
+    @GET("${ONBOARDING}send_appointment_letter_mail")
+    suspend fun sendAppointmentLetter(@Query("ss_id") ssId: String, @Query("otp") otp: String): Response<JsonElement>
 
     private companion object {
         const val HOST = NetworkConstants.QUOTE_API_BASE_URL

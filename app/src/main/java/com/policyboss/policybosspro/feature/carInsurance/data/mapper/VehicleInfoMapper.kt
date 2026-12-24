@@ -138,6 +138,8 @@ private fun VehicleInfoResponseDto.toPremiumData(mfgMonth: String, mfgYear: Stri
         manufactureDateApi = manufactureApiDate(fastlane?.manufacturingDateFormatted, mfgMonth, mfgYear),
         policyExpiryDateApi = VehicleDateFormatter.toApiDate(pypPolicyExpiryDate),
         previousPolicyNumber = pypPolicyNumber.orBlank(),
+        pucNumber = pucNumber.orBlank(),
+        pucExpiryDateApi = formatPucDate(pucExpiryDate),
         chassisNumber = chassisNumber.orBlank(),
         engineNumber = engineNumber.orBlank(),
         permanentPincode = permanentPincode.orBlank(),
@@ -183,6 +185,12 @@ fun VehicleInfoDomain.toNewCarUiState(baseState: NewCarUiState): NewCarUiState {
     val rtoOption = toRtoOption()
     val insurerOption = toInsurerOption()
     val entryMode = if (hasAllLockedFields) CarEntryMode.WITH_CAR_NUMBER else CarEntryMode.WITHOUT_CAR_NUMBER
+    // Web parity (motor-adv2.js): private cars less than 3 years old auto-select OD Only (1OD_0TP).
+    val autoPolicyType = if (isUnderThreeYearsOld(registrationDate, manufacturingYear)) {
+        com.policyboss.policybosspro.feature.carInsurance.model.PolicyType.OD_ONLY
+    } else {
+        baseState.policyType
+    }
 
     return baseState.copy(
         entryMode = entryMode,
@@ -191,6 +199,8 @@ fun VehicleInfoDomain.toNewCarUiState(baseState: NewCarUiState): NewCarUiState {
         } else {
             "Continue without car number"
         },
+        policyType = autoPolicyType,
+        selectedPolicyType = autoPolicyType.displayName,
         registrationNumber = registrationNumber,
         vahanData = vahanSummary,
         vahanDetails = vahanSummary,
@@ -528,6 +538,9 @@ object VehicleDateFormatter {
     /** Any supported input (`18/10/2011`, `18-Oct-2011`, ...) -> `2011-10-18`; blank if invalid. */
     fun toApiDate(raw: String?): String = format(raw, API_PATTERN)
 
+    /** Formats PUCC expiry date to `dd-MM-yyyy` to match the PolicyBoss web request. */
+    fun toPucDate(raw: String?): String = format(raw, "dd-MM-yyyy")
+
     private fun format(raw: String?, outputPattern: String): String {
         val value = raw?.trim().orEmpty()
         if (value.isBlank()) return ""
@@ -584,6 +597,20 @@ internal fun normalizeCubicCapacity(raw: String): String {
     val number = Regex("\\d+(\\.\\d+)?").find(raw)?.value ?: return ""
     val asDouble = number.toDoubleOrNull() ?: return ""
     return if (asDouble % 1.0 == 0.0) asDouble.toLong().toString() else number
+}
+
+internal fun formatPucDate(raw: String?): String = VehicleDateFormatter.toPucDate(raw)
+
+internal fun isUnderThreeYearsOld(
+    registrationDateDisplay: String,
+    manufacturingYear: String,
+    currentYear: Int = java.time.LocalDate.now().year
+): Boolean {
+    val regApi = VehicleDateFormatter.toApiDate(registrationDateDisplay)
+    val regYear = regApi.take(4).toIntOrNull()
+        ?: normalizeYear(manufacturingYear).toIntOrNull()
+        ?: return false
+    return (currentYear - regYear) < 3
 }
 
 private fun String?.orBlank(): String = this?.trim().orEmpty()

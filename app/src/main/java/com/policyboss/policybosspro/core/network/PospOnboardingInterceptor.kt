@@ -1,9 +1,12 @@
 package com.policyboss.policybosspro.core.network
 
+import com.policyboss.policybosspro.feature.pospDocs.data.api.PospOnboardingApi
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
+import okhttp3.Request
 import okhttp3.Response
+import retrofit2.Invocation
 import java.util.concurrent.TimeUnit
 
 private val POSP_HOST = NetworkConstants.QUOTE_API_BASE_URL.toHttpUrl().host
@@ -22,13 +25,17 @@ class PospOnboardingInterceptor(private val bodyLogger: Interceptor) : Intercept
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        if (!request.url.isPospOnboardingCall()) return bodyLogger.intercept(chain)
+        if (!request.url.isPospOnboardingCall() && !request.isFromPospApi()) return bodyLogger.intercept(chain)
         if (request.body?.contentType()?.type != "multipart") return chain.proceed(request)
         return chain
             .withWriteTimeout(UPLOAD_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .withReadTimeout(UPLOAD_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .proceed(request)
     }
+
+    /** The saved details come from another host, but carry the same private data. */
+    private fun Request.isFromPospApi() =
+        tag(Invocation::class.java)?.method()?.declaringClass == PospOnboardingApi::class.java
 
     private companion object {
         const val UPLOAD_TIMEOUT_SECONDS = 90

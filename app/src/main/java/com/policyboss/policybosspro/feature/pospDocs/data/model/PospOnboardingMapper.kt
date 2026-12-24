@@ -1,8 +1,13 @@
 package com.policyboss.policybosspro.feature.pospDocs.data.model
 
+import com.policyboss.policybosspro.core.network.NetworkConstants
+import com.policyboss.policybosspro.feature.pospDocs.model.PospAddressProof
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStatus
 import com.policyboss.policybosspro.feature.pospDocs.model.PospMaritalStatus
+import com.policyboss.policybosspro.feature.pospDocs.model.PospQualification
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStep
+import com.policyboss.policybosspro.feature.pospDocs.model.PospKycStatus
+import com.policyboss.policybosspro.feature.pospDocs.model.PospTraining
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -95,15 +100,33 @@ object PospOnboardingMapper {
                 status = it.text("Status"),
                 verifiedByApi = it.text("Verified_By_API"),
                 remark = it.text("Remark"),
-                hasFile = it.text("Doc_URL").isNotEmpty(),
+                docUrl = absoluteDocUrl(it.text("Doc_URL")),
             )
         }
 
-    /** Null when nothing is saved yet. TODO(test user): confirm this call returns all of these fields. */
+    /**
+     * `Doc_URL` comes back host-less (a path that contains `/onboarding/`). Rebase it onto the
+     * current onboarding host, exactly as the website does
+     * (`GetUrl() + '/onboarding/' + Doc_URL.split('/onboarding/')[1]`), so Coil and the downloader
+     * get a URL they can actually fetch.
+     */
+    private fun absoluteDocUrl(docUrl: String): String {
+        if (docUrl.isBlank()) return ""
+        val base = NetworkConstants.QUOTE_API_BASE_URL.trimEnd('/')
+        val marker = "/onboarding/"
+        return when {
+            docUrl.contains(marker) -> base + marker + docUrl.substringAfter(marker)
+            docUrl.startsWith("http", ignoreCase = true) -> docUrl
+            else -> "$base/${docUrl.trimStart('/')}"
+        }
+    }
+
+    /**
+     * Null when the reply has no user in it. TODO(test user): confirm that the marital status, sales
+     * experience and GST fields come back here once saved; they are absent before that.
+     */
     fun savedDetails(body: JsonElement): PospSavedDetails? {
-        if (!isSuccess(body)) return null
-        val data = body.at("data")
-        val user = (data as? JsonArray)?.firstOrNull() ?: data as? JsonObject ?: return null
+        val user = body.at("POSP_USER") as? JsonObject ?: return null
         return PospSavedDetails(
             userDob = toUiDate(user.text("DOB_On_PAN")),
             hasNominee = user.text("Nominee_Relationship") !in NOT_SELECTED,
@@ -116,8 +139,26 @@ object PospOnboardingMapper {
             line2 = user.text("Present_Add2"),
             line3 = user.text("Present_Add3"),
             pincode = user.text("Present_Pincode"),
+            qualification = PospQualification.entries.firstOrNull { it.code.toString() == user.text("Education") },
+            pan = user.known("Pan_No").uppercase(),
+            bank = PospSavedBank(
+                accountNumber = user.known("Bank_Account_No"),
+                ifsc = user.known("Ifsc_Code").uppercase(),
+                bankName = user.known("Bank_Name"),
+                branch = user.known("Bank_Branch"),
+            ),
+            training = training(user),
+            city = user.known("Present_City"),
+            state = user.known("Present_State"),
+            // The server keeps the code; the name is what the address save sends
+            addressProof = user.text("Address_Proof_Type").let { type ->
+                PospAddressProof.entries.firstOrNull { it.code.toString() == type || it.apiName == type }
+            },
+            hasAppointmentLetter = user.text("Is_Appointment_Letter_Generated") == "Yes",
         )
     }
+
+    private fun JsonElement.known(key: String) = text(key).takeUnless { it in NOT_SELECTED }.orEmpty()
 
     private val NOT_SELECTED = setOf("", "Select", "NA")
 
@@ -125,6 +166,41 @@ object PospOnboardingMapper {
         "Yes" -> true
         "No" -> false
         else -> null
+    }
+
+    // ---- training ----------------------------------------------------------------------------
+
+    /** From get_posp_user_status, which has the same training fields as `POSP_USER`. */
+    fun trainingStatus(body: JsonElement): PospTraining = training(body.at("data"))
+
+    /** The rules of the website's training page (posp-training-dashboard). */
+    private fun training(user: JsonElement?): PospTraining {
+        val isCompleted = user.text("Training_Status") == "Completed"
+        return PospTraining(
+            isStarted = isCompleted || user.text("Training_Start_Date").isNotEmpty(),
+            isCompleted = isCompleted,
+            // "12:30:00" -> 12
+            completedHours = (user.text("Completed_Hours").substringBefore(':').toIntOrNull() ?: 0)
+                .coerceIn(0, PospTraining.TOTAL_HOURS),
+            isPanAtIib = user.text("POSP_UploadingDateAtIIB").isNotEmpty(),
+            isExamPassed = user.text("Exam_Status") == "Completed",
+        )
+    }
+
+    // ---- KYC ---------------------------------------------------------------------------------
+
+    fun kycStatus(body: JsonElement): PospKycStatus {
+        val user = body.at("data")
+        return when {
+            user.text("Is_KYC_Rejected").equals("Yes", ignoreCase = true) -> PospKycStatus.REJECTED
+            else -> when (user.text("KYC_Status").uppercase()) {
+                "SUCCESS" -> PospKycStatus.DONE
+                "", "PENDING" -> PospKycStatus.NOT_DONE
+                "FAIL", "FAILED" -> PospKycStatus.FAILED
+                // TODO(backend): confirm what KYC_Status is while HyperVerge reviews it by hand
+                else -> PospKycStatus.IN_REVIEW
+            }
+        }
     }
 
     // ---- status ------------------------------------------------------------------------------
@@ -147,6 +223,25 @@ object PospOnboardingMapper {
     /** The document the API calls [docType]; the last entry wins, as on the website. */
     private fun List<PospDocumentRecord>.latest(docType: PospDocType) = lastOrNull { it.docType == docType.name }
 
+    /** The document a step uploads, or null for a step with no document (nominee). Shared by status, remove and download. */
+    fun docTypeFor(step: PospDocStep): PospDocType? = when (step) {
+        PospDocStep.SELF_PHOTO -> PospDocType.PROFILE
+        PospDocStep.EDUCATION -> PospDocType.QUALIFICATION
+        PospDocStep.PAN -> PospDocType.PAN
+        PospDocStep.ADDRESS -> PospDocType.ADDRESS_PROOF
+        PospDocStep.BANK -> PospDocType.POSP_ACC_DOC
+        PospDocStep.NOMINEE -> null
+        PospDocStep.OTHER_DETAILS -> PospDocType.GST_CERTIFICATE
+    }
+
+    /** The uploaded file's URL for a step, "" when there is none. For the address, the front proof. */
+    fun stepDocUrl(step: PospDocStep, records: List<PospDocumentRecord>): String =
+        docTypeFor(step)?.let { records.latest(it)?.docUrl }.orEmpty()
+
+    /** The back of a Voter ID, "" when there is none. */
+    fun stepBackDocUrl(step: PospDocStep, records: List<PospDocumentRecord>): String =
+        if (step == PospDocStep.ADDRESS) records.latest(PospDocType.ADDRESS_PROOF_BACK)?.docUrl.orEmpty() else ""
+
     /**
      * Status and remark of one step, or null for steps without a document (nominee, other details).
      * A rejected GST certificate is the exception: it opens other details again.
@@ -154,15 +249,11 @@ object PospOnboardingMapper {
      */
     fun stepStatus(step: PospDocStep, records: List<PospDocumentRecord>): Pair<PospDocStatus, String?>? {
         val docType = when (step) {
-            PospDocStep.SELF_PHOTO -> PospDocType.PROFILE
-            PospDocStep.EDUCATION -> PospDocType.QUALIFICATION
-            PospDocStep.PAN -> PospDocType.PAN
-            PospDocStep.ADDRESS -> PospDocType.ADDRESS_PROOF
-            PospDocStep.BANK -> PospDocType.POSP_ACC_DOC
             PospDocStep.NOMINEE -> return null
             PospDocStep.OTHER_DETAILS -> return records.latest(PospDocType.GST_CERTIFICATE)
                 ?.takeIf { status(it) == PospDocStatus.REJECTED }
                 ?.let { PospDocStatus.REJECTED to it.remark.ifBlank { null } }
+            else -> docTypeFor(step)!!
         }
         val back = records.latest(PospDocType.ADDRESS_PROOF_BACK)
             ?.takeIf { step == PospDocStep.ADDRESS && status(it) == PospDocStatus.REJECTED }

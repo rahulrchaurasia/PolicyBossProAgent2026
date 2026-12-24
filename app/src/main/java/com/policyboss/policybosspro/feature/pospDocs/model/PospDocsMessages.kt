@@ -8,8 +8,8 @@ import com.policyboss.policybosspro.feature.pospDocs.data.model.PospResult
 object PospDocsMessages {
 
     const val CANNOT_OPEN_FILE = "We couldn't open this file. Choose another one."
-    const val KYC_COMING_SOON = "KYC is coming soon."
     const val ALREADY_SUBMITTED = "You've already submitted this document."
+    const val NOMINEE_FIRST = "Please add the nominee details first."
     const val CODE_SENT_AGAIN = "We've sent the code again."
 
     val PHOTO_NOT_VERIFIED = PospNotice(
@@ -20,14 +20,13 @@ object PospDocsMessages {
 
     val PAN_NOT_READ = PospNotice(
         title = "We couldn't read your PAN card",
-        message = "Type the number below, or retake the image.",
+        message = "Enter your PAN details, or retake the image.",
         isError = false,
     )
 
-    val PAN_ALREADY_REGISTERED = PospNotice(
-        title = "PAN already registered",
-        message = "Another account uses this PAN. Check the number, or contact support if it's yours.",
-    )
+    /** Shown under the PAN. Never says whose account it is. */
+    const val PAN_ALREADY_REGISTERED =
+        "This PAN is already registered with another account. Check the number or contact support."
 
     val PAN_NOT_VERIFIED = PospNotice(
         title = "PAN verification failed",
@@ -37,6 +36,13 @@ object PospDocsMessages {
     val CHEQUE_NOT_READ = PospNotice(
         title = "We couldn't read your cheque",
         message = "Type your account number and IFSC below, or retake the image.",
+        isError = false,
+    )
+
+    /** The account is not checked or saved yet, so this names the next button. */
+    val CHEQUE_READ = PospNotice(
+        title = "We've read your cheque",
+        message = "Check these details with your cheque, then tap Fetch account details.",
         isError = false,
     )
 
@@ -77,6 +83,7 @@ object PospDocsMessages {
         PospRejection.NOT_READABLE -> "We couldn't read this document. Use a clearer photo."
         PospRejection.PAN_ALREADY_REGISTERED -> "This PAN is already registered."
         PospRejection.NOT_VERIFIED -> "We couldn't verify these details. Check them and try again."
+        PospRejection.NOT_REMOVED -> "We couldn't remove this document. Please try again."
         PospRejection.BANK_NOT_FOUND -> "We couldn't find this bank. Check the IFSC."
         PospRejection.PINCODE_NOT_FOUND -> "We couldn't find this pincode."
         PospRejection.OTP_NOT_SENT -> "We couldn't send the code. Please try again."
@@ -84,6 +91,7 @@ object PospDocsMessages {
         PospRejection.NOT_SAVED -> "We couldn't save this. Please try again."
         PospRejection.DOC_LOG_MISSING ->
             "This account isn't set up for POSP document upload yet. Please complete POSP registration, or contact support."
+        PospRejection.TRAINING_NOT_STARTED -> "We couldn't start your training. Contact support."
         PospRejection.NOT_SIGNED_IN -> "We couldn't find your account details. Log in again."
     }
 }

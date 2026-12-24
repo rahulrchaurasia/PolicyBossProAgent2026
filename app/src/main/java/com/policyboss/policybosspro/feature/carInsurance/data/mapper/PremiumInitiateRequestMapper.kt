@@ -28,7 +28,8 @@ fun buildPremiumInitiateRequest(
     input: PremiumInitiateInput,
     ssId: String,
     appVersion: String,
-    today: LocalDate
+    today: LocalDate,
+    fbaId: String = ""
 ): PremiumInitiateRequest {
     val vehicle = input.vehicle
     val premium = vehicle.premiumData
@@ -36,10 +37,22 @@ fun buildPremiumInitiateRequest(
     val registrationNo = formatRegistrationNumber(vehicle.registrationNumber)
     val ccRange = vahanCcRange(premium.vahanCcSlab)
 
-    // The form field is pre-filled from Pyp_Policy_Expiry_Date and may have been edited
-    val expiryDate = VehicleDateFormatter.toApiDate(input.policyExpiryDate)
-    // Break-in: previous policy expiry is before today
-    val isBreakin = isPolicyExpired(expiryDate, today).yesNo()
+    // Web parity (motor-adv2.js): pass the raw expiry date without clamping multi-year TP dates.
+    // When Existing Policy = No, web sends today - 91 days, break-in = yes, claim = yes, NCB = 0, prev_insurer_id = 0.
+    val hasExistingPolicy = input.hasExistingPolicy
+    val rawExpiryDate = VehicleDateFormatter.toApiDate(input.policyExpiryDate)
+    val expiryDate = if (hasExistingPolicy) rawExpiryDate else today.minusDays(91).toString()
+    val isExpiredOver90Days = hasExistingPolicy && isPolicyExpiredOver90Days(expiryDate, today)
+    // Break-in: no existing policy, or previous policy expiry is before today
+    val isBreakin = (!hasExistingPolicy || isPolicyExpired(expiryDate, today)).yesNo()
+    val effectiveClaimExists = !hasExistingPolicy || isExpiredOver90Days || input.hasClaim
+    val effectiveNcb = if (!hasExistingPolicy || isExpiredOver90Days) {
+        "0"
+    } else {
+        input.ncbPercent.filter { it.isDigit() }.ifBlank { "0" }
+    }
+    val validPuc = isPucValid(premium.pucExpiryDateApi, today)
+    val includeVahanFields = premium.isFastlaneRegistration
 
     val isTpRequote = input.policyType == PolicyType.TP_ONLY && input.crn > 0L
 
@@ -59,13 +72,13 @@ fun buildPremiumInitiateRequest(
         vehicleManfDate = premium.manufactureDateApi
             .ifBlank { manufactureApiDate(null, vehicle.manufacturingMonth, vehicle.manufacturingYear) },
         policyExpiryDate = expiryDate,
-        prevInsurerId = input.previousInsurerId.toIntOrZero(),
+        prevInsurerId = if (hasExistingPolicy) input.previousInsurerId.toIntOrZero() else 0,
         vehicleRegistrationType = when (input.ownershipType) {
             OwnershipType.INDIVIDUAL -> "individual"
             OwnershipType.COMPANY -> "corporate"
         },
-        vehicleNcbCurrent = input.ncbPercent.filter { it.isDigit() }.ifBlank { "0" },
-        isClaimExists = input.hasClaim.yesNo(),
+        vehicleNcbCurrent = effectiveNcb,
+        isClaimExists = effectiveClaimExists.yesNo(),
         isPaOd = if (input.ownershipType == OwnershipType.COMPANY) NO else input.isPaOd.yesNo(),
         paOwnerDriverSi = if (input.crn == 0L) {
             1_500_000
@@ -75,7 +88,10 @@ fun buildPremiumInitiateRequest(
             input.paOwnerDriverSi
         },
         isLlpd = input.isLlpd.yesNo(),
+        isLlOccupants = input.isLlOccupants.yesNo(),
+        isPaOccupants = input.isPaOccupants.yesNo(),
         isAntitheftFit = input.isAntitheftFit.yesNo(),
+        isAaiMember = input.isAaiMember.yesNo(),
         isGarageBenefit = input.isGarageBenefit.yesNo(),
         payAsYouDrive = input.payAsYouDrive.yesNo(),
         odometerRed = input.odometerRed,
@@ -97,13 +113,15 @@ fun buildPremiumInitiateRequest(
         middleName = name.middle,
         lastName = name.last,
         ssId = ssId.toIntOrZero(),
+        fbaId = fbaId.toIntOrZero(),
         subFbaId = 0,
         appVersion = appVersion,
         vehicleInsuranceSubtype = input.policyType.apiSubtype,
         isBreakin = isBreakin,
-        // Expiry date is only filled when "Do you have existing policy?" is Yes
-        isPolicyExist = expiryDate.isNotBlank().yesNo(),
-        isTpPolicyExists = NO,
+        // Mirrors "Do you have existing policy?" (No sends expiry = today - 91 days)
+        isPolicyExist = (hasExistingPolicy && expiryDate.isNotBlank()).yesNo(),
+        isExternalBifuel = NO,
+        isTpPolicyExists = if (input.policyType == PolicyType.OD_ONLY) null else NO,
         isLlEmp = if (isTpRequote) NO else null,
         isRecommendedVehicle = if (isTpRequote) NO else null,
         pospErpId = if (isTpRequote) "" else null,
@@ -112,20 +130,26 @@ fun buildPremiumInitiateRequest(
         enginNumber = premium.engineNumber,
         isFastlaneManufacture = premium.isFastlaneManufacture.yesNo(),
         isFastlaneRegistration = premium.isFastlaneRegistration.yesNo(),
-        tpInsurerId = input.tpInsurerId,
+        puccNumber = if (validPuc) premium.pucNumber else "",
+        puccEndDate = if (validPuc) premium.pucExpiryDateApi else "",
+        tpInsurerId = if (input.policyType == PolicyType.OD_ONLY) {
+            input.tpInsurerId.toIntOrZero().takeIf { it > 0 }
+        } else {
+            null
+        },
         customerName = input.customerName.trim(),
         permanentPincode = premium.permanentPincode,
         previousPolicyNumber = premium.previousPolicyNumber,
         addonApplied = input.addonApplied.yesNo(),
         zdNoOfClaim = input.zdNoOfClaim,
         vehicleExpectedIdv = input.vehicleExpectedIdv,
-        vahanCcMin = ccRange.first,
-        vahanCcMax = ccRange.second,
-        vahanCcNormal = premium.vahanCubicCapacity.toIntOrZero(),
-        vahanCcSlab = premium.vahanCcSlab,
-        vahanSource = premium.vahanSource,
-        vahanFull = premium.vahanFull,
-        matchVehicleFull = premium.matchVehicleFull
+        vahanCcMin = if (includeVahanFields) ccRange.first else null,
+        vahanCcMax = if (includeVahanFields) ccRange.second else null,
+        vahanCcNormal = if (includeVahanFields) premium.vahanCubicCapacity.toIntOrZero() else null,
+        vahanCcSlab = if (includeVahanFields) premium.vahanCcSlab else null,
+        vahanSource = if (includeVahanFields) premium.vahanSource else null,
+        vahanFull = if (includeVahanFields) premium.vahanFull else null,
+        matchVehicleFull = if (includeVahanFields) premium.matchVehicleFull else null
     )
 }
 
@@ -156,18 +180,39 @@ fun formatRegistrationNumber(raw: String): String {
 
 /**
  * `vahan_cc_min` / `vahan_cc_max` for an IRDAI private-car TP slab:
- * `0_TO_1000` -> 600..1000, `1000_TO_1500` -> 1000..1500, `1500_ABOVE` -> 1500..0 (no upper bound).
+ * `0_TO_1000` -> 600..1000, `1000_TO_1500` -> 1000..1500, `1500_ABOVE` / `1500_TO_9999` -> 1500..null.
  * Any other `<min>_TO_<max>` slab is parsed as-is; unknown -> 0..0.
  */
-fun vahanCcRange(slab: String): Pair<Int, Int> {
+fun vahanCcRange(slab: String): Pair<Int, Int?> {
     val value = slab.trim().uppercase(Locale.ENGLISH)
     return when (value) {
         "0_TO_1000" -> 600 to 1000
         "1000_TO_1500" -> 1000 to 1500
-        "1500_ABOVE" -> 1500 to 0 // TODO confirm upper bound with backend
+        "1500_ABOVE", "1500_TO_9999" -> 1500 to null
         else -> Regex("^(\\d+)_TO_(\\d+)$").find(value)
             ?.let { it.groupValues[1].toInt() to it.groupValues[2].toInt() }
             ?: (0 to 0)
+    }
+}
+
+/** True when [expiryDateApi] (`yyyy-MM-dd`) is strictly more than 90 days before [today]; blank/invalid -> false. */
+fun isPolicyExpiredOver90Days(expiryDateApi: String, today: LocalDate): Boolean {
+    if (expiryDateApi.isBlank()) return false
+    return try {
+        LocalDate.parse(expiryDateApi).isBefore(today.minusDays(90))
+    } catch (_: DateTimeParseException) {
+        false
+    }
+}
+
+/** True when [pucExpiryDate] is valid and today or later; blank/expired/invalid -> false. */
+fun isPucValid(pucExpiryDate: String, today: LocalDate): Boolean {
+    val apiDate = VehicleDateFormatter.toApiDate(pucExpiryDate)
+    if (apiDate.isBlank()) return false
+    return try {
+        !LocalDate.parse(apiDate).isBefore(today)
+    } catch (_: DateTimeParseException) {
+        false
     }
 }
 

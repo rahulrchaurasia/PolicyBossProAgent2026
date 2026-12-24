@@ -106,6 +106,15 @@ class AppNavigator( val navController: NavController) {
         }
     }
 
+    fun popBackToNewBike() {
+        val poppedDirectly = navController.popBackStack<Dest.NewBikeInsurance>(inclusive = false)
+        if (!poppedDirectly) {
+            navController.navigate(Dest.NewBikeInsurance()) {
+                launchSingleTop = true
+            }
+        }
+    }
+
     // ─────────────────────────────────────
     // 4. AUTH & MAIN FLOWS
     // ─────────────────────────────────────

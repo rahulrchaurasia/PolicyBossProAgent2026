@@ -132,7 +132,7 @@ fun LiabilityCoversSection(
             // Group 2: Un-Named Passenger Cover (2x2 Radio Grid)
             // ==========================================
             Text(
-                text = "Un-Named Passenger Cover :",
+                text = "Personal Accident for Occupants :",
                 fontSize = 15.sp,
                 fontWeight = if (isSingleCategory) FontWeight.SemiBold else FontWeight.Medium,
                 color = AppColors.TextPrimary

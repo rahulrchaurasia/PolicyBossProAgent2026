@@ -114,6 +114,7 @@ dependencies {
 
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+    implementation(libs.image.cropper)
 
     // Network & Serialization
     implementation(libs.retrofit)

@@ -13,6 +13,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.policyboss.policybosspro.feature.bikeInsurance.component.BikeNoRegistrationBottomSheet
+import com.policyboss.policybosspro.feature.bikeInsurance.model.BikeEntryMode
+import com.policyboss.policybosspro.feature.cvInsurance.component.CvNoRegistrationBottomSheet
+import com.policyboss.policybosspro.feature.cvInsurance.model.CvEntryMode
 import com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode
 import com.policyboss.policybosspro.feature.home.component.home.bottomsheet.RenewPolicyBottomSheet
 import com.policyboss.policybosspro.feature.home.component.home.bottomsheet.SyncIncentiveBottomSheet
@@ -28,8 +32,12 @@ fun HomeRoute(
     contentPadding: PaddingValues,
     onNavigateToProfile: () -> Unit,
     onGetQuoteClick: (String) -> Unit,
+    onGetBikeQuoteClick: (String) -> Unit = {},
+    onGetCvQuoteClick: (String) -> Unit = {},
     onNavigateToMenu: () -> Unit,
     onNavigateToNewCar: (CarEntryMode) -> Unit = {},
+    onNavigateToNewBike: (BikeEntryMode) -> Unit = {},
+    onNavigateToNewCv: (CvEntryMode) -> Unit = {},
     onNavigateToSyncContact: () -> Unit = {},
     onNavigateToPospDocs: () -> Unit = {},
     onNavigateToWebView: (url: String, title: String) -> Unit = { _, _ -> },
@@ -49,6 +57,14 @@ fun HomeRoute(
             when (event) {
                 is HomeUiEvent.NavigateToCarQuotes -> {
                     onGetQuoteClick(event.registrationNumber)
+                }
+
+                is HomeUiEvent.NavigateToBikeQuotes -> {
+                    onGetBikeQuoteClick(event.registrationNumber)
+                }
+
+                is HomeUiEvent.NavigateToCvQuotes -> {
+                    onGetCvQuoteClick(event.registrationNumber)
                 }
 
                 is HomeUiEvent.NavigateToWebView -> {
@@ -168,15 +184,40 @@ fun HomeRoute(
 
     // No Registration Bottom Sheet
     if (uiState.showNoRegistrationBottomSheet) {
-        com.policyboss.policybosspro.feature.carInsurance.component.NoRegistrationBottomSheet(
-            onDismiss = {
-                viewModel.onAction(HomeAction.OnDismissNoRegistrationBottomSheet)
-            },
-            onOptionSelected = { entryMode ->
-                viewModel.onAction(HomeAction.OnDismissNoRegistrationBottomSheet)
-                onNavigateToNewCar(entryMode)
-            }
-        )
+        val tabUpper = uiState.selectedQuoteTab.uppercase()
+        val isBikeTab = tabUpper in setOf("TW", "TWO WHEELER", "TWO-WHEELER", "BIKE")
+        val isCvTab = tabUpper in setOf("CV", "COMMERCIAL VEHICLE")
+        if (isCvTab) {
+            CvNoRegistrationBottomSheet(
+                onDismiss = {
+                    viewModel.onAction(HomeAction.OnDismissNoRegistrationBottomSheet)
+                },
+                onOptionSelected = { entryMode ->
+                    viewModel.onAction(HomeAction.OnDismissNoRegistrationBottomSheet)
+                    onNavigateToNewCv(entryMode)
+                }
+            )
+        } else if (isBikeTab) {
+            BikeNoRegistrationBottomSheet(
+                onDismiss = {
+                    viewModel.onAction(HomeAction.OnDismissNoRegistrationBottomSheet)
+                },
+                onOptionSelected = { entryMode ->
+                    viewModel.onAction(HomeAction.OnDismissNoRegistrationBottomSheet)
+                    onNavigateToNewBike(entryMode)
+                }
+            )
+        } else {
+            com.policyboss.policybosspro.feature.carInsurance.component.NoRegistrationBottomSheet(
+                onDismiss = {
+                    viewModel.onAction(HomeAction.OnDismissNoRegistrationBottomSheet)
+                },
+                onOptionSelected = { entryMode ->
+                    viewModel.onAction(HomeAction.OnDismissNoRegistrationBottomSheet)
+                    onNavigateToNewCar(entryMode)
+                }
+            )
+        }
     }
 
     // Figma Sync Incentive Bottom Sheet

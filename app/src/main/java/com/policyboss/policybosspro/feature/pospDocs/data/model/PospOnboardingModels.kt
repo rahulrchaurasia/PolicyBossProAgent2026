@@ -5,6 +5,7 @@ import com.policyboss.policybosspro.feature.pospDocs.model.PospAddressProof
 import com.policyboss.policybosspro.feature.pospDocs.model.PospMaritalStatus
 import com.policyboss.policybosspro.feature.pospDocs.model.PospNomineeRelation
 import com.policyboss.policybosspro.feature.pospDocs.model.PospQualification
+import com.policyboss.policybosspro.feature.pospDocs.model.PospTraining
 import java.io.InputStream
 
 /** Every date in this file is dd/MM/yyyy, as shown to the user; the repository converts it for the API. */
@@ -25,6 +26,8 @@ enum class PospRejection {
     NOT_READABLE,
     PAN_ALREADY_REGISTERED,
     NOT_VERIFIED,
+    /** remove_documents did not confirm the delete. */
+    NOT_REMOVED,
     BANK_NOT_FOUND,
     PINCODE_NOT_FOUND,
     OTP_NOT_SENT,
@@ -35,6 +38,8 @@ enum class PospRejection {
      * the file to. Seen when the account was not set up for POSP document upload on the server.
      */
     DOC_LOG_MISSING,
+    /** The server would not start the training. */
+    TRAINING_NOT_STARTED,
     /** No SSID or mobile saved: nothing was sent. */
     NOT_SIGNED_IN,
 }
@@ -51,7 +56,7 @@ enum class PospDocType {
     PROFILE, QUALIFICATION, PAN, ADDRESS_PROOF, ADDRESS_PROOF_BACK, POSP_ACC_DOC, GST_CERTIFICATE,
 }
 
-/** [NA] for documents that no API checks (education, address proof, GST). */
+/** [NA] when the back office has to check it: education, address proof, GST, and a PAN typed by hand. */
 enum class PospVerifiedByApi(val value: String) { YES("Yes"), NO("No"), NA("NA") }
 
 /** One entry of the server's document log. */
@@ -60,8 +65,11 @@ data class PospDocumentRecord(
     val status: String,
     val verifiedByApi: String,
     val remark: String,
-    val hasFile: Boolean,
-)
+    /** The uploaded file's URL, "" when none. Used for download; [hasFile] is derived from it. */
+    val docUrl: String,
+) {
+    val hasFile: Boolean get() = docUrl.isNotEmpty()
+}
 
 // toString() hides personal data, so it can't reach a log or crash report by accident.
 
@@ -163,10 +171,26 @@ class PospSavedDetails(
     val line2: String,
     val line3: String,
     val pincode: String,
+    val qualification: PospQualification? = null,
+    val pan: String = "",
+    val bank: PospSavedBank = PospSavedBank(),
+    val training: PospTraining = PospTraining(),
+    /** The end of the documents part: comes after the agreement and its OTP. */
+    val hasAppointmentLetter: Boolean = false,
+    val city: String = "",
+    val state: String = "",
+    val addressProof: PospAddressProof? = null,
 ) {
     /** Steps 6 and 7 reached the server. */
     val isComplete: Boolean get() = hasNominee && maritalStatus != null && hasSalesExperience != null
 }
+
+class PospSavedBank(
+    val accountNumber: String = "",
+    val ifsc: String = "",
+    val bankName: String = "",
+    val branch: String = "",
+)
 
 /** Nominee and other details: saved together at the end of the flow. */
 class PospProfileDetails(

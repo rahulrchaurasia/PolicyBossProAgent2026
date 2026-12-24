@@ -2,6 +2,7 @@ package com.policyboss.policybosspro.ui.components.textfield
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
@@ -37,7 +38,8 @@ fun PanTextField(
     readOnly: Boolean = false,
     shape: Shape = RoundedCornerShape(16.dp),
     minHeight: Dp = 64.dp,
-    textStyle: TextStyle? = null
+    textStyle: TextStyle? = null,
+    containerColor: Color = Color.Transparent,
 ) {
 
     /*
@@ -128,6 +130,7 @@ fun PanTextField(
         placeholder = placeholder,
 
         trailingContent = trailingContent,
+        containerColor = containerColor,
 
         readOnly = readOnly,
 

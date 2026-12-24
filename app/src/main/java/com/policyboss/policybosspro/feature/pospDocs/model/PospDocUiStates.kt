@@ -51,6 +51,10 @@ data class PospSelfPhotoState(
     val isLoading: Boolean = false,
     val errors: PospErrors = emptyMap(),
     val notice: PospNotice? = null,
+    /** An already-uploaded file's URL (manage mode); "" when none. */
+    val docUrl: String = "",
+    /** [docUrl] as the screen shows it, always the latest upload. */
+    val previewUrl: String = "",
 )
 
 @Immutable
@@ -60,6 +64,12 @@ data class PospEducationState(
     val isLoading: Boolean = false,
     val errors: PospErrors = emptyMap(),
     val notice: PospNotice? = null,
+    /** An already-uploaded file's URL (manage mode); "" when none. */
+    val docUrl: String = "",
+    /** [docUrl] as the screen shows it, always the latest upload. */
+    val previewUrl: String = "",
+    /** The document is on the server, so nothing here can change until it is removed. */
+    val isSaved: Boolean = false,
 )
 
 @Immutable
@@ -75,6 +85,17 @@ data class PospPanState(
     val isLoading: Boolean = false,
     val errors: PospErrors = emptyMap(),
     val notice: PospNotice? = null,
+    /** The card couldn't be read or verified; show the manual PAN + DOB sheet, as on the website. */
+    val showManualEntry: Boolean = false,
+    val manualTitle: String = "",
+    /** Shown inside the sheet, which covers [notice]. */
+    val manualNotice: PospNotice? = null,
+    /** An already-uploaded file's URL (manage mode); "" when none. */
+    val docUrl: String = "",
+    /** [docUrl] as the screen shows it, always the latest upload. */
+    val previewUrl: String = "",
+    /** The document is on the server, so nothing here can change until it is removed. */
+    val isSaved: Boolean = false,
 ) {
     /** A changed number is no longer verified, and the details fetched for the old one go. */
     fun withPan(value: String): PospPanState =
@@ -106,6 +127,14 @@ data class PospAddressState(
     val isLoading: Boolean = false,
     val errors: PospErrors = emptyMap(),
     val notice: PospNotice? = null,
+    /** An already-uploaded proof's URL (manage mode); "" when none. The back is only for a Voter ID. */
+    val docUrl: String = "",
+    val backDocUrl: String = "",
+    /** The same files as the screen shows them, always the latest upload. */
+    val previewUrl: String = "",
+    val backPreviewUrl: String = "",
+    /** The address and its proof are on the server, so nothing here can change until the proof is removed. */
+    val isSaved: Boolean = false,
 ) {
     /** Only Voter ID has a back side, so any other proof drops it. */
     fun withProof(value: PospAddressProof): PospAddressState = copy(
@@ -125,6 +154,11 @@ data class PospAddressState(
             errors = errors - setOf(PospField.PINCODE, PospField.CITY, PospField.STATE),
         )
 
+    /** The proof is gone from the server; the address stays, to be corrected or sent again. */
+    fun withoutProof(): PospAddressState = PospAddressState(
+        line1 = line1, line2 = line2, line3 = line3, pincode = pincode, city = city, state = state,
+    )
+
     /** Submit stays off until the files the chosen proof needs are there. */
     val hasRequiredFiles: Boolean
         get() = proof != null && frontUri != null && (!proof.needsBackSide || backUri != null)
@@ -143,6 +177,12 @@ data class PospBankState(
     val isLoading: Boolean = false,
     val errors: PospErrors = emptyMap(),
     val notice: PospNotice? = null,
+    /** An already-uploaded file's URL (manage mode); "" when none. */
+    val docUrl: String = "",
+    /** [docUrl] as the screen shows it, always the latest upload. */
+    val previewUrl: String = "",
+    /** The document is on the server, so nothing here can change until it is removed. */
+    val isSaved: Boolean = false,
 ) {
     fun withAccountNumber(value: String): PospBankState =
         if (value == accountNumber) this else unverified().copy(accountNumber = value)
@@ -167,13 +207,15 @@ data class PospNomineeState(
     val relation: PospNomineeRelation? = null,
     val name: String = "",
     val dob: String = "",
+    /** The POSP's own date of birth, used only to bound the nominee's birthdate picker. */
+    val userDob: String = "",
     val errors: PospErrors = emptyMap(),
 ) {
     val needsDetails: Boolean get() = relation != null && relation != PospNomineeRelation.SELF
 
     /** As on the website, another relation means another person: name and date are cleared. */
     fun withRelation(value: PospNomineeRelation): PospNomineeState =
-        if (value == relation) this else PospNomineeState(relation = value)
+        if (value == relation) this else PospNomineeState(relation = value, userDob = userDob)
 }
 
 @Immutable

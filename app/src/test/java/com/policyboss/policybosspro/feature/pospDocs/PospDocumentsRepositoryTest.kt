@@ -7,6 +7,7 @@ import com.policyboss.policybosspro.core.repository.posp.PospDocumentsRepository
 import com.policyboss.policybosspro.core.repository.posp.PospUser
 import com.policyboss.policybosspro.feature.pospDocs.data.api.PospOnboardingApi
 import com.policyboss.policybosspro.feature.pospDocs.data.model.*
+import com.policyboss.policybosspro.feature.pospDocs.model.PospAddressProof
 import com.policyboss.policybosspro.feature.pospDocs.model.*
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -223,14 +224,19 @@ class PospDocumentsRepositoryTest {
     )
 
     @Test fun `saved details are read, and a reply without them is nothing saved`() = runTest {
-        val user = """{"DOB_On_PAN":"1990-02-01","Nominee_Relationship":"Self","Marital_Status":"Married","Is_Sale_Experience":"No","Is_GST_Registration":"Yes","GST_Registration_Number":"G1","POSP_Sources":"PARTNERPOS","Present_Pincode":400001}"""
-        listOf("[$user]", user).forEach { data ->
-            val d = answering("""{"Status":"Success","data":$data}""").getSavedDetails().data()!!
-            assertEquals(listOf("01/02/1990", true, false, true, "G1", true, "400001"), listOf(d.userDob, d.isComplete, d.hasSalesExperience, d.isGstRegistered, d.gstNumber, d.isPartnerPos, d.pincode))
-        }
-        assertEquals("https://api.policyboss.com:5443/onboarding/get_posp_doc_details?User_Id=101", sent.last().url)
-        assertEquals(false, answering("""{"Status":"Success","data":[{"Nominee_Relationship":"Select"}]}""").getSavedDetails().data()!!.isComplete)
-        listOf("""{"Status":"Success","data":[]}""", no).forEach { assertEquals(null, answering(it).getSavedDetails().data()) }
+        val user = """{"DOB_On_PAN":"1990-02-01","Nominee_Relationship":"Self","Marital_Status":"Married","Is_Sale_Experience":"No","Is_GST_Registration":"Yes","GST_Registration_Number":"G1","POSP_Sources":"PARTNERPOS","Present_Pincode":400001,"Education":3,"Pan_No":"abcpx1234z","Bank_Account_No":"12345","Ifsc_Code":"ABCD0123456","Bank_Name":"B","Bank_Branch":"Br","Present_City":"MUMBAI","Present_State":"MAHARASHTRA","Address_Proof_Type":"4"}"""
+        val d = answering("""{"status":"SUCCESS","POSP":{"Education":"2"},"POSP_USER":$user}""").getSavedDetails().data()!!
+        assertEquals(listOf("01/02/1990", true, false, true, "G1", true, "400001"), listOf(d.userDob, d.isComplete, d.hasSalesExperience, d.isGstRegistered, d.gstNumber, d.isPartnerPos, d.pincode))
+        assertEquals(listOf(PospQualification.TWELFTH, "ABCPX1234Z"), listOf(d.qualification, d.pan))
+        assertEquals(listOf("MUMBAI", "MAHARASHTRA", PospAddressProof.UTILITY_BILL), listOf(d.city, d.state, d.addressProof))
+        assertEquals(listOf("12345", "ABCD0123456", "B", "Br"), listOf(d.bank.accountNumber, d.bank.ifsc, d.bank.bankName, d.bank.branch))
+        assertEquals("https://horizon.policyboss.com:5443/posps/dsas/view/101", sent.last().url)
+        assertEquals("the reply holds bank details", "", log.toString())
+
+        val empty = answering("""{"POSP_USER":{"Nominee_Relationship":"Select","Education":"","Bank_Account_No":null,"Bank_Name":"NA"}}""").getSavedDetails().data()!!
+        assertEquals(false, empty.isComplete)
+        assertEquals(listOf(null, "", ""), listOf(empty.qualification, empty.bank.accountNumber, empty.bank.bankName))
+        listOf("""{"POSP_USER":null}""", "{}", no).forEach { assertEquals(null, answering(it).getSavedDetails().data()) }
     }
 
     @Test fun `a nominee that is saved already is not sent again`() = runTest {
@@ -257,6 +263,41 @@ class PospDocumentsRepositoryTest {
         r.saveProfileDetails(details(PospNomineeRelation.MOTHER, gst = true))
         val other = sent.single().form
         assertEquals(listOf("Mother", "Nom", "05-06-1960", "", "Yes"), listOf("Nominee_Relationship", "Nominee_Name", "Nominee_DOB_On_Pan", "Nominee_Pan", "Is_GST_Registration").map { other[it] })
+    }
+
+    @Test fun `kyc is logged as pending like the website, and its status is read`() = runTest {
+        answering(ok).logKycStarted()
+        assertEquals("https://api.policyboss.com:5443/onboarding/update_doc_log", sent.last().url)
+        assertEquals(mapOf("User_Id" to "101", "Verified_By_API" to "NA", "Uploaded_By_Ss_Id" to "101", "Doc_Type" to "KYC", "Status" to "Pending"), sent.last().form)
+        mapOf(
+            """"KYC_Status":"SUCCESS","Is_KYC_Rejected":"No"""" to PospKycStatus.DONE,
+            """"KYC_Status":"SUCCESS","Is_KYC_Rejected":"Yes"""" to PospKycStatus.REJECTED,
+            """"KYC_Status":"FAIL"""" to PospKycStatus.FAILED,
+            """"KYC_Status":"Pending"""" to PospKycStatus.NOT_DONE,
+            """"KYC_Status":null""" to PospKycStatus.NOT_DONE,
+            """"Pan_No":"x"""" to PospKycStatus.NOT_DONE,
+            """"KYC_Status":"manualReview"""" to PospKycStatus.IN_REVIEW,
+        ).forEach { (fields, status) ->
+            assertEquals(fields, PospResult.Success(status), answering("""{"Status":"Success","data":{$fields}}""").getKycStatus())
+        }
+        assertEquals("https://api.policyboss.com:5443/onboarding/get_posp_user_status?Ss_Id=101", sent.last().url)
+        assertTrue(answering(no).getKycStatus() is PospResult.Failed)
+    }
+
+    @Test fun `training is read the same from both servers, and started like the website`() = runTest {
+        mapOf(
+            """"Training_Status":"","Training_Start_Date":null,"Completed_Hours":null""" to PospTraining(),
+            """"Training_Status":"Started","Training_Start_Date":"2026-12-18T16:02:50.000Z","Completed_Hours":"12:30:00"""" to PospTraining(isStarted = true, completedHours = 12),
+            """"Training_Status":"Completed","Training_Start_Date":"2026-12-18T16:02:50.000Z","Completed_Hours":"30:00:00","Exam_Status":"","POSP_UploadingDateAtIIB":null""" to PospTraining(true, true, 30),
+            """"Training_Status":"Completed","Completed_Hours":"30:00:00","Exam_Status":"Completed","POSP_UploadingDateAtIIB":"2026-12-22T00:00:00.000Z"""" to PospTraining(true, true, 30, isPanAtIib = true, isExamPassed = true),
+        ).forEach { (fields, training) ->
+            assertEquals(PospResult.Success(training), answering("""{"Status":"Success","data":{$fields}}""").getTraining())
+            assertEquals(training, answering("""{"POSP_USER":{$fields}}""").getSavedDetails().data()!!.training)
+        }
+        assertEquals(PospResult.Success(Unit), answering("""{"Status":"SUCCESS"}""").startTraining())
+        assertEquals("GET", sent.last().method)
+        assertEquals("https://api.policyboss.com:5443/onboarding/start_training_call?ss_id=101", sent.last().url)
+        assertEquals(PospResult.Rejected(PospRejection.TRAINING_NOT_STARTED), answering("""{"Status":"FAIL"}""").startTraining())
     }
 
     @Test fun `failures get their own kind`() = runTest {

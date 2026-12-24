@@ -8,6 +8,24 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.navigation
 import com.policyboss.policybosspro.anim.NavigationAnimations
+import com.policyboss.policybosspro.feature.bikeInsurance.model.BikeAction
+import com.policyboss.policybosspro.feature.bikeInsurance.model.BikeEntryMode
+import com.policyboss.policybosspro.feature.bikeInsurance.ui.BikeFormRoute
+import com.policyboss.policybosspro.feature.bikeInsurance.ui.BikeQuoteLoadingRoute
+import com.policyboss.policybosspro.feature.bikeInsurance.ui.bikeCompare.BikeCompareQuotesRoute
+import com.policyboss.policybosspro.feature.bikeInsurance.ui.bikePolicyDetail.BikePolicyDetailRoute
+import com.policyboss.policybosspro.feature.bikeInsurance.ui.bikeQuoteFilter.BikeQuoteFilterRoute
+import com.policyboss.policybosspro.feature.bikeInsurance.ui.bikeQuoteResult.BikeQuoteResultsRoute
+import com.policyboss.policybosspro.feature.bikeInsurance.viewmodel.BikeViewModel
+import com.policyboss.policybosspro.feature.cvInsurance.model.CvAction
+import com.policyboss.policybosspro.feature.cvInsurance.model.CvEntryMode
+import com.policyboss.policybosspro.feature.cvInsurance.ui.CvFormRoute
+import com.policyboss.policybosspro.feature.cvInsurance.ui.CvQuoteLoadingRoute
+import com.policyboss.policybosspro.feature.cvInsurance.ui.cvCompare.CvCompareQuotesRoute
+import com.policyboss.policybosspro.feature.cvInsurance.ui.cvPolicyDetail.CvPolicyDetailRoute
+import com.policyboss.policybosspro.feature.cvInsurance.ui.cvQuoteFilter.CvQuoteFilterRoute
+import com.policyboss.policybosspro.feature.cvInsurance.ui.cvQuoteResult.CvQuoteResultsRoute
+import com.policyboss.policybosspro.feature.cvInsurance.viewmodel.CvViewModel
 import com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarAction
 import com.policyboss.policybosspro.feature.carInsurance.ui.NewCarRoute
@@ -70,11 +88,33 @@ fun NavGraphBuilder.homeGraph(
                         )
                     )
                 },
+                onGetBikeQuoteClick = { registrationNumber ->
+                    appNavigator.navigateTo(
+                        Dest.NewBikeInsurance(
+                            entryMode = BikeEntryMode.WITH_BIKE_NUMBER,
+                            bikeNumber = registrationNumber
+                        )
+                    )
+                },
+                onGetCvQuoteClick = { registrationNumber ->
+                    appNavigator.navigateTo(
+                        Dest.NewCvInsurance(
+                            entryMode = CvEntryMode.WITH_CV_NUMBER,
+                            cvNumber = registrationNumber
+                        )
+                    )
+                },
                 onNavigateToMenu = {
                     appNavigator.navigateTo(Dest.Menu)
                 },
                 onNavigateToNewCar = { entryMode ->
                     appNavigator.navigateTo(Dest.NewCarInsurance(entryMode = entryMode))
+                },
+                onNavigateToNewBike = { entryMode ->
+                    appNavigator.navigateTo(Dest.NewBikeInsurance(entryMode = entryMode))
+                },
+                onNavigateToNewCv = { entryMode ->
+                    appNavigator.navigateTo(Dest.NewCvInsurance(entryMode = entryMode))
                 },
                 onNavigateToSyncContact = {
                     appNavigator.navigateTo(Dest.SyncContact)
@@ -314,6 +354,372 @@ fun NavGraphBuilder.homeGraph(
                             title = "Proposal & Payment"
                         )
                     ) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable<Dest.NewBikeInsurance>(
+            enterTransition = { NavigationAnimations.slideInRight },
+            exitTransition = { NavigationAnimations.slideOutLeft },
+            popEnterTransition = { NavigationAnimations.slideInLeft },
+            popExitTransition = { NavigationAnimations.slideOutRight }
+        ) { backStackEntry ->
+            val route = backStackEntry.toRoute<Dest.NewBikeInsurance>()
+            val viewModel: BikeViewModel = hiltViewModel(backStackEntry)
+            BikeFormRoute(
+                entryMode = route.entryMode,
+                bikeNumber = route.bikeNumber,
+                viewModel = viewModel,
+                onNavigateBack = { appNavigator.navigateBack() },
+                onCloseToHome = { appNavigator.popBackToHome() },
+                onNavigateToQuoteLoading = {
+                    appNavigator.navigateTo(Dest.BikeQuoteLoading) { launchSingleTop = true }
+                },
+                onOpenWebView = { url, title ->
+                    appNavigator.navigateTo(Dest.CommonWebView(url = url, title = title))
+                }
+            )
+        }
+
+        composable<Dest.BikeQuoteLoading>(
+            enterTransition = { NavigationAnimations.fadeIn },
+            exitTransition = { NavigationAnimations.fadeOut },
+            popEnterTransition = { NavigationAnimations.fadeIn },
+            popExitTransition = { NavigationAnimations.fadeOut }
+        ) { backStackEntry ->
+            val ownerEntry = remember(backStackEntry) {
+                appNavigator.findBackStackEntryOrNull<Dest.NewBikeInsurance>() ?: backStackEntry
+            }
+            val viewModel: BikeViewModel = hiltViewModel(ownerEntry)
+            BikeQuoteLoadingRoute(
+                viewModel = viewModel,
+                onCloseLoading = { appNavigator.popBackToHome() },
+                onBackToForm = {
+                    if (appNavigator.findBackStackEntryOrNull<Dest.EditBikeDetails>() != null) {
+                        appNavigator.popBackToRoute(Dest.EditBikeDetails, inclusive = false)
+                    } else {
+                        appNavigator.popBackToNewBike()
+                    }
+                },
+                onNavigateToQuotes = { _, _ ->
+                    if (appNavigator.findBackStackEntryOrNull<Dest.BikeQuoteResults>() != null) {
+                        appNavigator.navigateTo(Dest.BikeQuoteResults) {
+                            popUpTo<Dest.BikeQuoteResults> { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    } else {
+                        appNavigator.navigateTo(Dest.BikeQuoteResults) {
+                            popUpTo<Dest.BikeQuoteLoading> { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                }
+            )
+        }
+
+        composable<Dest.BikeQuoteResults>(
+            enterTransition = { NavigationAnimations.slideInRight },
+            exitTransition = { NavigationAnimations.slideOutLeft },
+            popEnterTransition = { NavigationAnimations.slideInLeft },
+            popExitTransition = { NavigationAnimations.slideOutRight }
+        ) { backStackEntry ->
+            val ownerEntry = remember(backStackEntry) {
+                appNavigator.findBackStackEntryOrNull<Dest.NewBikeInsurance>() ?: backStackEntry
+            }
+            val viewModel: BikeViewModel = hiltViewModel(ownerEntry)
+            BikeQuoteResultsRoute(
+                viewModel = viewModel,
+                onNavigateBack = {
+                    viewModel.onAction(BikeAction.OnLeaveQuoteResults)
+                    appNavigator.popBackToHome()
+                },
+                onNavigateToEditForm = {
+                    appNavigator.navigateTo(Dest.EditBikeDetails) { launchSingleTop = true }
+                },
+                onNavigateToFilters = { category ->
+                    viewModel.onAction(BikeAction.OpenFilterScreen(category))
+                    appNavigator.navigateTo(Dest.BikeQuoteFilter) { launchSingleTop = true }
+                },
+                onNavigateToPolicyDetail = {
+                    appNavigator.navigateTo(Dest.BikePolicyDetail) { launchSingleTop = true }
+                },
+                onNavigateToCompareQuotes = {
+                    appNavigator.navigateTo(Dest.BikeCompareQuotes) { launchSingleTop = true }
+                },
+                onNavigateToBuyNow = { quote ->
+                    val url = quote.buyNowUrl ?: "https://www.policyboss.com/two-wheeler-insurance"
+                    appNavigator.navigateTo(Dest.CommonWebView(url = url, title = "Proposal & Payment")) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable<Dest.EditBikeDetails>(
+            enterTransition = { NavigationAnimations.slideInRight },
+            exitTransition = { NavigationAnimations.slideOutLeft },
+            popEnterTransition = { NavigationAnimations.slideInLeft },
+            popExitTransition = { NavigationAnimations.slideOutRight }
+        ) { backStackEntry ->
+            val ownerEntry = remember(backStackEntry) {
+                appNavigator.findBackStackEntryOrNull<Dest.NewBikeInsurance>() ?: backStackEntry
+            }
+            val viewModel: BikeViewModel = hiltViewModel(ownerEntry)
+            BikeFormRoute(
+                entryMode = viewModel.uiState.value.entryMode,
+                isEditMode = true,
+                viewModel = viewModel,
+                onNavigateBack = {
+                    viewModel.onAction(BikeAction.OnCancelEditFromResults)
+                    appNavigator.navigateBack()
+                },
+                onCloseToHome = {
+                    viewModel.onAction(BikeAction.OnCancelEditFromResults)
+                    appNavigator.navigateBack()
+                },
+                onNavigateToQuoteLoading = {
+                    appNavigator.navigateTo(Dest.BikeQuoteLoading) { launchSingleTop = true }
+                },
+                onOpenWebView = { url, title ->
+                    appNavigator.navigateTo(Dest.CommonWebView(url = url, title = title))
+                }
+            )
+        }
+
+        composable<Dest.BikeQuoteFilter>(
+            enterTransition = { NavigationAnimations.slideInRight },
+            exitTransition = { NavigationAnimations.slideOutLeft },
+            popEnterTransition = { NavigationAnimations.slideInLeft },
+            popExitTransition = { NavigationAnimations.slideOutRight }
+        ) { backStackEntry ->
+            val ownerEntry = remember(backStackEntry) {
+                appNavigator.findBackStackEntryOrNull<Dest.NewBikeInsurance>() ?: backStackEntry
+            }
+            val viewModel: BikeViewModel = hiltViewModel(ownerEntry)
+            BikeQuoteFilterRoute(
+                viewModel = viewModel,
+                onNavigateBack = { appNavigator.navigateBack() }
+            )
+        }
+
+        composable<Dest.BikePolicyDetail>(
+            enterTransition = { NavigationAnimations.slideInRight },
+            exitTransition = { NavigationAnimations.slideOutLeft },
+            popEnterTransition = { NavigationAnimations.slideInLeft },
+            popExitTransition = { NavigationAnimations.slideOutRight }
+        ) { backStackEntry ->
+            val ownerEntry = remember(backStackEntry) {
+                appNavigator.findBackStackEntryOrNull<Dest.NewBikeInsurance>() ?: backStackEntry
+            }
+            val viewModel: BikeViewModel = hiltViewModel(ownerEntry)
+            BikePolicyDetailRoute(
+                viewModel = viewModel,
+                onNavigateBack = { appNavigator.navigateBack() },
+                onNavigateToBuyNow = { quote ->
+                    val url = quote.buyNowUrl ?: "https://www.policyboss.com/two-wheeler-insurance"
+                    appNavigator.navigateTo(Dest.CommonWebView(url = url, title = "Proposal & Payment")) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable<Dest.BikeCompareQuotes>(
+            enterTransition = { NavigationAnimations.slideInRight },
+            exitTransition = { NavigationAnimations.slideOutLeft },
+            popEnterTransition = { NavigationAnimations.slideInLeft },
+            popExitTransition = { NavigationAnimations.slideOutRight }
+        ) { backStackEntry ->
+            val ownerEntry = remember(backStackEntry) {
+                appNavigator.findBackStackEntryOrNull<Dest.NewBikeInsurance>() ?: backStackEntry
+            }
+            val viewModel: BikeViewModel = hiltViewModel(ownerEntry)
+            BikeCompareQuotesRoute(
+                viewModel = viewModel,
+                onNavigateBack = { appNavigator.navigateBack() },
+                onNavigateToBuyNow = { quote ->
+                    val url = quote.buyNowUrl ?: "https://www.policyboss.com/two-wheeler-insurance"
+                    appNavigator.navigateTo(Dest.CommonWebView(url = url, title = "Proposal & Payment")) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        // --- Commercial Vehicle (CV) Insurance Flow ---
+        composable<Dest.NewCvInsurance>(
+            enterTransition = { NavigationAnimations.slideInRight },
+            exitTransition = { NavigationAnimations.slideOutLeft },
+            popEnterTransition = { NavigationAnimations.slideInLeft },
+            popExitTransition = { NavigationAnimations.slideOutRight }
+        ) { backStackEntry ->
+            val route = backStackEntry.toRoute<Dest.NewCvInsurance>()
+            val viewModel: CvViewModel = hiltViewModel(backStackEntry)
+            CvFormRoute(
+                viewModel = viewModel,
+                entryMode = route.entryMode,
+                cvNumber = route.cvNumber,
+                onBack = { appNavigator.navigateBack() },
+                onNavigateToLoading = {
+                    appNavigator.navigateTo(Dest.CvQuoteLoading) { launchSingleTop = true }
+                },
+                onOpenWebView = { url, title ->
+                    appNavigator.navigateTo(Dest.CommonWebView(url = url, title = title)) { launchSingleTop = true }
+                }
+            )
+        }
+
+        composable<Dest.CvQuoteLoading>(
+            enterTransition = { NavigationAnimations.slideInRight },
+            exitTransition = { NavigationAnimations.slideOutLeft },
+            popEnterTransition = { NavigationAnimations.slideInLeft },
+            popExitTransition = { NavigationAnimations.slideOutRight }
+        ) { backStackEntry ->
+            val ownerEntry = remember(backStackEntry) {
+                appNavigator.findBackStackEntryOrNull<Dest.NewCvInsurance>() ?: backStackEntry
+            }
+            val viewModel: CvViewModel = hiltViewModel(ownerEntry)
+            CvQuoteLoadingRoute(
+                viewModel = viewModel,
+                onBack = { appNavigator.navigateBack() },
+                onQuotesReady = {
+                    if (appNavigator.findBackStackEntryOrNull<Dest.CvQuoteResults>() != null) {
+                        appNavigator.navigateTo(Dest.CvQuoteResults) {
+                            popUpTo<Dest.CvQuoteResults> { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    } else {
+                        appNavigator.navigateTo(Dest.CvQuoteResults) {
+                            popUpTo<Dest.CvQuoteLoading> { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                }
+            )
+        }
+
+        composable<Dest.CvQuoteResults>(
+            enterTransition = { NavigationAnimations.slideInRight },
+            exitTransition = { NavigationAnimations.slideOutLeft },
+            popEnterTransition = { NavigationAnimations.slideInLeft },
+            popExitTransition = { NavigationAnimations.slideOutRight }
+        ) { backStackEntry ->
+            val ownerEntry = remember(backStackEntry) {
+                appNavigator.findBackStackEntryOrNull<Dest.NewCvInsurance>() ?: backStackEntry
+            }
+            val viewModel: CvViewModel = hiltViewModel(ownerEntry)
+            CvQuoteResultsRoute(
+                viewModel = viewModel,
+                onBack = {
+                    viewModel.onAction(CvAction.OnLeaveQuoteResults)
+                    appNavigator.popBackToHome()
+                },
+                onEditClick = {
+                    appNavigator.navigateTo(Dest.EditCvDetails) { launchSingleTop = true }
+                },
+                onOpenFilter = { category ->
+                    viewModel.onAction(CvAction.OpenFilterScreen(category))
+                    appNavigator.navigateTo(Dest.CvQuoteFilter) { launchSingleTop = true }
+                },
+                onOpenPolicyDetail = {
+                    appNavigator.navigateTo(Dest.CvPolicyDetail) { launchSingleTop = true }
+                },
+                onOpenCompare = {
+                    appNavigator.navigateTo(Dest.CvCompareQuotes) { launchSingleTop = true }
+                },
+                onNavigateToBuyNow = { quote ->
+                    val url = quote.buyNowUrl ?: "https://www.policyboss.com/commercial-vehicle-insurance"
+                    appNavigator.navigateTo(Dest.CommonWebView(url = url, title = "Proposal & Payment")) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable<Dest.EditCvDetails>(
+            enterTransition = { NavigationAnimations.slideInRight },
+            exitTransition = { NavigationAnimations.slideOutLeft },
+            popEnterTransition = { NavigationAnimations.slideInLeft },
+            popExitTransition = { NavigationAnimations.slideOutRight }
+        ) { backStackEntry ->
+            val ownerEntry = remember(backStackEntry) {
+                appNavigator.findBackStackEntryOrNull<Dest.NewCvInsurance>() ?: backStackEntry
+            }
+            val viewModel: CvViewModel = hiltViewModel(ownerEntry)
+            CvFormRoute(
+                viewModel = viewModel,
+                entryMode = viewModel.uiState.value.entryMode,
+                cvNumber = null,
+                isEditingFromResults = true,
+                onBack = {
+                    viewModel.onAction(CvAction.OnCancelEditFromResults)
+                    appNavigator.navigateBack()
+                },
+                onNavigateToLoading = {
+                    appNavigator.navigateTo(Dest.CvQuoteLoading) { launchSingleTop = true }
+                },
+                onOpenWebView = { url, title ->
+                    appNavigator.navigateTo(Dest.CommonWebView(url = url, title = title)) { launchSingleTop = true }
+                }
+            )
+        }
+
+        composable<Dest.CvQuoteFilter>(
+            enterTransition = { NavigationAnimations.slideInRight },
+            exitTransition = { NavigationAnimations.slideOutLeft },
+            popEnterTransition = { NavigationAnimations.slideInLeft },
+            popExitTransition = { NavigationAnimations.slideOutRight }
+        ) { backStackEntry ->
+            val ownerEntry = remember(backStackEntry) {
+                appNavigator.findBackStackEntryOrNull<Dest.NewCvInsurance>() ?: backStackEntry
+            }
+            val viewModel: CvViewModel = hiltViewModel(ownerEntry)
+            CvQuoteFilterRoute(
+                viewModel = viewModel,
+                onBack = { appNavigator.navigateBack() }
+            )
+        }
+
+        composable<Dest.CvPolicyDetail>(
+            enterTransition = { NavigationAnimations.slideInRight },
+            exitTransition = { NavigationAnimations.slideOutLeft },
+            popEnterTransition = { NavigationAnimations.slideInLeft },
+            popExitTransition = { NavigationAnimations.slideOutRight }
+        ) { backStackEntry ->
+            val ownerEntry = remember(backStackEntry) {
+                appNavigator.findBackStackEntryOrNull<Dest.NewCvInsurance>() ?: backStackEntry
+            }
+            val viewModel: CvViewModel = hiltViewModel(ownerEntry)
+            CvPolicyDetailRoute(
+                viewModel = viewModel,
+                onBack = { appNavigator.navigateBack() },
+                onNavigateToBuyNow = { quote ->
+                    val url = quote.buyNowUrl ?: "https://www.policyboss.com/commercial-vehicle-insurance"
+                    appNavigator.navigateTo(Dest.CommonWebView(url = url, title = "Proposal & Payment")) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable<Dest.CvCompareQuotes>(
+            enterTransition = { NavigationAnimations.slideInRight },
+            exitTransition = { NavigationAnimations.slideOutLeft },
+            popEnterTransition = { NavigationAnimations.slideInLeft },
+            popExitTransition = { NavigationAnimations.slideOutRight }
+        ) { backStackEntry ->
+            val ownerEntry = remember(backStackEntry) {
+                appNavigator.findBackStackEntryOrNull<Dest.NewCvInsurance>() ?: backStackEntry
+            }
+            val viewModel: CvViewModel = hiltViewModel(ownerEntry)
+            CvCompareQuotesRoute(
+                viewModel = viewModel,
+                onBack = { appNavigator.navigateBack() },
+                onNavigateToBuyNow = { quote ->
+                    val url = quote.buyNowUrl ?: "https://www.policyboss.com/commercial-vehicle-insurance"
+                    appNavigator.navigateTo(Dest.CommonWebView(url = url, title = "Proposal & Payment")) {
                         launchSingleTop = true
                     }
                 }
