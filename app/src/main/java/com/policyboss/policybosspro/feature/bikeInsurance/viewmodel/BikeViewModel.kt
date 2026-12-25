@@ -6,6 +6,7 @@ import com.policyboss.policybosspro.core.Resource
 import com.policyboss.policybosspro.core.datastore.AppDataManager
 import com.policyboss.policybosspro.core.network.AppError
 import com.policyboss.policybosspro.core.network.ErrorMessages
+import com.policyboss.policybosspro.feature.bikeInsurance.data.mapper.formatBikeRtoCode
 import com.policyboss.policybosspro.feature.bikeInsurance.data.mapper.resolveBikeCcRange
 import com.policyboss.policybosspro.feature.bikeInsurance.data.repository.BikeInsuranceRepository
 import com.policyboss.policybosspro.feature.bikeInsurance.data.repository.BikeQuoteBundle
@@ -16,6 +17,7 @@ import com.policyboss.policybosspro.feature.bikeInsurance.model.BikeCompareQuote
 import com.policyboss.policybosspro.feature.bikeInsurance.model.BikeCpaOption
 import com.policyboss.policybosspro.feature.bikeInsurance.model.BikeEntryMode
 import com.policyboss.policybosspro.feature.bikeInsurance.model.BikeFilterCategory
+import com.policyboss.policybosspro.feature.bikeInsurance.model.BikeFormRules
 import com.policyboss.policybosspro.feature.bikeInsurance.model.BikeInsuranceData
 import com.policyboss.policybosspro.feature.bikeInsurance.model.BikeLoadingUiEvent
 import com.policyboss.policybosspro.feature.bikeInsurance.model.BikePolicyType
@@ -32,6 +34,7 @@ import com.policyboss.policybosspro.feature.bikeInsurance.model.priceQuotes
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.RtoAutoBindResult
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.VehicleDateFormatter
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.resolveRtoAutoBind
+import com.policyboss.policybosspro.feature.carInsurance.data.repository.QuoteFeedbackSubmitter
 import com.policyboss.policybosspro.feature.carInsurance.model.CarBrandModelItem
 import com.policyboss.policybosspro.feature.carInsurance.model.CarDetailsStep
 import com.policyboss.policybosspro.feature.carInsurance.model.CarVariantItem
@@ -41,9 +44,11 @@ import com.policyboss.policybosspro.feature.carInsurance.model.FuelVariantState
 import com.policyboss.policybosspro.feature.carInsurance.model.ModelListState
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteMessages
 import com.policyboss.policybosspro.feature.carInsurance.model.NavigationDirection
+import com.policyboss.policybosspro.feature.carInsurance.model.NewCarDateRules
 import com.policyboss.policybosspro.feature.carInsurance.model.OwnershipType
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumPollStatus
 import com.policyboss.policybosspro.feature.carInsurance.model.QuoteControlInfo
+import com.policyboss.policybosspro.feature.carInsurance.model.QuoteFeedback
 import com.policyboss.policybosspro.feature.carInsurance.model.QuoteFetchState
 import com.policyboss.policybosspro.feature.carInsurance.model.QuoteValidationAlert
 import com.policyboss.policybosspro.feature.carInsurance.model.QuotesUpdatedNotice
@@ -89,6 +94,10 @@ class BikeViewModel @Inject constructor(
     val loadingEvent = _loadingEvent.receiveAsFlow()
 
     private val quoteBundle = BikeQuoteBundle(repository)
+    private val feedbackSubmitter = QuoteFeedbackSubmitter(
+        save = { repository.saveQuoteFeedback(it) },
+        update = { id, remarks -> repository.updateQuoteFeedback(id, remarks) }
+    )
 
     private var initializedMode: BikeEntryMode? = null
     private var initializedBikeNumber: String? = null
@@ -147,8 +156,9 @@ class BikeViewModel @Inject constructor(
 
         val today = LocalDate.now()
         val displayToday = today.format(DateTimeFormatter.ofPattern("dd-MMM-yyyy", Locale.ENGLISH))
-        val currentMonth = BikeInsuranceData.months[today.monthValue - 1]
-        val currentYear = today.year.toString()
+        // Only a new bike starts with today's date; a renewal must not get a made-up one
+        val currentMonth = if (mode == BikeEntryMode.NEW_BIKE) BikeInsuranceData.months[today.monthValue - 1] else ""
+        val currentYear = if (mode == BikeEntryMode.NEW_BIKE) today.year.toString() else ""
 
         val defaultPolicy = if (mode == BikeEntryMode.NEW_BIKE) {
             BikePolicyType.NEW_COMPREHENSIVE_1_5
@@ -248,7 +258,15 @@ class BikeViewModel @Inject constructor(
             val label = listOf(v.registrationNumber, v.rtoName).filter { it.isNotBlank() }.joinToString("-")
             DropdownOption(v.rtoCode.ifBlank { v.rtoName }, label)
         }
+        val defaultPolicy = BikeFormRules.defaultRenewPolicy(
+            registrationDate = NewCarDateRules.parseFormDate(v.registrationDate),
+            today = LocalDate.now()
+        )
         return base.copy(
+            policyType = defaultPolicy,
+            selectedPolicyType = defaultPolicy.displayName,
+            areDatesLocked = v.registrationDate.isNotBlank() &&
+                v.manufacturingMonth.isNotBlank() && v.manufacturingYear.isNotBlank(),
             vehicleLookupState = VehicleLookupState.Idle,
             registrationNumber = v.registrationNumber,
             vahanData = v.vahanSummary,
@@ -259,14 +277,14 @@ class BikeViewModel @Inject constructor(
             makeId = v.makeName,
             model = v.modelName,
             modelId = v.modelId.ifBlank { v.modelName },
-            fuel = v.fuelType.ifBlank { "PETROL" },
+            fuel = v.fuelType,
             fuelId = v.fuelId.ifBlank { "1" },
             variant = v.variantName,
             variantId = v.variantId.ifBlank { v.variantName },
             cubicCapacity = v.cubicCapacity,
             registrationDate = v.registrationDate,
-            manufacturingMonth = v.manufacturingMonth.ifBlank { base.manufacturingMonth },
-            manufacturingYear = v.manufacturingYear.ifBlank { base.manufacturingYear },
+            manufacturingMonth = v.manufacturingMonth,
+            manufacturingYear = v.manufacturingYear,
             hasExistingPolicy = v.policyExpiryDate.isNotBlank() || v.previousInsurerName.isNotBlank(),
             policyExpiryDate = v.policyExpiryDate,
             selectedInsurer = insurerOpt,
@@ -457,6 +475,10 @@ class BikeViewModel @Inject constructor(
             }
 
             is BikeAction.OnDraftVariantSelected -> {
+                if (BikeFormRules.isVariantBlocked(vehicleInfo, action.item.cubicCapacity)) {
+                    showVahanCcAlert()
+                    return
+                }
                 val s = _uiState.value
                 val bm = s.draftBrandModel ?: s.brandModels.firstOrNull {
                     it.modelId.equals(s.modelId, ignoreCase = true)
@@ -489,13 +511,22 @@ class BikeViewModel @Inject constructor(
             is BikeAction.OnSheetSearchQueryChange -> _uiState.update { it.copy(sheetSearchQuery = action.query) }
 
             is BikeAction.OnOpenDatePicker -> {
-                if (action.type == DatePickerType.REGISTRATION && _uiState.value.isContinueWithBikeNumber) return
+                if (action.type == DatePickerType.REGISTRATION && _uiState.value.areDatesLocked) return
                 _uiState.update { it.copy(activeDatePicker = action.type) }
             }
 
             is BikeAction.OnDateSelected -> _uiState.update {
                 when (it.activeDatePicker) {
-                    DatePickerType.REGISTRATION -> it.copy(registrationDate = action.dateString, activeDatePicker = null)
+                    DatePickerType.REGISTRATION -> {
+                        val date = NewCarDateRules.parseFormDate(action.dateString)
+                        it.copy(
+                            registrationDate = action.dateString,
+                            manufacturingMonth = date?.let { d -> BikeInsuranceData.months[d.monthValue - 1] }
+                                ?: it.manufacturingMonth,
+                            manufacturingYear = date?.year?.toString() ?: it.manufacturingYear,
+                            activeDatePicker = null
+                        )
+                    }
                     DatePickerType.POLICY_EXPIRY -> it.copy(policyExpiryDate = action.dateString, activeDatePicker = null)
                     else -> it.copy(activeDatePicker = null)
                 }
@@ -503,12 +534,20 @@ class BikeViewModel @Inject constructor(
 
             is BikeAction.OnDismissDatePicker -> _uiState.update { it.copy(activeDatePicker = null) }
             is BikeAction.UpdateManufacturingMonth -> {
-                if (_uiState.value.isContinueWithBikeNumber) return
+                if (_uiState.value.areDatesLocked) return
                 _uiState.update { it.copy(manufacturingMonth = action.month) }
             }
             is BikeAction.UpdateManufacturingYear -> {
-                if (_uiState.value.isContinueWithBikeNumber) return
-                _uiState.update { it.copy(manufacturingYear = action.year) }
+                if (_uiState.value.areDatesLocked) return
+                _uiState.update { s ->
+                    val registration = NewCarDateRules.parseFormDate(s.registrationDate)
+                    val (month, year) = if (registration != null && s.manufacturingMonth.isNotBlank()) {
+                        NewCarDateRules.clampManufacturing(s.manufacturingMonth, action.year, registration)
+                    } else {
+                        s.manufacturingMonth to action.year
+                    }
+                    s.copy(manufacturingMonth = month, manufacturingYear = year)
+                }
             }
 
             is BikeAction.OnClaimToggle -> _uiState.update {
@@ -578,6 +617,9 @@ class BikeViewModel @Inject constructor(
             is BikeAction.OnRequestBuyNow -> _uiState.update { it.copy(buyNowConfirmQuote = action.quote) }
             is BikeAction.OnDismissBuyNow -> _uiState.update { it.copy(buyNowConfirmQuote = null) }
             is BikeAction.OnShowFeedbackDialog -> _uiState.update { it.copy(showFeedbackDialog = action.show) }
+            is BikeAction.OnFeedbackRatingChange -> _uiState.update { it.copy(feedbackRating = action.rating) }
+            is BikeAction.OnFeedbackTextChange -> _uiState.update { it.copy(feedbackText = action.text) }
+            is BikeAction.OnSubmitFeedback -> submitFeedback()
             is BikeAction.OnConsumeQuotesUpdatedNotice -> _uiState.update { it.copy(quotesUpdatedNotice = null) }
             is BikeAction.OnToggleCompareQuote -> {
                 val current = _uiState.value.selectedCompareQuoteIds
@@ -601,6 +643,10 @@ class BikeViewModel @Inject constructor(
 
             is BikeAction.OnPickQuoteVariant -> {
                 if (action.item.variantId.equals(_uiState.value.variantId, ignoreCase = true)) return
+                if (BikeFormRules.isVariantBlocked(vehicleInfo, action.item.cubicCapacity)) {
+                    showVahanCcAlert()
+                    return
+                }
                 _uiState.update { it.copy(pendingQuoteVariant = action.item, showVariantConfirmDialog = true) }
             }
             is BikeAction.OnDismissQuoteVariantConfirm -> _uiState.update {
@@ -691,6 +737,47 @@ class BikeViewModel @Inject constructor(
             is BikeAction.DiscardDraftFilter -> _uiState.update { it.copy(draftQuoteFilter = it.appliedQuoteFilter) }
             is BikeAction.ResetCurrentFilterCategory -> resetCurrentFilterCategory()
             is BikeAction.ApplyFilter -> handleApplyFilter()
+        }
+    }
+
+    private fun showVahanCcAlert() {
+        _uiState.update {
+            it.copy(
+                validationAlert = QuoteValidationAlert(
+                    title = MotorQuoteMessages.TITLE_VAHAN_CC_ALERT,
+                    message = MotorQuoteMessages.VAHAN_CC_ALERT,
+                    confirmLabel = "Close"
+                )
+            )
+        }
+    }
+
+    private fun submitFeedback() {
+        val s = _uiState.value
+        if (s.isSubmittingFeedback) return
+        if (s.requestSearchReference.isBlank()) {
+            sendFormEvent(BikeUiEvent.ShowSnackbar(MotorQuoteMessages.FEEDBACK_FAILED))
+            return
+        }
+        _uiState.update { it.copy(showFeedbackDialog = false, isSubmittingFeedback = true) }
+        viewModelScope.launch {
+            val isSaved = feedbackSubmitter.submit(
+                feedback = QuoteFeedback(
+                    customerName = s.customerName.trim(),
+                    crn = s.requestCrn,
+                    searchReferenceNumber = s.requestSearchReference,
+                    isPositive = QuoteFeedback.isPositiveRating(s.feedbackRating)
+                ),
+                remarks = s.feedbackText
+            )
+            if (isSaved) {
+                _uiState.update { it.copy(isSubmittingFeedback = false, feedbackRating = 0, feedbackText = "") }
+                sendFormEvent(BikeUiEvent.ShowSnackbar(MotorQuoteMessages.FEEDBACK_THANKS))
+            } else {
+                // The dialog comes back with the agent's rating and comment still in it
+                _uiState.update { it.copy(isSubmittingFeedback = false, showFeedbackDialog = true) }
+                sendFormEvent(BikeUiEvent.ShowSnackbar(MotorQuoteMessages.FEEDBACK_FAILED))
+            }
         }
     }
 
@@ -914,6 +1001,21 @@ class BikeViewModel @Inject constructor(
             return
         }
 
+        val dateError = NewCarDateRules.parseFormDate(state.registrationDate)
+            ?.takeUnless { state.areDatesLocked }
+            ?.let { NewCarDateRules.manufacturingError(state.manufacturingMonth, state.manufacturingYear, it) }
+        if (dateError != null) {
+            _uiState.update {
+                it.copy(
+                    validationAlert = QuoteValidationAlert(
+                        title = MotorQuoteMessages.TITLE_VALIDATION,
+                        message = dateError
+                    )
+                )
+            }
+            return
+        }
+
         preEditUiStateSnapshot = null
         pendingCpaRollback = null
         _uiState.update { s ->
@@ -949,24 +1051,38 @@ class BikeViewModel @Inject constructor(
         val state = _uiState.value
         quoteJob?.cancel()
         cancelPremiumPolling()
+        val variantId = state.variantId.toIntOrNull() ?: vehicleInfo?.variantId?.toIntOrNull() ?: 0
+        val rtoId = state.selectedRtoItem?.vehicleCityId
+            ?: state.selectedRto?.value?.toIntOrNull()
+            ?: vehicleInfo?.rtoCode?.toIntOrNull()
+            ?: 0
+        if (variantId <= 0 || rtoId <= 0) {
+            rollbackCpaIfPending()
+            val message = MotorQuoteMessages.VEHICLE_DETAILS_MISSING
+            _uiState.update { s ->
+                s.copy(
+                    quoteState = if (openResults) QuoteFetchState.Error(message) else s.quoteState,
+                    isRefreshingQuotesInPlace = false,
+                    quoteRefreshError = if (openResults) null else message,
+                    errorMessage = message
+                )
+            }
+            return
+        }
         isRefreshingState(openResults, true)
 
         val flow = if (state.isNewBike) {
-            val rtoId = state.selectedRtoItem?.vehicleCityId
-                ?: state.selectedRto?.value?.toIntOrNull()
-                ?: 579
             val rtoCode = state.selectedRtoItem?.vehicleCityRtoCode
-                ?: state.selectedRto?.label?.substringBefore(" ")
-                ?: "MH01"
+                ?: state.selectedRto?.label?.substringBefore(" ").orEmpty()
             val input = NewBikePremiumInput(
                 vehicle = NewBikeVehicle(
-                    variantId = state.variantId.toIntOrNull() ?: 52687,
+                    variantId = variantId,
                     rtoId = rtoId,
                     rtoCode = rtoCode,
                     registrationDate = state.registrationDate,
                     manufacturingMonth = state.manufacturingMonth,
                     manufacturingYear = state.manufacturingYear,
-                    fuelType = state.fuel.ifBlank { "PETROL" }
+                    fuelType = state.fuel
                 ),
                 customerName = state.customerName,
                 permanentPincode = if (state.shouldShowPincode) state.pincode.trim() else "",
@@ -999,11 +1115,9 @@ class BikeViewModel @Inject constructor(
         } else {
             val baseVehicle = vehicleInfo ?: buildManualVehicleDomain(state)
             val resolvedVehicle = baseVehicle.copy(
-                variantId = state.variantId.takeIf { it.isNotBlank() } ?: baseVehicle.variantId,
+                variantId = variantId.toString(),
                 fuelType = state.fuel.ifBlank { baseVehicle.fuelType },
-                rtoCode = state.selectedRtoItem?.vehicleCityId?.toString()
-                    ?: state.selectedRto?.value
-                    ?: baseVehicle.rtoCode,
+                rtoCode = rtoId.toString(),
                 rtoName = state.selectedRtoItem?.rtoCity ?: baseVehicle.rtoName,
                 registrationDate = state.registrationDate,
                 manufacturingMonth = state.manufacturingMonth,
@@ -1018,6 +1132,7 @@ class BikeViewModel @Inject constructor(
                 policyExpiryDate = if (state.shouldShowExpiryDate) state.policyExpiryDate else "",
                 previousInsurerId = if (state.shouldShowPreviousInsurer) state.selectedInsurer?.value.orEmpty() else "",
                 tpInsurerId = state.selectedTpInsurer?.value.orEmpty(),
+                hasExistingPolicy = state.hasExistingPolicy,
                 hasClaim = state.hasClaim,
                 crn = state.requestCrn,
                 prevCrn = if (state.requestCrn > 0) state.requestCrn else null,
@@ -1180,13 +1295,12 @@ class BikeViewModel @Inject constructor(
     }
 
     private fun buildManualVehicleDomain(state: BikeUiState): VehicleInfoDomain {
-        val rtoId = state.selectedRtoItem?.vehicleCityId?.toString()
-            ?: state.selectedRto?.value
-            ?: "583"
+        val rtoId = state.selectedRtoItem?.vehicleCityId?.toString() ?: state.selectedRto?.value.orEmpty()
         val rtoCode = state.selectedRtoItem?.vehicleCityRtoCode
-            ?: state.selectedRto?.label?.substringBefore(" ")
-            ?: "MH05"
-        val regNo = state.registrationNumber.ifBlank { "${formatFallbackRto(rtoCode)}-AA-1234" }
+            ?: state.selectedRto?.label?.substringBefore(" ").orEmpty()
+        val regNo = state.registrationNumber.ifBlank {
+            formatBikeRtoCode(rtoCode).takeIf { it.isNotBlank() }?.let { "$it-AA-1234" }.orEmpty()
+        }
         return VehicleInfoDomain(
             registrationNumber = regNo,
             vahanSummary = "",
@@ -1209,12 +1323,6 @@ class BikeViewModel @Inject constructor(
             policyExpiryDate = state.policyExpiryDate,
             vehicleDetailId = ""
         )
-    }
-
-    private fun formatFallbackRto(raw: String): String {
-        val c = raw.filter { it.isLetterOrDigit() }.uppercase(Locale.ENGLISH)
-        val m = Regex("^([A-Z]{2})(\\d{1,2})").find(c) ?: return "MH-01"
-        return "${m.groupValues[1]}-${m.groupValues[2].padStart(2, '0')}"
     }
 
     private fun continueWithoutVehicleInfo() {
@@ -1247,7 +1355,7 @@ class BikeViewModel @Inject constructor(
         if (preferred.isEmpty() && all.isEmpty()) {
             _uiState.update {
                 it.copy(
-                    brandModels = BikeInsuranceData.fallbackBrandModels,
+                    brandModels = emptyList(),
                     modelListState = if (modelsRes is Resource.Error) ModelListState.Error(modelsRes.message) else ModelListState.Success
                 )
             }

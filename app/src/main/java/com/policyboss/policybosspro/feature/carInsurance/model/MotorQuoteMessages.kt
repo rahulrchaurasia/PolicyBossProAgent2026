@@ -15,6 +15,7 @@ object MotorQuoteMessages {
     // Quote results
     const val NO_QUOTES_AVAILABLE = "No quotes are available for these details. Please review and try again."
     const val NEW_CAR_DETAILS_MISSING = "Please select the car variant and RTO again, then get quotes."
+    const val VEHICLE_DETAILS_MISSING = "Please select the vehicle variant and RTO again, then get quotes."
     const val QUOTES_EXPIRED = "Your quotes have expired. Please fetch them again."
     const val QUOTES_UPDATED = "Quotes updated"
     const val SELECTIONS_SAVED_RETRY = "Your selections are saved. Tap Retry to fetch quotes for them."
@@ -22,6 +23,8 @@ object MotorQuoteMessages {
     const val VARIANTS_LOAD_FAILED = "Couldn't load variants."
     const val COMPARE_LIMIT = "You can compare up to 3 quotes at a time."
     const val FEEDBACK_THANKS = "Thank you for your feedback!"
+    const val FEEDBACK_FAILED = "Your feedback could not be saved. Please try again."
+    const val BUY_LINK_MISSING = "The buy link for this insurer isn't available. Please refresh the quotes and try again."
     const val CPA_SETTINGS_OPENED = "Personal Accident Cover settings opened"
 
     // Offline / server down on the results screen (real quotes only, never sample data)
@@ -33,6 +36,13 @@ object MotorQuoteMessages {
     const val POLLING_STOPPED_SERVER = "Some insurers didn't respond. Tap Retry to check again."
 
     // Form
+    const val FILL_REQUIRED_DATA = "Please fill required data"
+    const val CONSENT_REQUIRED = "*You must agree to the Notice for Consent before submitting."
+    const val EXTERNAL_KIT_VALUE_RANGE = "The value CNG/LPG kit should be between 10000 & 60000"
+    const val CPA_MANDATORY_NOTE =
+        "NOTE - CPA Owner Driver PA Cover is mandatory unless the customer already holds a valid PA cover of INR 15 lakhs (or such other amount as may be specified from time to time by IRDAI) or does not hold a valid driving license"
+    const val TITLE_VAHAN_CC_ALERT = "Alert!"
+    const val VAHAN_CC_ALERT = "You are not allowed to change vehicle other than vahan provided cubic capacity."
     const val FILL_MANDATORY_FIELDS = "Please fill all mandatory fields and give consent"
     const val VALIDATION_FALLBACK = "Please review your details and try again."
 
@@ -49,4 +59,8 @@ object MotorQuoteMessages {
 
     fun vehicleNotFound(registrationNumber: String): String =
         "We couldn't find vehicle details for $registrationNumber. Please enter the car details manually."
+
+    /** The registration number belongs to another product ([productName]: Bike, Commercial Vehicle). */
+    fun vehicleBelongsToProduct(productName: String): String =
+        "The vehicle number you have entered belongs to product $productName"
 }

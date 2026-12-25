@@ -8,6 +8,7 @@ import com.policyboss.policybosspro.core.network.ErrorMessages
 import com.policyboss.policybosspro.core.toResourceError
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.InitiateValidationError
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.isVehicleFound
+import com.policyboss.policybosspro.feature.carInsurance.data.mapper.otherProductName
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toDomain
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toInitiateValidationError
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toPremiumInitiateResult
@@ -15,14 +16,18 @@ import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toRtoItems
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumInitiateResponseDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumSearchRequest
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PrevInsurerDto
+import com.policyboss.policybosspro.feature.carInsurance.data.model.QuoteFeedbackUpdateRequest
 import com.policyboss.policybosspro.feature.carInsurance.data.model.RtoStateDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.VehicleInfoRequest
 import com.policyboss.policybosspro.feature.carInsurance.data.model.VehicleInfoResponseDto
 import com.policyboss.policybosspro.feature.carInsurance.data.repository.VehicleInfoSessionProvider
+import com.policyboss.policybosspro.feature.carInsurance.data.repository.quoteFeedbackCall
+import com.policyboss.policybosspro.feature.carInsurance.data.repository.toSaveRequest
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteMessages
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumInitiateResult
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumPollStatus
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumProgress
+import com.policyboss.policybosspro.feature.carInsurance.model.QuoteFeedback
 import com.policyboss.policybosspro.feature.carInsurance.model.RtoItem
 import com.policyboss.policybosspro.feature.carInsurance.model.VehicleInfoDomain
 import com.policyboss.policybosspro.feature.cvInsurance.data.api.CvInsuranceApi
@@ -115,6 +120,14 @@ open class CvInsuranceRepository @Inject constructor(
                 when {
                     !response.isSuccessful || dto == null ->
                         ErrorMessages.forHttpCode(response.code()).toResourceError()
+                    dto.otherProductName(CvInsuranceApi.CV_PRODUCT_ID) != null ->
+                        // Validation: trying the same number again cannot help
+                        Resource.Error(
+                            message = MotorQuoteMessages.vehicleBelongsToProduct(
+                                dto.otherProductName(CvInsuranceApi.CV_PRODUCT_ID).orEmpty()
+                            ),
+                            isValidation = true
+                        )
                     !dto.isVehicleFound() ->
                         Resource.Error(MotorQuoteMessages.vehicleNotFound(compactNumber))
                     else -> {
@@ -385,6 +398,22 @@ open class CvInsuranceRepository @Inject constructor(
         } catch (e: Exception) {
             ErrorMessages.forThrowable(e).toResourceError()
         }
+    }
+
+    /** Saves the agent's rating of the quotes; returns the feedback id [updateQuoteFeedback] needs. */
+    open suspend fun saveQuoteFeedback(feedback: QuoteFeedback): Resource<String> = quoteFeedbackCall {
+        cvInsuranceApi.saveQuoteFeedback(
+            feedback.toSaveRequest(
+                ssId = appDataManager.getSsId(),
+                agentName = appDataManager.getUserName(),
+                agentUid = appDataManager.getErpId()
+            )
+        )
+    }
+
+    /** Adds the agent's comment to a saved feedback. */
+    open suspend fun updateQuoteFeedback(feedbackId: String, remarks: String): Resource<String> = quoteFeedbackCall {
+        cvInsuranceApi.updateQuoteFeedback(QuoteFeedbackUpdateRequest(feedbackId = feedbackId, remarks = remarks))
     }
 
     open fun pollPremiumQuotes(

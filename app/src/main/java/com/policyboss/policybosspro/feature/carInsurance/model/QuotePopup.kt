@@ -47,6 +47,13 @@ sealed class QuotePopup(
         override val option get() = CpaCoverageOption.NO_CPA
     }
 
+    /** Home: before the form for a car without its number opens; the form opens only on confirm. */
+    data object WithoutCarNumberNotice : QuotePopup(
+        title = "Please Note,",
+        message = "Without vehicle number you will only allow to view quotes.",
+        confirmLabel = "Continue"
+    )
+
     /** A CPA toggle change that waits for the agent's consent; Confirm applies [option]. */
     sealed interface CpaConsent {
         val option: CpaCoverageOption

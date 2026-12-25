@@ -22,6 +22,11 @@ import com.policyboss.policybosspro.feature.bikeInsurance.model.BikeRenewPremium
 import com.policyboss.policybosspro.feature.bikeInsurance.model.NewBikePremiumInput
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.InitiateValidationError
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.isVehicleFound
+import com.policyboss.policybosspro.feature.carInsurance.data.mapper.otherProductName
+import com.policyboss.policybosspro.feature.carInsurance.data.model.QuoteFeedbackUpdateRequest
+import com.policyboss.policybosspro.feature.carInsurance.data.repository.quoteFeedbackCall
+import com.policyboss.policybosspro.feature.carInsurance.data.repository.toSaveRequest
+import com.policyboss.policybosspro.feature.carInsurance.model.QuoteFeedback
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toCatalog
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toDomain
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toInitiateValidationError
@@ -124,6 +129,14 @@ open class BikeInsuranceRepository @Inject constructor(
                 when {
                     !response.isSuccessful || body == null ->
                         ErrorMessages.forHttpCode(response.code()).toResourceError()
+                    body.otherProductName(BikeInsuranceApi.BIKE_PRODUCT_ID) != null ->
+                        // Validation: trying the same number again cannot help
+                        Resource.Error(
+                            message = MotorQuoteMessages.vehicleBelongsToProduct(
+                                body.otherProductName(BikeInsuranceApi.BIKE_PRODUCT_ID).orEmpty()
+                            ),
+                            isValidation = true
+                        )
                     !body.isVehicleFound() ->
                         Resource.Error(MotorQuoteMessages.vehicleNotFound(compactNumber))
                     else ->
@@ -135,6 +148,22 @@ open class BikeInsuranceRepository @Inject constructor(
                 ErrorMessages.forThrowable(e).toResourceError()
             }
         }
+    }
+
+    /** Saves the agent's rating of the quotes; returns the feedback id [updateQuoteFeedback] needs. */
+    open suspend fun saveQuoteFeedback(feedback: QuoteFeedback): Resource<String> = quoteFeedbackCall {
+        bikeInsuranceApi.saveQuoteFeedback(
+            feedback.toSaveRequest(
+                ssId = appDataManager.getSsId(),
+                agentName = appDataManager.getUserName(),
+                agentUid = appDataManager.getErpId()
+            )
+        )
+    }
+
+    /** Adds the agent's comment to a saved feedback. */
+    open suspend fun updateQuoteFeedback(feedbackId: String, remarks: String): Resource<String> = quoteFeedbackCall {
+        bikeInsuranceApi.updateQuoteFeedback(QuoteFeedbackUpdateRequest(feedbackId = feedbackId, remarks = remarks))
     }
 
     open suspend fun getModelList(forceRefresh: Boolean = false): Resource<List<VehicleModel>> {

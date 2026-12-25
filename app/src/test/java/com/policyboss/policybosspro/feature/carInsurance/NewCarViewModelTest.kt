@@ -2,8 +2,6 @@ package com.policyboss.policybosspro.feature.carInsurance
 
 import com.policyboss.policybosspro.core.Resource
 import com.policyboss.policybosspro.feature.carInsurance.data.api.CarInsuranceApi
-import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteRequest
-import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteResponse
 import com.policyboss.policybosspro.feature.carInsurance.data.repository.CarInsuranceRepository
 import com.policyboss.policybosspro.feature.carInsurance.model.CarBrandModelItem
 import com.policyboss.policybosspro.feature.carInsurance.model.CarDetailsStep
@@ -38,8 +36,6 @@ class NewCarViewModelTest {
 
 
     private fun fakeRepository(): CarInsuranceRepository = object : FakeCarInsuranceRepository() {
-        override suspend fun getCarQuotes(request: CarQuoteRequest): Resource<CarQuoteResponse> =
-            Resource.Success(CarQuoteResponse())
     }
 
     @Before
@@ -282,9 +278,12 @@ class NewCarViewModelTest {
             selectedVariant = DropdownOption("1.2_S_CVT", "1.2 S CVT (1198CC)"),
             selectedFuel = DropdownOption("PETROL", "Petrol"),
             registrationDate = "15-Aug-2022",
+            manufacturingMonth = "Aug",
+            manufacturingYear = "2022",
             hasExistingPolicy = false
         )
         assertTrue(validState.isFormValid)
+        assertFalse(validState.copy(manufacturingMonth = "").isFormValid)
     }
 
     @Test
@@ -694,6 +693,7 @@ class NewCarViewModelTest {
         val vm = NewCarViewModel(fakeRepository())
         vm.initForMode(entryMode = CarEntryMode.WITHOUT_CAR_NUMBER)
         testDispatcher.scheduler.advanceUntilIdle()
+        vm.onAction(NewCarAction.OnExistingPolicyToggle(true))
 
         vm.onAction(NewCarAction.OnGetQuotesClick)
         val state = vm.uiState.value

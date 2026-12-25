@@ -795,7 +795,7 @@ fun MotorQuoteResultsScreen(
             AppWarningPopup(
                 title = alert.title,
                 message = alert.message,
-                confirmLabel = "Got it",
+                confirmLabel = alert.confirmLabel,
                 onDismiss = { onAction(NewCarAction.OnDismissValidationAlert) }
             )
         }

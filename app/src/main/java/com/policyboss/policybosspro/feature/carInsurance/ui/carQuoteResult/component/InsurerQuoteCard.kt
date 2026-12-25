@@ -236,7 +236,8 @@ private fun ZextraInsurerQuoteContent(
                 isZextraBundleEnabled = true
             )
 
-            QuoteEarningsCard(quote = quote)
+            // No earnings from the quote APIs yet: hide the box instead of showing 0
+            if (quote.totalEarnings > 0) QuoteEarningsCard(quote = quote)
 
             if (showAddOns) {
                 QuoteAddOnsCard(
@@ -1291,6 +1292,7 @@ private fun AdditionalCoverBreakdownSection(
     val rows = listOf(
         "owner_driver_pa" to "Mandatory Personal Accident Cover For Owner-Insured:",
         "ll_occupants" to "Legal Liability for Occupant:",
+        "ll_employee" to "Employee Legal Liability:",
         "paid_driver_liability" to "Paid Driver Legal Liability:",
         "paid_driver_pa" to "Paid Driver PA Cover:",
         "limited_tp_damage" to "Limited 3rd Party Damage of 6,000:",

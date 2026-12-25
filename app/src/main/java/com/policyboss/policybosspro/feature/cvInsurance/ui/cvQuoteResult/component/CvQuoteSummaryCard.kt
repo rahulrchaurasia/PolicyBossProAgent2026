@@ -192,41 +192,44 @@ fun CvQuoteMorphingStatsBar(
                 )
             }
 
-            VerticalDivider(modifier = Modifier.height(dividerHeight), color = dividerColor, thickness = 1.dp)
+            // Hidden until an insurer quote carries earnings
+            if (rawMaxEarnings > 0) {
+                VerticalDivider(modifier = Modifier.height(dividerHeight), color = dividerColor, thickness = 1.dp)
 
-            Column(
-                modifier = Modifier.weight(1.25f),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Row(
-                    modifier = Modifier
-                        .background(color = Color(0xFFFEF3C7), shape = RoundedCornerShape(999.dp))
-                        .padding(horizontal = lerpDp(8.dp, 6.dp, t), vertical = lerpDp(2.dp, 1.dp, t)),
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier.weight(1.25f),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Image(
-                        painter = painterResource(R.drawable.img_gold_coin),
-                        contentDescription = "Earnings",
-                        modifier = Modifier.size(coinSize)
-                    )
-                    Spacer(modifier = Modifier.width(lerpDp(4.dp, 3.dp, t)))
+                    Row(
+                        modifier = Modifier
+                            .background(color = Color(0xFFFEF3C7), shape = RoundedCornerShape(999.dp))
+                            .padding(horizontal = lerpDp(8.dp, 6.dp, t), vertical = lerpDp(2.dp, 1.dp, t)),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.img_gold_coin),
+                            contentDescription = "Earnings",
+                            modifier = Modifier.size(coinSize)
+                        )
+                        Spacer(modifier = Modifier.width(lerpDp(4.dp, 3.dp, t)))
+                        Text(
+                            text = MotorQuote.formatIndianCurrency(animatedMaxEarnings),
+                            fontSize = earningsFontSize,
+                            fontWeight = FontWeight.Bold,
+                            color = AppColors.Slate900,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (labelGap > 0.dp) Spacer(modifier = Modifier.height(labelGap))
                     Text(
-                        text = MotorQuote.formatIndianCurrency(animatedMaxEarnings),
-                        fontSize = earningsFontSize,
-                        fontWeight = FontWeight.Bold,
-                        color = AppColors.Slate900,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        text = "Max. Earnings",
+                        fontSize = labelFontSize,
+                        fontWeight = FontWeight.Medium,
+                        color = labelColor,
+                        maxLines = 1
                     )
                 }
-                if (labelGap > 0.dp) Spacer(modifier = Modifier.height(labelGap))
-                Text(
-                    text = "Max. Earnings",
-                    fontSize = labelFontSize,
-                    fontWeight = FontWeight.Medium,
-                    color = labelColor,
-                    maxLines = 1
-                )
             }
         }
 

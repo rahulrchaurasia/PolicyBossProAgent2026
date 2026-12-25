@@ -3,8 +3,6 @@ package com.policyboss.policybosspro.feature.carInsurance
 import com.policyboss.policybosspro.core.toResourceError
 import com.policyboss.policybosspro.core.network.ErrorMessages
 import com.policyboss.policybosspro.core.Resource
-import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteRequest
-import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteResponse
 import com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode
 import com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarAction
@@ -57,8 +55,6 @@ class QuoteRefreshRetryTest {
                 Resource.Success(samplePremiumQuoteList(srn).copy(minIdv = 300_000, maxIdv = 500_000))
             }
         ) {
-            override suspend fun getCarQuotes(request: CarQuoteRequest): Resource<CarQuoteResponse> =
-                error("car-number journey must not call getCarQuotes")
         }
     }
 

@@ -3,7 +3,9 @@ package com.policyboss.policybosspro.feature.cvInsurance.data.mapper
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.VehicleDateFormatter
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.formatRegistrationNumber
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.splitCustomerName
+import com.policyboss.policybosspro.feature.carInsurance.model.MotorFormRules
 import com.policyboss.policybosspro.feature.carInsurance.model.OwnershipType
+import com.policyboss.policybosspro.feature.carInsurance.model.VehiclePremiumData
 import com.policyboss.policybosspro.feature.cvInsurance.data.api.CvInsuranceApi
 import com.policyboss.policybosspro.feature.cvInsurance.data.model.CvPremiumInitiateRequest
 import com.policyboss.policybosspro.feature.cvInsurance.data.model.CvPremiumInitiateRequest.Companion.NO
@@ -16,7 +18,7 @@ import kotlinx.serialization.json.JsonPrimitive
 
 private const val NEW_CV_INSURANCE_TYPE = "new"
 private const val RENEW_CV_INSURANCE_TYPE = "renew"
-private const val NEW_CV_REGISTRATION_SUFFIX = "-AA-1234"
+private const val NO_NUMBER_REGISTRATION_SUFFIX = "-AA-1234"
 private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 /**
@@ -30,21 +32,31 @@ fun buildCvRenewPremiumInitiateRequest(
     appVersion: String,
     today: LocalDate = LocalDate.now()
 ): CvPremiumInitiateRequest {
-    val vehicle = input.vehicle
-    val premium = vehicle.premiumData
+    val premium = input.lookup?.premiumData ?: VehiclePremiumData()
     val name = splitCustomerName(input.customerName)
-    val regNo = formatRegistrationNumber(vehicle.registrationNumber)
-    val expiryApiDate = VehicleDateFormatter.toApiDate(input.policyExpiryDate)
-    val isBreakin = isCvPolicyExpired(expiryApiDate, today)
+    val formattedRto = formatCvRtoCode(input.rtoCode)
+    val lookupRegNo = formatRegistrationNumber(input.lookup?.registrationNumber.orEmpty())
+    val regNo = when {
+        lookupRegNo.isNotBlank() -> lookupRegNo
+        formattedRto.isBlank() -> ""
+        else -> formattedRto + NO_NUMBER_REGISTRATION_SUFFIX
+    }
     val isCompany = input.ownershipType == OwnershipType.COMPANY
     val isTpOnly = input.policyType.isTpOnly
     val isPaOd = !isCompany && input.isPaOd
 
-    val prevInsurerInt = input.previousInsurerId.trim().toIntOrNull()
-    val prevInsurerJson = if (prevInsurerInt != null && prevInsurerInt > 0) {
-        JsonPrimitive(prevInsurerInt)
-    } else {
-        JsonPrimitive(0)
+    val previousPolicy = MotorFormRules.previousPolicy(
+        hasExistingPolicy = input.hasExistingPolicy,
+        expiryDate = input.policyExpiryDate,
+        previousInsurerId = input.previousInsurerId,
+        ncbPercent = input.ncbPercent,
+        hasClaim = input.hasClaim,
+        isTpOnly = isTpOnly,
+        today = today
+    )
+    // The lookup's exact day is kept while the month and year on screen are still the lookup's.
+    val manufactureDate = cvManufactureApiDate(input.manufacturingMonth, input.manufacturingYear).let { onScreen ->
+        premium.manufactureDateApi.takeIf { onScreen.isBlank() || it.take(7) == onScreen.take(7) } ?: onScreen
     }
 
     val expectedIdvJson = if (input.isIdvExplicitlyChanged && input.vehicleExpectedIdv > 0) {
@@ -55,18 +67,17 @@ fun buildCvRenewPremiumInitiateRequest(
 
     return CvPremiumInitiateRequest(
         productId = CvInsuranceApi.CV_PRODUCT_ID,
-        vehicleId = vehicle.variantId.toIntOrZero(),
-        rtoId = vehicle.rtoCode.toIntOrZero(),
+        vehicleId = input.variantId,
+        rtoId = input.rtoId,
         vehicleInsuranceType = RENEW_CV_INSURANCE_TYPE,
-        vehicleRegistrationDate = premium.registrationDateApi
-            .ifBlank { VehicleDateFormatter.toApiDate(vehicle.registrationDate) },
-        vehicleManfDate = premium.manufactureDateApi
-            .ifBlank { cvManufactureApiDate(vehicle.manufacturingMonth, vehicle.manufacturingYear) },
-        policyExpiryDate = expiryApiDate,
-        prevInsurerId = prevInsurerJson,
+        vehicleRegistrationDate = VehicleDateFormatter.toApiDate(input.registrationDate)
+            .ifBlank { premium.registrationDateApi },
+        vehicleManfDate = manufactureDate,
+        policyExpiryDate = previousPolicy.expiryDateApi,
+        prevInsurerId = JsonPrimitive(previousPolicy.insurerId),
         vehicleRegistrationType = if (isCompany) "corporate" else "individual",
-        vehicleNcbCurrent = if (isTpOnly) "0" else input.ncbPercent.filter { it.isDigit() }.ifBlank { "0" },
-        isClaimExists = input.hasClaim.yesNo(),
+        vehicleNcbCurrent = previousPolicy.ncb,
+        isClaimExists = previousPolicy.hasClaim.yesNo(),
         electricalAccessory = input.electricalAccessory,
         nonElectricalAccessory = input.nonElectricalAccessory,
         isFastlaneRto = premium.isFastlaneRto.yesNo(),
@@ -74,7 +85,11 @@ fun buildCvRenewPremiumInitiateRequest(
         regnoRtoCode = regNo.split('-').take(2).takeIf { it.size == 2 }?.joinToString("-").orEmpty(),
         isLlpd = input.isLlpd.yesNo(),
         isAntitheftFit = input.isAntitheftFit.yesNo(),
-        fuelType = vehicle.fuelType.ifBlank { "DIESEL" },
+        fuelType = input.fuelType,
+        isLlEmp = isCompany.yesNo(),
+        isExternalBifuel = input.externalBifuelType.isNotBlank().yesNo(),
+        externalBifuelType = input.externalBifuelType,
+        externalBifuelValue = input.externalBifuelValue,
         paOwnerDriverSi = JsonPrimitive(if (isPaOd || input.crn == 0L) 1_500_000 else 0),
         isPaOd = isPaOd.yesNo(),
         isHavingValidDl = isPaOd.yesNo(),
@@ -91,8 +106,8 @@ fun buildCvRenewPremiumInitiateRequest(
         fbaId = fbaId.toIntOrZero(),
         appVersion = appVersion,
         vehicleInsuranceSubtype = input.policyType.apiSubtype,
-        isBreakin = isBreakin.yesNo(),
-        isPolicyExist = (input.hasExistingPolicy && expiryApiDate.isNotBlank()).yesNo(),
+        isBreakin = previousPolicy.isBreakin.yesNo(),
+        isPolicyExist = previousPolicy.exists.yesNo(),
         isTpPolicyExists = NO,
         isRecommendedVehicle = if (input.crn > 0L) NO else null,
         pospErpId = if (input.crn > 0L) 0 else null,
@@ -122,6 +137,9 @@ fun buildCvRenewPremiumInitiateRequest(
         geographicalareaext = input.geographicalAreaExt.yesNo(),
         additionaltowing = input.additionalTowing.yesNo(),
         fibreglasstankfitted = input.fibreGlassTankFitted.yesNo(),
+        fairingPayingPassenger = input.fairPayingPassenger.yesNo(),
+        nonFairingPayingPassenger = input.nonFairPayingPassenger.yesNo(),
+        mudguard = input.mudguard?.yesNo(),
         vehicleClass = input.vehicleClass,
         vehicleSubClass = input.vehicleSubClass,
         vehicleClassCode = input.vehicleClassCode,
@@ -190,11 +208,15 @@ fun buildNewCvPremiumInitiateRequest(
         electricalAccessory = input.electricalAccessory,
         nonElectricalAccessory = input.nonElectricalAccessory,
         isFastlaneRto = NO,
-        registrationNo = if (formattedRto.isBlank()) "" else formattedRto + NEW_CV_REGISTRATION_SUFFIX,
+        registrationNo = if (formattedRto.isBlank()) "" else formattedRto + NO_NUMBER_REGISTRATION_SUFFIX,
         regnoRtoCode = formattedRto,
         isLlpd = input.isLlpd.yesNo(),
         isAntitheftFit = input.isAntitheftFit.yesNo(),
-        fuelType = vehicle.fuelType.ifBlank { "DIESEL" },
+        fuelType = vehicle.fuelType,
+        isLlEmp = isCompany.yesNo(),
+        isExternalBifuel = input.externalBifuelType.isNotBlank().yesNo(),
+        externalBifuelType = input.externalBifuelType,
+        externalBifuelValue = input.externalBifuelValue,
         paOwnerDriverSi = paOwnerDriverJson,
         isPaOd = isPaOd.yesNo(),
         isOptedStandaloneCpa = input.isOptedStandaloneCpa.yesNo(),
@@ -233,6 +255,9 @@ fun buildNewCvPremiumInitiateRequest(
         geographicalareaext = input.geographicalAreaExt.yesNo(),
         additionaltowing = input.additionalTowing.yesNo(),
         fibreglasstankfitted = input.fibreGlassTankFitted.yesNo(),
+        fairingPayingPassenger = input.fairPayingPassenger.yesNo(),
+        nonFairingPayingPassenger = input.nonFairPayingPassenger.yesNo(),
+        mudguard = input.mudguard?.yesNo(),
         vehicleClass = if (input.crn > 0L || vehicle.vehicleClass.isNotBlank()) vehicle.vehicleClass else "",
         vehicleSubClass = if (input.crn > 0L || vehicle.vehicleSubClass.isNotBlank()) vehicle.vehicleSubClass else "",
         vehicleClassCode = if (input.crn > 0L || vehicle.vehicleClassCode != null) vehicle.vehicleClassCode else null,
@@ -254,12 +279,6 @@ fun cvManufactureApiDate(month: String, year: String): String {
         ?: return ""
     val cleanYear = year.trim().takeIf { it.length == 4 && it.all(Char::isDigit) } ?: return ""
     return "%s-%02d-01".format(Locale.ENGLISH, cleanYear, monthNumber)
-}
-
-private fun isCvPolicyExpired(expiryApiDate: String, today: LocalDate): Boolean {
-    if (expiryApiDate.isBlank()) return false
-    val parsed = runCatching { LocalDate.parse(expiryApiDate) }.getOrNull() ?: return false
-    return parsed.isBefore(today)
 }
 
 private fun Boolean.yesNo(): String = if (this) YES else NO

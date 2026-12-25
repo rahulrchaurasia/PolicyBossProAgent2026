@@ -6,8 +6,6 @@ import androidx.datastore.preferences.core.emptyPreferences
 import com.policyboss.policybosspro.core.Resource
 import com.policyboss.policybosspro.core.datastore.AppDataManager
 import com.policyboss.policybosspro.feature.carInsurance.data.api.CarInsuranceApi
-import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteRequest
-import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteResponse
 import com.policyboss.policybosspro.feature.carInsurance.data.model.FuelVariantResponseDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PreferredMakeModelDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumInitiateRequest
@@ -28,6 +26,9 @@ import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumIniti
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumListResponseDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumSearchRequest
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumSummaryResponseDto
+import com.policyboss.policybosspro.feature.carInsurance.data.model.QuoteFeedbackResponseDto
+import com.policyboss.policybosspro.feature.carInsurance.data.model.QuoteFeedbackSaveRequest
+import com.policyboss.policybosspro.feature.carInsurance.data.model.QuoteFeedbackUpdateRequest
 import com.policyboss.policybosspro.feature.carInsurance.data.model.SaveUserDataRequest
 import com.policyboss.policybosspro.feature.carInsurance.data.model.SaveUserDataResponseDto
 import com.policyboss.policybosspro.feature.carInsurance.model.DeclinedInsurer
@@ -66,8 +67,6 @@ fun testAppDataManager(): AppDataManager = AppDataManager(InMemoryPreferencesDat
 
 /** API whose calls fail loudly; fakes override repository methods instead. */
 open class ThrowingCarInsuranceApi : CarInsuranceApi {
-    override suspend fun getCarQuotes(request: CarQuoteRequest): Response<CarQuoteResponse> =
-        error("Fake repository overrides getCarQuotes")
 
     override suspend fun getVehicleInfo(request: VehicleInfoRequest): Response<VehicleInfoResponseDto> =
         error("Fake repository overrides getVehicleInfo")
@@ -98,6 +97,12 @@ open class ThrowingCarInsuranceApi : CarInsuranceApi {
 
     override suspend fun saveUserData(request: SaveUserDataRequest): Response<SaveUserDataResponseDto> =
         error("Fake repository overrides saveUserData")
+
+    override suspend fun saveQuoteFeedback(request: QuoteFeedbackSaveRequest): Response<QuoteFeedbackResponseDto> =
+        error("Fake repository overrides saveQuoteFeedback")
+
+    override suspend fun updateQuoteFeedback(request: QuoteFeedbackUpdateRequest): Response<QuoteFeedbackResponseDto> =
+        error("Fake repository overrides updateQuoteFeedback")
 }
 
 fun samplePremiumInitiateResult(crn: String = "11380001") = PremiumInitiateResult(
@@ -195,8 +200,6 @@ open class FakeCarInsuranceRepository(
     var modelListCalls = 0
         private set
 
-    override suspend fun getCarQuotes(request: CarQuoteRequest): Resource<CarQuoteResponse> =
-        Resource.Success(CarQuoteResponse())
 
     override suspend fun getVehicleInfo(registrationNumber: String): Resource<VehicleInfoDomain> {
         vehicleInfoCalls++

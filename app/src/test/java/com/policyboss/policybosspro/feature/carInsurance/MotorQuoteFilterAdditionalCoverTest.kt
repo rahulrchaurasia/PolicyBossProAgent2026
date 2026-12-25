@@ -40,12 +40,13 @@ class MotorQuoteFilterAdditionalCoverTest {
     }
 
     @Test
-    fun `additionalCoverItems are the owner PA cover and legal liability for occupants`() {
+    fun `additionalCoverItems are the owner PA cover and the occupant and employee liabilities`() {
         val items = MotorQuoteFilterData.additionalCoverItems
         assertEquals(
             listOf(
                 "owner_driver_pa" to "Mandatory Personal Accident Cover For Owner-Insured",
-                "ll_occupants" to "Legal Liability For Occupants"
+                "ll_occupants" to "Legal Liability For Occupants",
+                "ll_employee" to "Employee Legal Liability"
             ),
             items.map { it.id to it.title }
         )
@@ -187,7 +188,7 @@ class MotorQuoteFilterAdditionalCoverTest {
         )
         assertTrue(companyState.isCompany)
         assertFalse(companyState.isIndividual)
-        assertEquals(listOf("ll_occupants"), companyState.visibleAdditionalCoverItems.map { it.id })
+        assertEquals(listOf("ll_occupants", "ll_employee"), companyState.visibleAdditionalCoverItems.map { it.id })
     }
 
     @Test
@@ -298,7 +299,7 @@ class MotorQuoteFilterAdditionalCoverTest {
             ownershipType = com.policyboss.policybosspro.feature.carInsurance.model.OwnershipType.COMPANY,
             draftQuoteFilter = filterWithOwnerPa
         )
-        assertEquals(listOf("ll_occupants"), companyState.visibleAdditionalCoverItems.map { it.id })
+        assertEquals(listOf("ll_occupants", "ll_employee"), companyState.visibleAdditionalCoverItems.map { it.id })
         // Only ll_occupants is counted; hidden owner_driver_pa is excluded
         assertEquals(1, companyState.draftFilterCount)
     }

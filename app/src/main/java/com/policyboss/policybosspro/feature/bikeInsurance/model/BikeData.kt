@@ -1,12 +1,10 @@
 package com.policyboss.policybosspro.feature.bikeInsurance.model
 
-import com.policyboss.policybosspro.feature.carInsurance.model.CarBrandModelItem
-import com.policyboss.policybosspro.feature.carInsurance.model.CarVariantItem
 import com.policyboss.policybosspro.ui.components.dropDown.DropdownOption
 import java.time.LocalDate
 
 /**
- * Master constants, labels, and fallback options for Bike Insurance (New Bike & Renew Bike)
+ * Master constants, and labels for Bike Insurance (New Bike & Renew Bike)
  * matching `docs/bike_insurance_spec.md`.
  */
 object BikeInsuranceData {
@@ -42,20 +40,6 @@ object BikeInsuranceData {
 
     fun renewBikeYears(today: LocalDate = LocalDate.now()): List<String> =
         (today.year downTo 2005).map { it.toString() }
-
-    val fallbackBrandModels: List<CarBrandModelItem> = listOf(
-        CarBrandModelItem("HONDA MOTORS", "HONDA MOTORS", "1034", "ACTIVA", isPopular = true, vehicleName = "HONDA MOTORS, ACTIVA"),
-        CarBrandModelItem("HERO MOTOCORP", "HERO MOTOCORP", "1001", "SPLENDOR", isPopular = true, vehicleName = "HERO MOTOCORP, SPLENDOR"),
-        CarBrandModelItem("BAJAJ", "BAJAJ", "943", "PULSAR", isPopular = true, vehicleName = "BAJAJ, PULSAR"),
-        CarBrandModelItem("HONDA MOTORS", "HONDA MOTORS", "1035", "SHINE", isPopular = true, vehicleName = "HONDA MOTORS, SHINE"),
-        CarBrandModelItem("TVS", "TVS", "1050", "JUPITER", isPopular = true, vehicleName = "TVS, JUPITER"),
-        CarBrandModelItem("HERO MOTOCORP", "HERO MOTOCORP", "1002", "PASSION", isPopular = true, vehicleName = "HERO MOTOCORP, PASSION")
-    )
-
-    val fallbackVariants: List<CarVariantItem> = listOf(
-        CarVariantItem("52687", "125 BSVI (DISC)", "PETROL", modelId = "1034", fuelId = "1", cubicCapacity = "125", seatingCapacity = "2"),
-        CarVariantItem("50034", "RS 200", "PETROL", modelId = "943", fuelId = "1", cubicCapacity = "199", seatingCapacity = "2")
-    )
 
     const val PA_DISCLAIMER_NOTE =
         "NOTE - CPA Owner Driver PA Cover is mandatory unless the customer already holds a valid PA cover of INR 15 lakhs (or such other amount as may be specified from time to time by IRDAI) or does not hold a valid driving license"

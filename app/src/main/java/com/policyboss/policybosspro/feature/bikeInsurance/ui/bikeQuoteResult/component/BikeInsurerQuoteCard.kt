@@ -249,7 +249,8 @@ private fun BikeZextraInsurerQuoteContent(
                 isZextraBundleEnabled = true
             )
 
-            BikeQuoteEarningsCard(quote = quote)
+            // No earnings from the quote APIs yet: hide the box instead of showing 0
+            if (quote.totalEarnings > 0) BikeQuoteEarningsCard(quote = quote)
 
             if (showAddOns) {
                 BikeQuoteAddOnsCard(

@@ -116,11 +116,8 @@ data class QuoteFilterState(
         get() = additionalCoverFilterCount(isCompany = false)
 
     fun additionalCoverFilterCount(isCompany: Boolean): Int {
-        val visibleLiabilityCount = if (isCompany) {
-            (selectedLiabilityCoverIds - "owner_driver_pa").size
-        } else {
-            selectedLiabilityCoverIds.size
-        }
+        val visibleLiabilityCount =
+            (selectedLiabilityCoverIds - MotorQuoteFilterData.hiddenCoverId(isCompany)).size
         return visibleLiabilityCount +
             if (!selectedUnNamedPassengerCover.isNullOrBlank() && selectedUnNamedPassengerCover != "No") 1 else 0
     }
@@ -149,7 +146,7 @@ data class QuoteFilterState(
         }
         else -> {
             val base = activeFilterCount
-            if (isCompany && selectedLiabilityCoverIds.contains("owner_driver_pa")) base - 1 else base
+            if (MotorQuoteFilterData.hiddenCoverId(isCompany) in selectedLiabilityCoverIds) base - 1 else base
         }
     }
 
@@ -165,11 +162,7 @@ data class QuoteFilterState(
         get() = selectedLiabilityCoverIds.contains("owner_driver_pa")
 
     fun sanitizeForOwnership(isCompany: Boolean): QuoteFilterState =
-        if (isCompany && selectedLiabilityCoverIds.contains("owner_driver_pa")) {
-            copy(selectedLiabilityCoverIds = selectedLiabilityCoverIds - "owner_driver_pa")
-        } else {
-            this
-        }
+        copy(selectedLiabilityCoverIds = selectedLiabilityCoverIds - MotorQuoteFilterData.hiddenCoverId(isCompany))
 
     val activeFilterCount: Int
         get() {
@@ -191,6 +184,9 @@ data class QuoteFilterState(
 
 object MotorQuoteFilterData {
     const val ZERO_DEP_ADDON_ID = "addon_zero_dep_cover"
+
+    /** Legal liability to the company's employees (`is_ll_emp`). */
+    const val EMPLOYEE_LIABILITY_ID = "ll_employee"
 
     /** RoadSide Assistance: already part of the Zextra bundle (CPA + RSA), so the two never stay on together. */
     const val ROAD_ASSIST_ADDON_ID = "addon_road_assist_cover"
@@ -321,8 +317,16 @@ object MotorQuoteFilterData {
 
     val additionalCoverItems = listOf(
         LiabilityCoverItem("owner_driver_pa", "Mandatory Personal Accident Cover For Owner-Insured"),
-        LiabilityCoverItem("ll_occupants", "Legal Liability For Occupants")
+        LiabilityCoverItem("ll_occupants", "Legal Liability For Occupants"),
+        LiabilityCoverItem(EMPLOYEE_LIABILITY_ID, "Employee Legal Liability")
     )
+
+    /** Owner-driver PA is for an individual owner only, employee liability for a company only. */
+    fun hiddenCoverId(isCompany: Boolean): String =
+        if (isCompany) "owner_driver_pa" else EMPLOYEE_LIABILITY_ID
+
+    fun additionalCoverItemsFor(isCompany: Boolean): List<LiabilityCoverItem> =
+        additionalCoverItems.filter { it.id != hiddenCoverId(isCompany) }
 
     val liabilityItems = additionalCoverItems
 

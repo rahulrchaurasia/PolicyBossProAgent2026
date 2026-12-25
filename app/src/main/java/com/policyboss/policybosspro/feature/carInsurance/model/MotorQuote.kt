@@ -97,6 +97,8 @@ data class PolicyBreakupSnapshot(
     val odCngLpg: Int = 0,
     val odAntiTheftDiscount: Int = 0,
     val odVoluntaryDiscount: Int = 0,
+    val odPaydDiscount: Int = 0,
+    val odAaiDiscount: Int = 0,
     val tpFinalPremium: Int = 0,
     val tpBasic: Int = 0,
     val tpCngLpg: Int = 0,
@@ -140,9 +142,18 @@ data class EarningsBreakdown(
 
 enum class MotorQuoteSortOption(val displayName: String) {
     RECOMMENDED("Recommended"),
-    LOWEST_PREMIUM("Lowest Premium"),
+    HIGHEST_PREMIUM("High to Low"),
+    LOWEST_PREMIUM("Low to High"),
     HIGHEST_EARNINGS("Highest Earnings"),
-    BEST_CLAIM_RATIO("Best Claim Settlement")
+    BEST_CLAIM_RATIO("Best Claim Settlement");
+
+    companion object {
+        /**
+         * Options offered in the sort sheet. Earnings and claim ratio are left out: the quote
+         * APIs send neither, so sorting by them changes nothing.
+         */
+        val visibleOptions = listOf(RECOMMENDED, HIGHEST_PREMIUM, LOWEST_PREMIUM)
+    }
 }
 
 object MotorQuoteDefaults {

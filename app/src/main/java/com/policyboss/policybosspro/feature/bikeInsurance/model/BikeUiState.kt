@@ -11,7 +11,9 @@ import com.policyboss.policybosspro.feature.carInsurance.model.FuelVariantCatalo
 import com.policyboss.policybosspro.feature.carInsurance.model.FuelVariantState
 import com.policyboss.policybosspro.feature.carInsurance.model.ModelListState
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuote
+import com.policyboss.policybosspro.feature.carInsurance.model.MotorFormRules
 import com.policyboss.policybosspro.feature.carInsurance.model.NavigationDirection
+import com.policyboss.policybosspro.feature.carInsurance.model.NewCarDateRules
 import com.policyboss.policybosspro.feature.carInsurance.model.OwnershipType
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumPollStatus
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumProgress
@@ -22,6 +24,7 @@ import com.policyboss.policybosspro.feature.carInsurance.model.QuotesUpdatedNoti
 import com.policyboss.policybosspro.feature.carInsurance.model.RtoItem
 import com.policyboss.policybosspro.feature.carInsurance.model.VehicleLookupState
 import com.policyboss.policybosspro.ui.components.dropDown.DropdownOption
+import java.time.LocalDate
 import java.util.Locale
 
 enum class BikeBottomSheet {
@@ -110,9 +113,11 @@ data class BikeUiState(
     val fuelVariantCatalog: FuelVariantCatalog? = null,
 
     // Dates
+    /** The lookup returned every date, so they can't be changed. */
+    val areDatesLocked: Boolean = false,
     val registrationDate: String = "",
-    val manufacturingMonth: String = "Dec",
-    val manufacturingYear: String = "2026",
+    val manufacturingMonth: String = "",
+    val manufacturingYear: String = "",
     val manufacturingMonths: List<String> = BikeInsuranceData.months,
     val manufacturingYears: List<String> = BikeInsuranceData.renewBikeYears(),
 
@@ -161,6 +166,9 @@ data class BikeUiState(
     val showSortSheet: Boolean = false,
     val buyNowConfirmQuote: BikeQuote? = null,
     val showFeedbackDialog: Boolean = false,
+    val feedbackRating: Int = 0,
+    val feedbackText: String = "",
+    val isSubmittingFeedback: Boolean = false,
     val scrollToTopTrigger: Long = 0L,
     val scrollToTopImmediate: Boolean = false,
     val hasBundlePaymentDone: Boolean = false,
@@ -203,7 +211,33 @@ data class BikeUiState(
         get() = isNewBike && policyType == BikePolicyType.NEW_COMPREHENSIVE_1_5
 
     val shouldShowClaimAndNcb: Boolean
-        get() = !isNewBike && !isTpOnlyFilter && hasExistingPolicy
+        get() = !isNewBike && !isTpOnlyFilter && hasExistingPolicy &&
+            !MotorFormRules.isExpiredOver90Days(policyExpiryDate, LocalDate.now())
+
+    /** Website wording: a TP policy is any policy, the other types ask for a comprehensive one. */
+    val existingPolicyQuestion: String
+        get() = if (isTpOnlyFilter) "Do You Have Existing Policy?" else "Do You Have Existing Comprehensive Policy?"
+
+    val showOdOnlyNote: Boolean
+        get() = !isNewBike && isOdOnlyFilter
+
+    /** Registration year and the 2 before it; the full list until a registration date is known. */
+    val selectableManufacturingYears: List<String>
+        get() = if (areDatesLocked) {
+            manufacturingYears
+        } else {
+            NewCarDateRules.parseFormDate(registrationDate)?.let(NewCarDateRules::manufacturingYears) ?: manufacturingYears
+        }
+
+    /** In the registration year only up to the registration month. */
+    val selectableManufacturingMonths: List<String>
+        get() = if (areDatesLocked) {
+            manufacturingMonths
+        } else {
+            NewCarDateRules.parseFormDate(registrationDate)
+                ?.let { NewCarDateRules.manufacturingMonths(manufacturingYear, it) }
+                ?: manufacturingMonths
+        }
 
     val showFilterCategoryRail: Boolean
         get() = !isTpOnlyFilter

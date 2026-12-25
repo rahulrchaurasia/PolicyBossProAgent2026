@@ -212,20 +212,25 @@ data class BikePolicyBreakupDetails(
                 caption = "Section II",
                 title = "Legal Liability to Occupants / Pillion Rider",
                 subtitle = "Choice pending",
-                totalAmount = snapshot.tpOccupantsLl,
+                totalAmount = snapshot.tpOccupantsLl + snapshot.tpPaidDriverLl,
                 rows = listOf(
                     BikeBreakupRow(
                         label = "Legal Liability to Occupants / Pillion Rider",
                         subtitle = "Choice pending · excluded from initial estimate",
                         amount = snapshot.tpOccupantsLl,
                         amountDisplayOverride = if (snapshot.tpOccupantsLl > 0) null else "N/A"
+                    ),
+                    BikeBreakupRow(
+                        label = "Legal Liability To Paid Driver",
+                        amount = snapshot.tpPaidDriverLl,
+                        amountDisplayOverride = if (snapshot.tpPaidDriverLl > 0) null else "N/A"
                     )
                 ),
                 defaultExpanded = true
             )
 
             // Section III — Personal Accident Cover
-            val sectionIIITotal = snapshot.tpOwnerDriverPa + snapshot.tpOccupantsPa
+            val sectionIIITotal = snapshot.tpOwnerDriverPa + snapshot.tpOccupantsPa + snapshot.tpUnnamedPassengerPa
             val sectionIII = BikeBreakupSection(
                 id = "section_iii",
                 caption = "Section III",
@@ -244,6 +249,11 @@ data class BikePolicyBreakupDetails(
                         subtitle = "Choice pending · excluded from initial estimate",
                         amount = snapshot.tpOccupantsPa,
                         amountDisplayOverride = if (snapshot.tpOccupantsPa > 0) null else "N/A"
+                    ),
+                    BikeBreakupRow(
+                        label = "III (iii) PA Cover for Unnamed Passenger",
+                        amount = snapshot.tpUnnamedPassengerPa,
+                        amountDisplayOverride = if (snapshot.tpUnnamedPassengerPa > 0) null else "N/A"
                     )
                 ),
                 defaultExpanded = true
@@ -420,11 +430,9 @@ data class BikePolicyBreakupDetails(
                 defaultExpanded = true
             )
 
-            val isPaChosen = (!uiState.isCompany && (
-                uiState.cpaOption == BikeCpaOption.INSURER_CPA ||
-                    uiState.cpaOption == BikeCpaOption.ZEXTRA_SWITCH ||
-                    uiState.cpaOption == BikeCpaOption.ZEXTRA_PLUS
-                )) || snapshot.tpOwnerDriverPa > 0
+            // Only for an individual who chose No CPA: a company and an OD policy have no owner's PA cover
+            val declinedPa = !uiState.isCompany && !uiState.isOdOnlyFilter &&
+                uiState.cpaOption == BikeCpaOption.NO_CPA && snapshot.tpOwnerDriverPa <= 0
 
             val displayNet = if (snapshot.netPremium > 0) {
                 snapshot.netPremium
@@ -465,7 +473,7 @@ data class BikePolicyBreakupDetails(
                 taxesSection = taxesSection,
                 netPremium = displayNet,
                 finalPremium = displayFinal,
-                showNoPaDisclaimer = !isPaChosen,
+                showNoPaDisclaimer = declinedPa,
                 ownDamagePremium = if (isTpOnly) 0 else snapshot.odFinalPremium,
                 chargedAddOnRows = chargedAddOnRows,
                 chargedAddOnTotal = if (isTpOnly) 0 else {

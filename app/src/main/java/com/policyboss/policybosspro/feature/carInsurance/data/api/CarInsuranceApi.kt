@@ -1,8 +1,6 @@
 package com.policyboss.policybosspro.feature.carInsurance.data.api
 
 import com.policyboss.policybosspro.core.network.NetworkConstants
-import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteRequest
-import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteResponse
 import com.policyboss.policybosspro.feature.carInsurance.data.model.FuelVariantResponseDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PreferredMakeModelDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumInitiateRequest
@@ -10,6 +8,9 @@ import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumIniti
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumListResponseDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumSearchRequest
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumSummaryResponseDto
+import com.policyboss.policybosspro.feature.carInsurance.data.model.QuoteFeedbackResponseDto
+import com.policyboss.policybosspro.feature.carInsurance.data.model.QuoteFeedbackSaveRequest
+import com.policyboss.policybosspro.feature.carInsurance.data.model.QuoteFeedbackUpdateRequest
 import com.policyboss.policybosspro.feature.carInsurance.data.model.SaveUserDataRequest
 import com.policyboss.policybosspro.feature.carInsurance.data.model.SaveUserDataResponseDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.VehicleInfoRequest
@@ -23,11 +24,6 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface CarInsuranceApi {
-
-    @POST("car-insurance/quote")
-    suspend fun getCarQuotes(
-        @Body request: CarQuoteRequest
-    ): Response<CarQuoteResponse>
 
     /**
      * Vahan lookup by registration number.
@@ -124,7 +120,27 @@ interface CarInsuranceApi {
         @Body request: SaveUserDataRequest
     ): Response<SaveUserDataResponseDto>
 
+    /**
+     * Saves the agent's rating of the quotes; answers with the feedback id.
+     * POST https://api.policyboss.com:5443/postservicecall/pb_feedbacks/save
+     */
+    @POST(FEEDBACK_SAVE_URL)
+    suspend fun saveQuoteFeedback(
+        @Body request: QuoteFeedbackSaveRequest
+    ): Response<QuoteFeedbackResponseDto>
+
+    /**
+     * Adds the comment to a saved feedback.
+     * POST https://api.policyboss.com:5443/postservicecall/pb_feedbacks/update
+     */
+    @POST(FEEDBACK_UPDATE_URL)
+    suspend fun updateQuoteFeedback(
+        @Body request: QuoteFeedbackUpdateRequest
+    ): Response<QuoteFeedbackResponseDto>
+
     companion object {
+        const val FEEDBACK_SAVE_URL = NetworkConstants.QUOTE_API_BASE_URL + "postservicecall/pb_feedbacks/save"
+        const val FEEDBACK_UPDATE_URL = NetworkConstants.QUOTE_API_BASE_URL + "postservicecall/pb_feedbacks/update"
         const val SAVE_USER_DATA_URL = NetworkConstants.QUOTE_API_BASE_URL + "quote/save_user_data"
         const val PREMIUM_SUMMARY_URL = NetworkConstants.QUOTE_API_BASE_URL + "quote/premium_summary"
         const val PREMIUM_LIST_URL = NetworkConstants.QUOTE_API_BASE_URL + "quote/premium_list_db"

@@ -146,18 +146,6 @@ fun PremiumBreakupSection(
             Spacer(modifier = Modifier.height(12.dp))
         }
 
-        // Bundle Details Group (if present)
-        breakupDetails.bundleGroup?.let { bundle ->
-            BreakupAccordionGroup(
-                group = bundle,
-                isExpanded = expandedStates["bundle"] == true,
-                onToggleExpand = {
-                    expandedStates["bundle"] = !(expandedStates["bundle"] ?: false)
-                }
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-        }
-
         // Separate Addons Group (legacy/sample fallback if non-null)
         breakupDetails.addonGroup?.let { addons ->
             BreakupAccordionGroup(
@@ -286,6 +274,18 @@ fun PremiumBreakupSection(
                     color = AppColors.PrimaryBlue
                 )
             }
+        }
+
+        // Bundle Details (if present): below Final Premium because it is not part of it
+        breakupDetails.bundleGroup?.let { bundle ->
+            Spacer(modifier = Modifier.height(12.dp))
+            BreakupAccordionGroup(
+                group = bundle,
+                isExpanded = expandedStates["bundle"] == true,
+                onToggleExpand = {
+                    expandedStates["bundle"] = !(expandedStates["bundle"] ?: false)
+                }
+            )
         }
 
         if (breakupDetails.showNoPaDisclaimer) {

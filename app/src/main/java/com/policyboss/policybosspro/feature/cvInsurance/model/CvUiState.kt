@@ -4,8 +4,11 @@ import androidx.compose.runtime.Immutable
 import com.policyboss.policybosspro.core.network.AppError
 import com.policyboss.policybosspro.feature.carInsurance.model.DatePickerType
 import com.policyboss.policybosspro.feature.carInsurance.model.DeclinedInsurer
+import com.policyboss.policybosspro.feature.carInsurance.model.FuelVariantCatalog
 import com.policyboss.policybosspro.feature.carInsurance.model.FuelVariantState
+import com.policyboss.policybosspro.feature.carInsurance.model.MotorFormRules
 import com.policyboss.policybosspro.feature.carInsurance.model.NavigationDirection
+import com.policyboss.policybosspro.feature.carInsurance.model.NewCarDateRules
 import com.policyboss.policybosspro.feature.carInsurance.model.OwnershipType
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumPollStatus
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumProgress
@@ -15,6 +18,7 @@ import com.policyboss.policybosspro.feature.carInsurance.model.RtoItem
 import com.policyboss.policybosspro.feature.carInsurance.model.VehicleInfoDomain
 import com.policyboss.policybosspro.feature.carInsurance.model.VehicleLookupState
 import com.policyboss.policybosspro.ui.components.dropDown.DropdownOption
+import java.time.LocalDate
 
 @Immutable
 data class ValidationAlert(
@@ -64,6 +68,9 @@ data class CvUiState(
     val availableVariants: List<CvVariant> = emptyList(),
     val selectedVariant: CvVariant? = null,
     val fuelVariantState: FuelVariantState = FuelVariantState.Idle,
+    /** Value of an externally fitted CNG / LPG kit; asked only when [showExternalKitField]. */
+    val externalKitValue: String = "",
+    val externalKitError: String? = null,
 
     // 3-step CV Details bottom sheet state (exact mirror of BikeDetailsBottomSheet)
     val isCvDetailsSheetOpen: Boolean = false,
@@ -110,6 +117,11 @@ data class CvUiState(
     val showNoCpaConsentDialog: Boolean = false,
     val showSortSheet: Boolean = false,
     val showFeedbackDialog: Boolean = false,
+    val feedbackRating: Int = 0,
+    val feedbackText: String = "",
+    val isSubmittingFeedback: Boolean = false,
+    /** Royal Sundaram has quoted this vehicle: only then the Mudguard cover is offered. */
+    val hasRoyalSundaram: Boolean = false,
     val activeControlInfo: ValidationAlert? = null,
     val quotesUpdatedNotice: QuotesUpdatedNotice? = null,
     val scrollToTopTrigger: Long = 0L,
@@ -183,7 +195,9 @@ data class CvUiState(
             ?: vehicleInfo?.fuelType.orEmpty()
 
     val vehicleDisplayName: String
-        get() = selectedVariant?.combinedLabel
+        get() = selectedVariant?.let { variant ->
+            if (showExternalKitField) variant.copy(fuelName = selectedFuel).combinedLabel else variant.combinedLabel
+        }
             ?: vehicleInfo?.carDetailsSummary
                 ?.replace(Regex("\\s*\\(0\\s*CC\\)", RegexOption.IGNORE_CASE), "")
                 ?.trim()
@@ -209,8 +223,58 @@ data class CvUiState(
     val manufacturingMonths: List<String>
         get() = CvInsuranceData.months
 
+    /** Months offered: in the registration year only up to the registration month. */
+    val selectableManufacturingMonths: List<String>
+        get() = if (areDatesLocked) {
+            manufacturingMonths
+        } else {
+            NewCarDateRules.parseFormDate(registrationDate)
+                ?.let { NewCarDateRules.manufacturingMonths(manufacturingYear, it) }
+                ?: manufacturingMonths
+        }
+
     val manufacturingYears: List<String>
-        get() = if (isNewCv) CvInsuranceData.newCvManufacturingYears else CvInsuranceData.manufacturingYears
+        get() = when {
+            areDatesLocked -> CvInsuranceData.manufacturingYears
+            else -> NewCarDateRules.parseFormDate(registrationDate)?.let(NewCarDateRules::manufacturingYears)
+                ?: if (isNewCv) CvInsuranceData.newCvManufacturingYears else CvInsuranceData.manufacturingYears
+        }
+
+    /** The lookup returned every date, so they can't be changed. */
+    val areDatesLocked: Boolean
+        get() = isContinueWithCvNumber && vehicleInfo != null &&
+            vehicleInfo.registrationDate.isNotBlank() &&
+            vehicleInfo.manufacturingMonth.isNotBlank() &&
+            vehicleInfo.manufacturingYear.isNotBlank()
+
+    /** Not asked for TP Only, without an existing policy, or when it expired over 90 days ago. */
+    val shouldShowClaimAndNcb: Boolean
+        get() = !isNewCv && hasExistingPolicy && !isTpOnlyFilter &&
+            !MotorFormRules.isExpiredOver90Days(policyExpiryDate, LocalDate.now())
+
+    val showExternalKitField: Boolean
+        get() = FuelVariantCatalog.isExternalFitted(selectedFuel)
+
+    val resolvedClassSlug: String
+        get() = vehicleClassSlug.ifBlank { selectedVariant?.resolvedVehicleClassSlug.orEmpty() }
+            .ifBlank { CvVehicleClassDefaults.expectedProductTypeFor(selectedVehicleClass).orEmpty().lowercase() }
+
+    val resolvedSubClassSlug: String
+        get() = vehicleSubClassSlug.ifBlank { selectedVariant?.resolvedSubClassSlug.orEmpty() }
+
+    val coverVisibility: CvCoverVisibility
+        get() = CvCoverVisibility.of(resolvedClassSlug, isTpOnlyFilter, hasRoyalSundaram)
+
+    /** Everything the website requires before quoting; new and renew forms ask different things. */
+    val hasRequiredFormData: Boolean
+        get() {
+            val hasVehicle = selectedVariant != null || (vehicleInfo?.variantId?.toIntOrNull() ?: 0) > 0
+            val hasRto = selectedRto != null || (vehicleInfo?.rtoCode?.toIntOrNull() ?: 0) > 0
+            val hasDates = registrationDate.isNotBlank() && manufacturingMonth.isNotBlank() && manufacturingYear.isNotBlank()
+            val hasPreviousPolicy = isNewCv || !hasExistingPolicy ||
+                (policyExpiryDate.isNotBlank() && (previousInsurerId.toIntOrNull() ?: 0) > 0)
+            return customerName.isNotBlank() && hasVehicle && hasRto && hasDates && hasPreviousPolicy
+        }
 
     val policyTypeOptions: List<String>
         get() = CvInsuranceData.policyTypes
@@ -222,7 +286,7 @@ data class CvUiState(
         get() = DropdownOption(ncbPercent.filter(Char::isDigit).ifBlank { "0" }, ncbPercent.ifBlank { "0%" })
 
     val selectedInsurerOption: DropdownOption<String>?
-        get() = if (previousInsurerId.isNotBlank() || previousInsurerName.isNotBlank()) {
+        get() = if ((previousInsurerId.toIntOrNull() ?: 0) > 0) {
             DropdownOption(previousInsurerId, previousInsurerName.ifBlank { previousInsurerId })
         } else {
             null
@@ -242,12 +306,13 @@ data class CvUiState(
     val filteredFuelTypes: List<String>
         get() {
             val q = sheetSearchQuery.trim()
-            return if (q.isBlank()) availableFuels else availableFuels.filter { it.contains(q, ignoreCase = true) }
+            val fuels = CvFormRules.selectableFuels(availableFuels, resolvedSubClassSlug)
+            return if (q.isBlank()) fuels else fuels.filter { it.contains(q, ignoreCase = true) }
         }
 
     val filteredVariants: List<CvVariant>
         get() {
-            val fuelFilter = (draftFuel ?: selectedFuel).trim()
+            val fuelFilter = CvFormRules.variantFuel(draftFuel ?: selectedFuel)
             val base = if (fuelFilter.isNotBlank()) {
                 availableVariants.filter { it.fuelName.equals(fuelFilter, ignoreCase = true) }
                     .ifEmpty { availableVariants }
@@ -283,7 +348,7 @@ data class CvUiState(
         get() = quotes.filter { it.id in compareSelectedIds }.take(3)
 
     val activeFilterCount: Int
-        get() = appliedQuoteFilter.activeFilterCount(isTpOnly = isTpOnlyFilter, isCompany = isCompany)
+        get() = appliedQuoteFilter.onlyOffered(coverVisibility).activeFilterCount(isTpOnly = isTpOnlyFilter, isCompany = isCompany)
 
     fun coerceFilterCategory(category: CvFilterCategory): CvFilterCategory =
         if (category in availableFilterCategories) category else availableFilterCategories.first()

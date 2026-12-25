@@ -57,6 +57,7 @@ import com.policyboss.policybosspro.feature.cvInsurance.model.CvQuoteFilterData
 import com.policyboss.policybosspro.feature.cvInsurance.model.CvQuoteFilterState
 import com.policyboss.policybosspro.feature.cvInsurance.model.CvUiEvent
 import com.policyboss.policybosspro.feature.cvInsurance.model.CvUiState
+import com.policyboss.policybosspro.feature.cvInsurance.model.onlyOffered
 import com.policyboss.policybosspro.feature.cvInsurance.viewmodel.CvViewModel
 import com.policyboss.policybosspro.ui.ObserveAsEvents
 import com.policyboss.policybosspro.ui.components.checkbox.AppCheckboxOption
@@ -182,7 +183,11 @@ fun CvQuoteFilterScreen(
                     }
 
                     CvFilterCategory.DISCOUNTS -> {
-                        CvDiscountsContent(draft = draft, onAction = onAction)
+                        CvDiscountsContent(
+                            draft = draft,
+                            showOtherUse = uiState.coverVisibility.otherUse,
+                            onAction = onAction
+                        )
                     }
                 }
             }
@@ -190,7 +195,7 @@ fun CvQuoteFilterScreen(
 
         HorizontalDivider(color = Color(0xFFE2E8F0), thickness = 1.dp)
 
-        val draftCount = draft.activeFilterCount(isTpOnly = uiState.isTpOnlyFilter, isCompany = uiState.isCompany)
+        val draftCount = draft.onlyOffered(uiState.coverVisibility).activeFilterCount(isTpOnly = uiState.isTpOnlyFilter, isCompany = uiState.isCompany)
         val isApplyEnabled = uiState.isTpOnlyFilter || draft.isAccessoriesValid
         FilterBottomCtaBar(
             activeFilterCount = draftCount,
@@ -308,7 +313,10 @@ private fun CvAdditionalCoverContent(
         color = AppColors.Slate900
     )
 
-    CvQuoteFilterData.additionalCoverItems.forEach { cover ->
+    val visible = uiState.coverVisibility
+    CvQuoteFilterData.additionalCoverItems.filter {
+        it.id != CvQuoteFilterData.COVER_MUDGUARD || visible.mudguard
+    }.forEach { cover ->
         val disabled = uiState.isCompany && cover.id == CvQuoteFilterData.COVER_OWNER_DRIVER_PA
         val checked = !disabled && (cover.id in draft.selectedLiabilityCoverIds)
         AppCheckboxOption(
@@ -336,29 +344,53 @@ private fun CvAdditionalCoverContent(
 
     HorizontalDivider(color = Color(0xFFE2E8F0))
 
-    CvYesNoRadioGroup("Legal Liability to Paid Cleaner:", draft.cleanerLl) {
-        onAction(CvAction.DraftFilterUpdated(draft.copy(cleanerLl = it)))
+    if (visible.cleanerLl) {
+        CvYesNoRadioGroup("Legal Liability to Paid Cleaner:", draft.cleanerLl) {
+            onAction(CvAction.DraftFilterUpdated(draft.copy(cleanerLl = it)))
+        }
     }
-    CvYesNoRadioGroup("Geographical Area Extended:", draft.geographicalAreaExt) {
-        onAction(CvAction.DraftFilterUpdated(draft.copy(geographicalAreaExt = it)))
+    if (visible.geographicalAreaExt) {
+        CvYesNoRadioGroup("Geographical Area Extended:", draft.geographicalAreaExt) {
+            onAction(CvAction.DraftFilterUpdated(draft.copy(geographicalAreaExt = it)))
+        }
     }
-    CvYesNoRadioGroup("Additional Towing:", draft.additionalTowing) {
-        onAction(CvAction.DraftFilterUpdated(draft.copy(additionalTowing = it)))
+    if (visible.additionalTowing) {
+        CvYesNoRadioGroup("Additional Towing:", draft.additionalTowing) {
+            onAction(CvAction.DraftFilterUpdated(draft.copy(additionalTowing = it)))
+        }
     }
-    CvYesNoRadioGroup("Fibre Glass Fuel Tank Fitted:", draft.fibreGlassTankFitted) {
-        onAction(CvAction.DraftFilterUpdated(draft.copy(fibreGlassTankFitted = it)))
+    if (visible.fibreGlassTankFitted) {
+        CvYesNoRadioGroup("Fibre Glass Fuel Tank Fitted:", draft.fibreGlassTankFitted) {
+            onAction(CvAction.DraftFilterUpdated(draft.copy(fibreGlassTankFitted = it)))
+        }
     }
     CvYesNoRadioGroup("IMT 23:", draft.imt23) {
         onAction(CvAction.DraftFilterUpdated(draft.copy(imt23 = it)))
     }
-    CvYesNoRadioGroup("Personal Accident Cover For Employee:", draft.empPa) {
-        onAction(CvAction.DraftFilterUpdated(draft.copy(empPa = it)))
+    if (visible.empPa) {
+        CvYesNoRadioGroup("Personal Accident Cover For Employee:", draft.empPa) {
+            onAction(CvAction.DraftFilterUpdated(draft.copy(empPa = it)))
+        }
     }
-    CvYesNoRadioGroup("Legal Liability to Paid Coolie:", draft.coolieLl) {
-        onAction(CvAction.DraftFilterUpdated(draft.copy(coolieLl = it)))
+    if (visible.coolieLl) {
+        CvYesNoRadioGroup("Legal Liability to Paid Coolie:", draft.coolieLl) {
+            onAction(CvAction.DraftFilterUpdated(draft.copy(coolieLl = it)))
+        }
     }
-    CvYesNoRadioGroup("Legal Liability to Conductor:", draft.conductorLl) {
-        onAction(CvAction.DraftFilterUpdated(draft.copy(conductorLl = it)))
+    if (visible.conductorLl) {
+        CvYesNoRadioGroup("Legal Liability to Conductor:", draft.conductorLl) {
+            onAction(CvAction.DraftFilterUpdated(draft.copy(conductorLl = it)))
+        }
+    }
+    if (visible.fairPayingPassenger) {
+        CvYesNoRadioGroup("Fare Paying Passenger:", draft.fairPayingPassenger) {
+            onAction(CvAction.DraftFilterUpdated(draft.copy(fairPayingPassenger = it)))
+        }
+    }
+    if (visible.nonFairPayingPassenger) {
+        CvYesNoRadioGroup("Non Fare Paying Passenger:", draft.nonFairPayingPassenger) {
+            onAction(CvAction.DraftFilterUpdated(draft.copy(nonFairPayingPassenger = it)))
+        }
     }
 
     HorizontalDivider(color = Color(0xFFE2E8F0))
@@ -415,6 +447,7 @@ private fun CvAdditionalCoverContent(
 @Composable
 private fun CvDiscountsContent(
     draft: CvQuoteFilterState,
+    showOtherUse: Boolean,
     onAction: (CvAction) -> Unit
 ) {
     Text(text = "Discounts", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = AppColors.Slate900)
@@ -422,8 +455,10 @@ private fun CvDiscountsContent(
     CvYesNoRadioGroup("Anti Theft Device:", draft.antiTheftDevice) {
         onAction(CvAction.DraftFilterUpdated(draft.copy(antiTheftDevice = it)))
     }
-    CvYesNoRadioGroup("Other Use:", draft.otherUse) {
-        onAction(CvAction.DraftFilterUpdated(draft.copy(otherUse = it)))
+    if (showOtherUse) {
+        CvYesNoRadioGroup("Other Use:", draft.otherUse) {
+            onAction(CvAction.DraftFilterUpdated(draft.copy(otherUse = it)))
+        }
     }
     CvYesNoRadioGroup("Own Premises:", draft.ownPremises) {
         onAction(CvAction.DraftFilterUpdated(draft.copy(ownPremises = it)))

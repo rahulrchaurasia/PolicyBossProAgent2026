@@ -1,5 +1,10 @@
 package com.policyboss.policybosspro.feature.home.ui_home
 
+import com.policyboss.policybosspro.ui.components.dialog.AppConfirmPopup
+import com.policyboss.policybosspro.feature.carInsurance.model.QuotePopup
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -46,6 +51,9 @@ fun HomeRoute(
     val context = LocalContext.current
     val snackbarHostState = com.policyboss.policybosspro.ui.components.snackBar.LocalAppSnackbar.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    // Car form without a number: the notice first, the form on Continue
+    var withoutNumberNotice by rememberSaveable { mutableStateOf<WithoutNumberProduct?>(null) }
 
     LifecycleResumeEffect(viewModel) {
         viewModel.refreshPospStatus()
@@ -162,7 +170,7 @@ fun HomeRoute(
                             "Renew Policy - ${action.lead.name}"
                         )
                     } else {
-                        onNavigateToNewCar(CarEntryMode.WITHOUT_CAR_NUMBER)
+                        withoutNumberNotice = WithoutNumberProduct.CAR
                     }
                 }
                 is HomeAction.OnPospViewBenefitsClick -> {
@@ -194,7 +202,11 @@ fun HomeRoute(
                 },
                 onOptionSelected = { entryMode ->
                     viewModel.onAction(HomeAction.OnDismissNoRegistrationBottomSheet)
-                    onNavigateToNewCv(entryMode)
+                    if (entryMode == CvEntryMode.WITHOUT_CV_NUMBER) {
+                        withoutNumberNotice = WithoutNumberProduct.CV
+                    } else {
+                        onNavigateToNewCv(entryMode)
+                    }
                 }
             )
         } else if (isBikeTab) {
@@ -204,7 +216,11 @@ fun HomeRoute(
                 },
                 onOptionSelected = { entryMode ->
                     viewModel.onAction(HomeAction.OnDismissNoRegistrationBottomSheet)
-                    onNavigateToNewBike(entryMode)
+                    if (entryMode == BikeEntryMode.WITHOUT_BIKE_NUMBER) {
+                        withoutNumberNotice = WithoutNumberProduct.BIKE
+                    } else {
+                        onNavigateToNewBike(entryMode)
+                    }
                 }
             )
         } else {
@@ -214,10 +230,32 @@ fun HomeRoute(
                 },
                 onOptionSelected = { entryMode ->
                     viewModel.onAction(HomeAction.OnDismissNoRegistrationBottomSheet)
-                    onNavigateToNewCar(entryMode)
+                    if (entryMode == CarEntryMode.WITHOUT_CAR_NUMBER) {
+                        withoutNumberNotice = WithoutNumberProduct.CAR
+                    } else {
+                        onNavigateToNewCar(entryMode)
+                    }
                 }
             )
         }
+    }
+
+    withoutNumberNotice?.let { product ->
+        val notice = QuotePopup.WithoutCarNumberNotice
+        AppConfirmPopup(
+            title = notice.title,
+            message = notice.message,
+            confirmLabel = notice.confirmLabel,
+            onConfirm = {
+                withoutNumberNotice = null
+                when (product) {
+                    WithoutNumberProduct.CAR -> onNavigateToNewCar(CarEntryMode.WITHOUT_CAR_NUMBER)
+                    WithoutNumberProduct.BIKE -> onNavigateToNewBike(BikeEntryMode.WITHOUT_BIKE_NUMBER)
+                    WithoutNumberProduct.CV -> onNavigateToNewCv(CvEntryMode.WITHOUT_CV_NUMBER)
+                }
+            },
+            onDismiss = { withoutNumberNotice = null }
+        )
     }
 
     // Figma Sync Incentive Bottom Sheet
@@ -250,3 +288,6 @@ fun HomeRoute(
         )
     }
 }
+
+/** Vehicle whose "without number" notice is open. */
+private enum class WithoutNumberProduct { CAR, BIKE, CV }

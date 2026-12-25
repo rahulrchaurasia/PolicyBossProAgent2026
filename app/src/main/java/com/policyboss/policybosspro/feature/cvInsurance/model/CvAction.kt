@@ -30,6 +30,8 @@ sealed interface CvAction {
     data class OnDateSelected(val dateString: String) : CvAction
     data class ManufacturingMonthChanged(val value: String) : CvAction
     data class ManufacturingYearChanged(val value: String) : CvAction
+    /** Value of the externally fitted CNG / LPG kit. */
+    data class OnExternalKitValueChange(val value: String) : CvAction
     data object SubmitForm : CvAction
 
     // 3-step CV Details bottom sheet
@@ -56,6 +58,9 @@ sealed interface CvAction {
     data class OnShowSortSheet(val show: Boolean) : CvAction
     data class SortOrderSelected(val order: CvQuoteSortOrder) : CvAction
     data class OnShowFeedbackDialog(val show: Boolean) : CvAction
+    data class OnFeedbackRatingChange(val rating: Int) : CvAction
+    data class OnFeedbackTextChange(val text: String) : CvAction
+    data object OnSubmitFeedback : CvAction
     data class OnControlHeaderClick(val titleAndMessage: String) : CvAction
     data object OnDismissControlInfo : CvAction
     data object OnDismissValidationAlert : CvAction

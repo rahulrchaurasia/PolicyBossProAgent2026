@@ -217,6 +217,8 @@ private fun buildBreakupSnapshot(
         odCngLpg = amount(pOd, fOd, "od_cng_lpg"),
         odAntiTheftDiscount = amount(pOd, fOd, "od_disc_anti_theft"),
         odVoluntaryDiscount = amount(pOd, fOd, "od_disc_vol_deduct"),
+        odPaydDiscount = amount(pOd, fOd, "od_disc_payd"),
+        odAaiDiscount = amount(pOd, fOd, "od_disc_aai"),
         tpFinalPremium = amount(pLiab, fLiab, "tp_final_premium"),
         tpBasic = amount(pLiab, fLiab, "tp_basic"),
         tpCngLpg = amount(pLiab, fLiab, "tp_cng_lpg"),
@@ -333,6 +335,8 @@ private fun parseAdditionalCoverPrices(
         ?.let { result["owner_driver_pa"] = it }
     positiveFromMaps(breakup?.liability, planBreakup?.liability, "tp_cover_occupants_ll")
         ?.let { result["ll_occupants"] = it }
+    positiveFromMaps(breakup?.liability, planBreakup?.liability, "tp_cover_employee_ll")
+        ?.let { result["ll_employee"] = it }
     positiveFromMaps(breakup?.liability, planBreakup?.liability, "tp_cover_paid_driver_ll")
         ?.let { result["paid_driver_liability"] = it }
     positiveFromMaps(breakup?.liability, planBreakup?.liability, "tp_cover_paid_driver_pa")

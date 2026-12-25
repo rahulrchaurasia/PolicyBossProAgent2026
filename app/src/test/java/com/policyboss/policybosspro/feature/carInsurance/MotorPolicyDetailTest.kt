@@ -9,6 +9,7 @@ import com.policyboss.policybosspro.feature.carInsurance.ui.carPolicyDetail.mode
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.MotorQuoteFilterData
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.QuoteFilterState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -159,7 +160,8 @@ class MotorPolicyDetailTest {
                 "Electrical Accessories" to "₹400",
                 "Bi Fuel Kit" to "N/A",
                 "Anti Theft Discount" to "N/A",
-                "Voluntary Discount" to "N/A"
+                "Voluntary Discount" to "N/A",
+                "Garage Benefit Discount" to "- ₹50"
             ),
             details.baseCoverGroup!!.items.map { it.label to it.formattedAmount }
         )
@@ -356,7 +358,16 @@ class MotorPolicyDetailTest {
         assertEquals("N/A", details.baseCoverGroup?.formattedTotalAmount)
         assertEquals(listOf("OD Discount" to "₹0"), details.baseCoverGroup?.items?.map { it.label to it.formattedAmount })
         assertEquals(null, details.baseCoverGroup?.standaloneItem)
-        assertTrue(details.showNoPaDisclaimer)
+        // Zextra (the default) already includes a PA cover: the note is for No CPA only
+        assertFalse(details.showNoPaDisclaimer)
+        assertTrue(
+            PolicyBreakupDetails.fromQuote(
+                quote = quote,
+                uiState = uiState.copy(
+                    cpaCoverageOption = com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption.NO_CPA
+                )
+            ).showNoPaDisclaimer
+        )
 
         assertEquals("Liability to Third Parties", details.thirdPartyGroup.title)
         assertEquals("₹2,094", details.thirdPartyGroup.formattedTotalAmount)

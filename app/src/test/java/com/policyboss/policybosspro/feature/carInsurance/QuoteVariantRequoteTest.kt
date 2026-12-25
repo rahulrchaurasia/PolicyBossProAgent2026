@@ -1,8 +1,6 @@
 package com.policyboss.policybosspro.feature.carInsurance
 
 import com.policyboss.policybosspro.core.Resource
-import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteRequest
-import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteResponse
 import com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode
 import com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption
 import com.policyboss.policybosspro.feature.carInsurance.model.PolicyType
@@ -78,8 +76,6 @@ class QuoteVariantRequoteTest {
         fuelVariants = { _, _ -> Resource.Success(seltosCatalog) },
         premium = premium
     ) {
-        override suspend fun getCarQuotes(request: CarQuoteRequest): Resource<CarQuoteResponse> =
-            error("car-number journey must not call getCarQuotes")
     }
 
     /** Vahan lookup + Get Quotes + results opened. */
@@ -97,8 +93,6 @@ class QuoteVariantRequoteTest {
         return object : FakeCarInsuranceRepository(
             fuelVariants = { _, _ -> answers[(call++).coerceAtMost(answers.lastIndex)] }
         ) {
-            override suspend fun getCarQuotes(request: CarQuoteRequest): Resource<CarQuoteResponse> =
-                error("car-number journey must not call getCarQuotes")
         }
     }
 
@@ -530,8 +524,6 @@ class QuoteVariantRequoteTest {
         fuelVariants = { _, _ -> Resource.Success(seltosCatalog) },
         premiumQuotes = { srn -> Resource.Success(samplePremiumQuoteList(srn).copy(minIdv = 300_000, maxIdv = 500_000)) }
     ) {
-        override suspend fun getCarQuotes(request: CarQuoteRequest): Resource<CarQuoteResponse> =
-            error("car-number journey must not call getCarQuotes")
     }
 
     @Test
@@ -921,8 +913,6 @@ class QuoteVariantRequoteTest {
         val repo = object : FakeCarInsuranceRepository(
             fuelVariants = { _, _ -> Resource.Success(seltosCatalog) }
         ) {
-            override suspend fun getCarQuotes(request: CarQuoteRequest): Resource<CarQuoteResponse> =
-                error("car-number journey must not call getCarQuotes")
 
             override suspend fun premiumSummary(searchReferenceNumber: String) =
                 Resource.Success(
@@ -1106,8 +1096,6 @@ class QuoteVariantRequoteTest {
         val addOnSaves = mutableListOf<Set<String>>()
         var failNextSave = false
 
-        override suspend fun getCarQuotes(request: CarQuoteRequest): Resource<CarQuoteResponse> =
-            error("car-number journey must not call getCarQuotes")
 
         override suspend fun saveAddonFilter(searchReferenceNumber: String, selectedAddOnIds: Set<String>): Resource<Long> {
             if (failNextSave) {

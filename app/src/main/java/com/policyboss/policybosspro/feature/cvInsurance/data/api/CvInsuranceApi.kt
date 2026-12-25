@@ -1,7 +1,11 @@
 package com.policyboss.policybosspro.feature.cvInsurance.data.api
 
 import com.policyboss.policybosspro.core.network.NetworkConstants
+import com.policyboss.policybosspro.feature.carInsurance.data.api.CarInsuranceApi
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumInitiateResponseDto
+import com.policyboss.policybosspro.feature.carInsurance.data.model.QuoteFeedbackResponseDto
+import com.policyboss.policybosspro.feature.carInsurance.data.model.QuoteFeedbackSaveRequest
+import com.policyboss.policybosspro.feature.carInsurance.data.model.QuoteFeedbackUpdateRequest
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumSearchRequest
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumSummaryResponseDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.SaveUserDataResponseDto
@@ -87,6 +91,18 @@ interface CvInsuranceApi {
     suspend fun saveUserData(
         @Body request: CvSaveUserDataRequest
     ): Response<SaveUserDataResponseDto>
+
+    /** POST https://api.policyboss.com:5443/postservicecall/pb_feedbacks/save */
+    @POST(CarInsuranceApi.FEEDBACK_SAVE_URL)
+    suspend fun saveQuoteFeedback(
+        @Body request: QuoteFeedbackSaveRequest
+    ): Response<QuoteFeedbackResponseDto>
+
+    /** POST https://api.policyboss.com:5443/postservicecall/pb_feedbacks/update */
+    @POST(CarInsuranceApi.FEEDBACK_UPDATE_URL)
+    suspend fun updateQuoteFeedback(
+        @Body request: QuoteFeedbackUpdateRequest
+    ): Response<QuoteFeedbackResponseDto>
 
     companion object {
         const val CV_PRODUCT_ID = 12

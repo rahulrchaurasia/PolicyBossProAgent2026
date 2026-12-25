@@ -4,8 +4,6 @@ import com.policyboss.policybosspro.core.Resource
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.orderBrandModels
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toCatalog
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toDomain
-import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteRequest
-import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteResponse
 import com.policyboss.policybosspro.feature.carInsurance.data.model.FuelVariantResponseDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PreferredMakeModelDto
 import com.policyboss.policybosspro.feature.carInsurance.data.repository.CarInsuranceRepository
@@ -67,18 +65,13 @@ class CarDetailsSheetCatalogTest {
 
     private val wagonRCatalog: FuelVariantCatalog by lazy { wagonRResponse.toCatalog("138") }
 
-    private fun liveRepository(onQuote: (CarQuoteRequest) -> Unit = {}) = object : FakeCarInsuranceRepository(
+    private fun liveRepository() = FakeCarInsuranceRepository(
         models = { Resource.Success(catalogueModels) },
         preferred = { Resource.Success(preferredModels) },
         fuelVariants = { modelId, _ ->
             if (modelId == "138") Resource.Success(wagonRCatalog) else Resource.Success(sampleFuelVariantCatalog(modelId))
         }
-    ) {
-        override suspend fun getCarQuotes(request: CarQuoteRequest): Resource<CarQuoteResponse> {
-            onQuote(request)
-            return Resource.Error("not under test")
-        }
-    }
+    )
 
     private fun idle() = testDispatcher.scheduler.advanceUntilIdle()
 
@@ -128,8 +121,7 @@ class CarDetailsSheetCatalogTest {
 
     @Test
     fun `full 3-step selection binds Car Details and quote payload`() {
-        var quoteRequest: CarQuoteRequest? = null
-        val repo = liveRepository { quoteRequest = it }
+        val repo = liveRepository()
         val vm = NewCarViewModel(repo)
         vm.initForMode(CarEntryMode.WITHOUT_CAR_NUMBER)
         idle()
@@ -187,6 +179,8 @@ class CarDetailsSheetCatalogTest {
             customerName = "Test User",
             selectedRto = com.policyboss.policybosspro.ui.components.dropDown.DropdownOption("579", "Mumbai"),
             registrationDate = "18-Oct-2021",
+            manufacturingMonth = "Sep",
+            manufacturingYear = "2021",
             policyExpiryDate = "09-Jun-2030",
             selectedInsurer = com.policyboss.policybosspro.ui.components.dropDown.DropdownOption("17", "SBI")
         )

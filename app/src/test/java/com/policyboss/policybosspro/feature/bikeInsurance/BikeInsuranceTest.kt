@@ -70,7 +70,7 @@ class BikeInsuranceTest {
 
     private val testDispatcher = StandardTestDispatcher()
 
-    private class ThrowingBikeApi : BikeInsuranceApi {
+    internal class ThrowingBikeApi : BikeInsuranceApi {
         override suspend fun getVehicleInfo(request: VehicleInfoRequest): Response<VehicleInfoResponseDto> = error("unused")
         override suspend fun getModelList(productId: Int): Response<JsonElement> = error("unused")
         override suspend fun getPreferredMakeModels(ssId: Int, productId: Int): Response<List<PreferredMakeModelDto>> = error("unused")
@@ -85,6 +85,8 @@ class BikeInsuranceTest {
         override suspend fun saveUserData(request: BikeSaveUserDataRequest): Response<SaveUserDataResponseDto> = error("unused")
         override suspend fun getBundlePaymentDetails(crn: Long): Response<JsonElement> = error("unused")
         override suspend fun getMotorPbRates(): Response<JsonElement> = error("unused")
+        override suspend fun saveQuoteFeedback(request: com.policyboss.policybosspro.feature.carInsurance.data.model.QuoteFeedbackSaveRequest): Response<com.policyboss.policybosspro.feature.carInsurance.data.model.QuoteFeedbackResponseDto> = error("unused")
+        override suspend fun updateQuoteFeedback(request: com.policyboss.policybosspro.feature.carInsurance.data.model.QuoteFeedbackUpdateRequest): Response<com.policyboss.policybosspro.feature.carInsurance.data.model.QuoteFeedbackResponseDto> = error("unused")
     }
 
     private fun fakeRepository(): FakeBikeRepository = FakeBikeRepository()

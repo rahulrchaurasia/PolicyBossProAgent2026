@@ -3,16 +3,24 @@ package com.policyboss.policybosspro.feature.cvInsurance.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.policyboss.policybosspro.core.Resource
+import com.policyboss.policybosspro.core.datastore.AppDataManager
+import com.policyboss.policybosspro.feature.carInsurance.data.repository.QuoteFeedbackSubmitter
 import com.policyboss.policybosspro.feature.carInsurance.model.DatePickerType
+import com.policyboss.policybosspro.feature.carInsurance.model.EXTERNAL_KIT_VALUE_RANGE
+import com.policyboss.policybosspro.feature.carInsurance.model.FuelVariantCatalog
 import com.policyboss.policybosspro.feature.carInsurance.model.FuelVariantState
+import com.policyboss.policybosspro.feature.carInsurance.model.MotorFormRules
+import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteMessages
 import com.policyboss.policybosspro.feature.carInsurance.model.NavigationDirection
+import com.policyboss.policybosspro.feature.carInsurance.model.NewCarDateRules
 import com.policyboss.policybosspro.feature.carInsurance.model.OwnershipType
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumPollStatus
+import com.policyboss.policybosspro.feature.carInsurance.model.QuoteFeedback
 import com.policyboss.policybosspro.feature.carInsurance.model.QuoteFetchState
 import com.policyboss.policybosspro.feature.carInsurance.model.QuotesUpdatedNotice
 import com.policyboss.policybosspro.feature.carInsurance.model.RtoItem
 import com.policyboss.policybosspro.feature.carInsurance.model.VehicleLookupState
-import com.policyboss.policybosspro.feature.cvInsurance.model.ValidationAlert
+import com.policyboss.policybosspro.feature.carInsurance.ui.carCompare.model.ComparePdfPospInfo
 import com.policyboss.policybosspro.feature.cvInsurance.data.repository.CvInsuranceRepository
 import com.policyboss.policybosspro.feature.cvInsurance.model.CvAction
 import com.policyboss.policybosspro.feature.cvInsurance.model.CvCompareQuotesMapper
@@ -21,6 +29,8 @@ import com.policyboss.policybosspro.feature.cvInsurance.model.CvCpaOption
 import com.policyboss.policybosspro.feature.cvInsurance.model.CvDetailsStep
 import com.policyboss.policybosspro.feature.cvInsurance.model.CvEntryMode
 import com.policyboss.policybosspro.feature.cvInsurance.model.CvFilterCategory
+import com.policyboss.policybosspro.feature.cvInsurance.model.CvFormRules
+import com.policyboss.policybosspro.feature.cvInsurance.model.CvInsuranceData
 import com.policyboss.policybosspro.feature.cvInsurance.model.CvLoadingUiEvent
 import com.policyboss.policybosspro.feature.cvInsurance.model.CvMakeModelItem
 import com.policyboss.policybosspro.feature.cvInsurance.model.CvPolicyType
@@ -35,6 +45,8 @@ import com.policyboss.policybosspro.feature.cvInsurance.model.CvVariant
 import com.policyboss.policybosspro.feature.cvInsurance.model.CvVehicleClassDefaults
 import com.policyboss.policybosspro.feature.cvInsurance.model.NewCvPremiumInput
 import com.policyboss.policybosspro.feature.cvInsurance.model.NewCvVehicle
+import com.policyboss.policybosspro.feature.cvInsurance.model.ValidationAlert
+import com.policyboss.policybosspro.feature.cvInsurance.model.onlyOffered
 import com.policyboss.policybosspro.feature.cvInsurance.model.priceQuotes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
@@ -54,7 +66,8 @@ import kotlinx.coroutines.launch
 
 @HiltViewModel
 class CvViewModel @Inject constructor(
-    private val repository: CvInsuranceRepository
+    private val repository: CvInsuranceRepository,
+    private val appDataManager: AppDataManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CvUiState())
@@ -73,6 +86,22 @@ class CvViewModel @Inject constructor(
     private var pendingCvNumber: String? = null
     private var initialized = false
     private var noticeSeq = 0L
+    private var pospInfo = ComparePdfPospInfo()
+    private var preEditSnapshot: CvUiState? = null
+    /** Vehicle and dates of the last accepted quote request; a change starts a new CRN. */
+    private var quotedVehicleKey: String? = null
+    private val feedbackSubmitter = QuoteFeedbackSubmitter(
+        save = { repository.saveQuoteFeedback(it) },
+        update = { id, remarks -> repository.updateQuoteFeedback(id, remarks) }
+    )
+
+    init {
+        viewModelScope.launch {
+            appDataManager.userSession.collect { session ->
+                pospInfo = ComparePdfPospInfo(name = session.name, email = session.email, mobile = session.mobile)
+            }
+        }
+    }
 
     fun initForMode(entryMode: CvEntryMode, cvNumber: String?) {
         val cleanNumber = cvNumber?.trim()?.takeIf { it.isNotBlank() }
@@ -84,6 +113,10 @@ class CvViewModel @Inject constructor(
             it.copy(
                 entryMode = entryMode,
                 cvNumber = cleanNumber.orEmpty(),
+                // Only a new vehicle starts with today's date; a renewal must not get a made-up one
+                registrationDate = if (entryMode == CvEntryMode.NEW_CV) CvInsuranceData.defaultRegistrationDate() else "",
+                manufacturingMonth = if (entryMode == CvEntryMode.NEW_CV) CvInsuranceData.currentMonthShort() else "",
+                manufacturingYear = if (entryMode == CvEntryMode.NEW_CV) CvInsuranceData.currentYearString() else "",
                 vehicleLookupState = if (entryMode == CvEntryMode.WITH_CV_NUMBER && cleanNumber != null) {
                     VehicleLookupState.Loading
                 } else {
@@ -145,7 +178,18 @@ class CvViewModel @Inject constructor(
             CvAction.OnDismissDatePicker -> _uiState.update { it.copy(activeDatePicker = null) }
             is CvAction.OnDateSelected -> handleDateSelected(action.dateString)
             is CvAction.ManufacturingMonthChanged -> _uiState.update { it.copy(manufacturingMonth = action.value) }
-            is CvAction.ManufacturingYearChanged -> _uiState.update { it.copy(manufacturingYear = action.value) }
+            is CvAction.ManufacturingYearChanged -> _uiState.update { s ->
+                val registration = NewCarDateRules.parseFormDate(s.registrationDate)
+                val (month, year) = if (registration != null && s.manufacturingMonth.isNotBlank()) {
+                    NewCarDateRules.clampManufacturing(s.manufacturingMonth, action.value, registration)
+                } else {
+                    s.manufacturingMonth to action.value
+                }
+                s.copy(manufacturingMonth = month, manufacturingYear = year)
+            }
+            is CvAction.OnExternalKitValueChange -> _uiState.update {
+                it.copy(externalKitValue = action.value.filter(Char::isDigit).take(5), externalKitError = null)
+            }
             CvAction.SubmitForm -> submitForm()
 
             // 3-step CV Details bottom sheet
@@ -165,8 +209,12 @@ class CvViewModel @Inject constructor(
             }
 
             // Navigation & Loading lifecycle
-            CvAction.OnOpenEditFromResults -> _uiState.update { it.copy(isEditingFromResults = true) }
-            CvAction.OnCancelEditFromResults -> _uiState.update { it.copy(isEditingFromResults = false) }
+            CvAction.OnOpenEditFromResults -> {
+                // Sent by the results screen and again by the form; keep the values from before the edit
+                if (preEditSnapshot == null) preEditSnapshot = _uiState.value
+                _uiState.update { it.copy(isEditingFromResults = true) }
+            }
+            CvAction.OnCancelEditFromResults -> cancelEdit()
             CvAction.OnCancelQuoteLoading -> {
                 initiateJob?.cancel()
                 pollJob?.cancel()
@@ -190,6 +238,9 @@ class CvViewModel @Inject constructor(
             is CvAction.OnShowSortSheet -> _uiState.update { it.copy(showSortSheet = action.show) }
             is CvAction.SortOrderSelected -> _uiState.update { it.copy(sortOrder = action.order) }
             is CvAction.OnShowFeedbackDialog -> _uiState.update { it.copy(showFeedbackDialog = action.show) }
+            is CvAction.OnFeedbackRatingChange -> _uiState.update { it.copy(feedbackRating = action.rating) }
+            is CvAction.OnFeedbackTextChange -> _uiState.update { it.copy(feedbackText = action.text) }
+            CvAction.OnSubmitFeedback -> submitFeedback()
             is CvAction.OnControlHeaderClick -> {
                 val parts = action.titleAndMessage.split("|", limit = 2)
                 _uiState.update {
@@ -220,7 +271,10 @@ class CvViewModel @Inject constructor(
                 val picked = _uiState.value.pendingQuoteVariant
                 _uiState.update { it.copy(showVariantConfirmDialog = false, pendingQuoteVariant = null) }
                 if (picked != null) {
-                    applyVariantToState(picked)
+                    val current = _uiState.value
+                    val keepsKit = current.showExternalKitField &&
+                        picked.fuelName.contains(FuelVariantCatalog.PETROL, ignoreCase = true)
+                    applyVariantToState(picked, if (keepsKit) current.selectedFuel else picked.fuelName)
                     initiateQuotes(isInitialLandingCall = false, inPlaceRefresh = true)
                 }
             }
@@ -257,7 +311,7 @@ class CvViewModel @Inject constructor(
     }
 
     fun buildCompareUiState(): CvCompareQuotesUiState =
-        CvCompareQuotesMapper.map(_uiState.value.selectedCompareQuotes, _uiState.value)
+        CvCompareQuotesMapper.map(_uiState.value.selectedCompareQuotes, _uiState.value, pospInfo)
 
     private fun loadMakeModelClassMap(force: Boolean) {
         viewModelScope.launch {
@@ -391,8 +445,8 @@ class CvViewModel @Inject constructor(
                             rtoSearchQuery = matchedRto?.displayText
                                 ?: v.rtoName.ifBlank { v.rtoCode }.ifBlank { s.rtoSearchQuery },
                             registrationDate = v.registrationDate.ifBlank { s.registrationDate },
-                            manufacturingMonth = v.manufacturingMonth.ifBlank { s.manufacturingMonth },
-                            manufacturingYear = v.manufacturingYear.ifBlank { s.manufacturingYear },
+                            manufacturingMonth = v.manufacturingMonth,
+                            manufacturingYear = v.manufacturingYear,
                             policyExpiryDate = v.policyExpiryDate.ifBlank { s.policyExpiryDate },
                             previousInsurerId = v.previousInsurerId.ifBlank { s.previousInsurerId },
                             previousInsurerName = v.previousInsurerName.ifBlank { s.previousInsurerName },
@@ -557,7 +611,9 @@ class CvViewModel @Inject constructor(
                 fuelVariantState = FuelVariantState.Idle,
                 vehicleClassSlug = "",
                 vehicleSubClassSlug = "",
-                vehicleClassCode = null
+                vehicleClassCode = null,
+                externalKitValue = "",
+                externalKitError = null
             )
         }
     }
@@ -652,7 +708,9 @@ class CvViewModel @Inject constructor(
                     val fuels = res.data.fuels.ifEmpty {
                         sortedVariants.mapNotNull { it.fuelName.takeIf(String::isNotBlank) }.distinct()
                     }
-                    val autoFuel = fuels.singleOrNull()
+                    val autoFuel = CvFormRules.selectableFuels(fuels, _uiState.value.resolvedSubClassSlug)
+                        .singleOrNull()
+                        ?.takeUnless { CvFormRules.isFuelChangeBlocked(_uiState.value.vehicleInfo, it) }
                     _uiState.update { s ->
                         s.copy(
                             fuelVariantState = FuelVariantState.Idle,
@@ -676,6 +734,10 @@ class CvViewModel @Inject constructor(
     }
 
     private fun handleDraftFuelSelected(fuel: String) {
+        if (CvFormRules.isFuelChangeBlocked(_uiState.value.vehicleInfo, fuel)) {
+            showAlert(CvFormRules.VAHAN_FUEL_ALERT)
+            return
+        }
         _uiState.update {
             it.copy(
                 draftFuel = fuel,
@@ -687,8 +749,15 @@ class CvViewModel @Inject constructor(
     }
 
     private fun handleDraftVariantSelected(variant: CvVariant) {
-        val modelItem = _uiState.value.draftMakeModel ?: _uiState.value.selectedMakeModel
-        applyVariantToState(variant)
+        val state = _uiState.value
+        val modelItem = state.draftMakeModel ?: state.selectedMakeModel
+        val fuel = (state.draftFuel ?: state.selectedFuel).takeIf(FuelVariantCatalog::isExternalFitted)
+            ?: variant.fuelName
+        if (CvFormRules.isFuelChangeBlocked(state.vehicleInfo, fuel)) {
+            showAlert(CvFormRules.VAHAN_FUEL_ALERT)
+            return
+        }
+        applyVariantToState(variant, fuel)
         _uiState.update {
             it.copy(
                 selectedMakeModel = modelItem,
@@ -699,11 +768,15 @@ class CvViewModel @Inject constructor(
         }
     }
 
-    private fun applyVariantToState(variant: CvVariant) {
+    /** [fuel] is the chosen fuel: a petrol variant can be picked for an externally fitted kit. */
+    private fun applyVariantToState(variant: CvVariant, fuel: String) {
         _uiState.update {
+            val nextFuel = fuel.ifBlank { it.selectedFuel }
             it.copy(
                 selectedVariant = variant,
-                selectedFuel = variant.fuelName.ifBlank { it.selectedFuel },
+                selectedFuel = nextFuel,
+                externalKitValue = if (nextFuel.equals(it.selectedFuel, ignoreCase = true)) it.externalKitValue else "",
+                externalKitError = null,
                 vehicleClassSlug = variant.resolvedVehicleClassSlug.ifBlank { it.vehicleClassSlug },
                 vehicleSubClassSlug = variant.resolvedSubClassSlug.ifBlank { it.vehicleSubClassSlug },
                 vehicleClassCode = variant.subCategoryCode.takeIf { c -> c > 0 } ?: it.vehicleClassCode,
@@ -786,28 +859,125 @@ class CvViewModel @Inject constructor(
         }
     }
 
+    private fun showAlert(message: String) {
+        _uiState.update { it.copy(validationAlert = ValidationAlert(title = CvFormRules.TITLE_ALERT, message = message)) }
+    }
+
+    /** Puts back what the form held before Edit; quotes that arrived meanwhile are kept. */
+    private fun cancelEdit() {
+        val before = preEditSnapshot
+        preEditSnapshot = null
+        _uiState.update { s ->
+            if (before == null) return@update s.copy(isEditingFromResults = false)
+            s.copy(
+                isEditingFromResults = false,
+                validationAlert = null,
+                customerName = before.customerName,
+                customerNameError = null,
+                vehicleClassError = null,
+                cvDetailsError = null,
+                rtoError = null,
+                ownershipType = before.ownershipType,
+                policyType = before.policyType,
+                registrationDate = before.registrationDate,
+                manufacturingMonth = before.manufacturingMonth,
+                manufacturingYear = before.manufacturingYear,
+                hasExistingPolicy = before.hasExistingPolicy,
+                policyExpiryDate = before.policyExpiryDate,
+                previousInsurerId = before.previousInsurerId,
+                previousInsurerName = before.previousInsurerName,
+                hasClaim = before.hasClaim,
+                ncbPercent = before.ncbPercent,
+                consentAccepted = before.consentAccepted,
+                selectedVehicleClass = before.selectedVehicleClass,
+                selectedMakeModel = before.selectedMakeModel,
+                selectedFuel = before.selectedFuel,
+                selectedVariant = before.selectedVariant,
+                vehicleClassSlug = before.vehicleClassSlug,
+                vehicleSubClassSlug = before.vehicleSubClassSlug,
+                vehicleClassCode = before.vehicleClassCode,
+                vehicleSubClassType = before.vehicleSubClassType,
+                availableFuels = before.availableFuels,
+                availableVariants = before.availableVariants,
+                selectedRto = before.selectedRto,
+                rtoSearchQuery = before.rtoSearchQuery,
+                externalKitValue = before.externalKitValue,
+                externalKitError = null,
+                selectedCpaOption = before.selectedCpaOption,
+                appliedQuoteFilter = before.appliedQuoteFilter,
+                draftQuoteFilter = before.appliedQuoteFilter,
+                quotes = s.quotes.ifEmpty { before.quotes },
+                declinedInsurers = s.declinedInsurers.ifEmpty { before.declinedInsurers }
+            )
+        }
+    }
+
+    private fun submitFeedback() {
+        val s = _uiState.value
+        if (s.isSubmittingFeedback) return
+        if (s.searchReferenceNumber.isBlank()) {
+            sendUiEvent(CvUiEvent.ShowSnackbar(MotorQuoteMessages.FEEDBACK_FAILED))
+            return
+        }
+        _uiState.update { it.copy(showFeedbackDialog = false, isSubmittingFeedback = true) }
+        viewModelScope.launch {
+            val isSaved = feedbackSubmitter.submit(
+                feedback = QuoteFeedback(
+                    customerName = s.customerName.trim(),
+                    crn = s.crn.toLongOrNull() ?: 0,
+                    searchReferenceNumber = s.searchReferenceNumber,
+                    isPositive = QuoteFeedback.isPositiveRating(s.feedbackRating)
+                ),
+                remarks = s.feedbackText
+            )
+            if (isSaved) {
+                _uiState.update { it.copy(isSubmittingFeedback = false, feedbackRating = 0, feedbackText = "") }
+                sendUiEvent(CvUiEvent.ShowSnackbar(MotorQuoteMessages.FEEDBACK_THANKS))
+            } else {
+                // The dialog comes back with the agent's rating and comment still in it
+                _uiState.update { it.copy(isSubmittingFeedback = false, showFeedbackDialog = true) }
+                sendUiEvent(CvUiEvent.ShowSnackbar(MotorQuoteMessages.FEEDBACK_FAILED))
+            }
+        }
+    }
+
     private fun submitForm() {
         val s = _uiState.value
-        val nameErr = if (s.isNewCv && s.customerName.isBlank()) "Please enter customer name" else null
-        val classErr = if ((s.isNewCv || s.entryMode == CvEntryMode.WITHOUT_CV_NUMBER) && s.selectedVehicleClass.isBlank()) {
-            "Please select Vehicle Class"
-        } else null
-        val detailsErr = if ((s.isNewCv || s.entryMode == CvEntryMode.WITHOUT_CV_NUMBER) && s.selectedVariant == null) {
+        val nameErr = if (s.customerName.isBlank()) "Please enter customer name" else null
+        val needsClass = s.isNewCv || s.entryMode == CvEntryMode.WITHOUT_CV_NUMBER
+        val classErr = if (needsClass && s.selectedVehicleClass.isBlank()) "Please select Vehicle Class" else null
+        val detailsErr = if (needsClass && s.selectedVariant == null) {
             "Please select Make, Model, Fuel and Variant"
         } else null
-        val rtoErr = if ((s.isNewCv || s.entryMode == CvEntryMode.WITHOUT_CV_NUMBER) && s.selectedRto == null) {
-            "Please fill required data"
+        val rtoErr = if (s.selectedRto == null && (s.vehicleInfo?.rtoCode?.toIntOrNull() ?: 0) <= 0) {
+            MotorQuoteMessages.FILL_REQUIRED_DATA
         } else null
-
-        if (nameErr != null || classErr != null || detailsErr != null || rtoErr != null) {
-            _uiState.update {
-                it.copy(
-                    customerNameError = nameErr,
-                    vehicleClassError = classErr,
-                    cvDetailsError = detailsErr,
-                    rtoError = rtoErr
-                )
-            }
+        val kitErr = if (s.showExternalKitField && s.externalKitValue.toIntOrNull() !in EXTERNAL_KIT_VALUE_RANGE) {
+            MotorQuoteMessages.EXTERNAL_KIT_VALUE_RANGE
+        } else null
+        _uiState.update {
+            it.copy(
+                customerNameError = nameErr,
+                vehicleClassError = classErr,
+                cvDetailsError = detailsErr,
+                rtoError = rtoErr,
+                externalKitError = kitErr
+            )
+        }
+        if (classErr != null || detailsErr != null || !s.hasRequiredFormData) {
+            sendUiEvent(CvUiEvent.ShowSnackbar(MotorQuoteMessages.FILL_REQUIRED_DATA))
+            return
+        }
+        if (kitErr != null) {
+            sendUiEvent(CvUiEvent.ShowSnackbar(kitErr))
+            return
+        }
+        val today = LocalDate.now()
+        val registration = NewCarDateRules.parseFormDate(s.registrationDate)
+        val dateErr = registration?.takeUnless { s.areDatesLocked }
+            ?.let { NewCarDateRules.manufacturingError(s.manufacturingMonth, s.manufacturingYear, it) }
+        if (dateErr != null) {
+            showAlert(dateErr)
             return
         }
         if (!s.consentAccepted) {
@@ -821,10 +991,16 @@ class CvViewModel @Inject constructor(
             }
             return
         }
-        if (s.vehicleInfo == null && s.selectedVariant == null) {
-            _uiState.update {
-                it.copy(cvDetailsError = "Please select Commercial Vehicle details.")
-            }
+        if (!s.isNewCv && !s.policyType.isTpOnly &&
+            MotorFormRules.isBreakin(s.hasExistingPolicy, s.policyExpiryDate, today) &&
+            !CvFormRules.isBreakinAllowed(
+                vehicleClassSlug = s.resolvedClassSlug,
+                vehicleSubClassSlug = s.resolvedSubClassSlug,
+                vehicleClassName = s.selectedVehicleClass,
+                grossVehicleWeight = s.selectedVariant?.grossVehicleWeight ?: s.vahanGvw.takeIf { it > 0 }
+            )
+        ) {
+            showAlert(CvFormRules.BREAKIN_NOT_ALLOWED)
             return
         }
 
@@ -835,6 +1011,7 @@ class CvViewModel @Inject constructor(
                 vehicleClassError = null,
                 cvDetailsError = null,
                 rtoError = null,
+                externalKitError = null,
                 isEditingFromResults = false
             )
         }
@@ -883,7 +1060,12 @@ class CvViewModel @Inject constructor(
                 )
                 CvFilterCategory.ADD_ONS -> draft.copy(selectedAddOnIds = emptySet())
                 CvFilterCategory.ADDITIONAL_COVER -> draft.copy(
-                    selectedLiabilityCoverIds = emptySet(),
+                    // The owner's PA cover follows the CPA choice, which this button does not change
+                    selectedLiabilityCoverIds = if (s.selectedCpaOption == CvCpaOption.INSURER_CPA && !s.isCompany) {
+                        setOf(CvQuoteFilterData.COVER_OWNER_DRIVER_PA)
+                    } else {
+                        emptySet()
+                    },
                     cleanerLl = false,
                     geographicalAreaExt = false,
                     additionalTowing = false,
@@ -892,6 +1074,8 @@ class CvViewModel @Inject constructor(
                     empPa = false,
                     coolieLl = false,
                     conductorLl = false,
+                    fairPayingPassenger = false,
+                    nonFairPayingPassenger = false,
                     selectedUnnamedPassengerPa = "No",
                     electricalAccessoriesAmount = "0",
                     nonElectricalAccessoriesAmount = "0"
@@ -913,7 +1097,7 @@ class CvViewModel @Inject constructor(
             sendUiEvent(CvUiEvent.ShowSnackbar("Accessories value must be 0 or between ₹10,000 and ₹50,000."))
             return
         }
-        val next = s.draftQuoteFilter.sanitizeForOwnership(s.isCompany)
+        val next = s.draftQuoteFilter.sanitizeForOwnership(s.isCompany).onlyOffered(s.coverVisibility)
         val cpa = if (!s.isCompany && next.isOwnerDriverPaSelected) CvCpaOption.INSURER_CPA else CvCpaOption.NO_CPA
         _uiState.update {
             it.copy(
@@ -922,8 +1106,17 @@ class CvViewModel @Inject constructor(
             )
         }
         viewModelScope.launch {
-            if (s.searchReferenceNumber.isNotBlank() && next.selectedAddOnIds.isNotEmpty()) {
-                repository.saveAddonFilter(s.searchReferenceNumber, next.selectedAddOnIds)
+            // Cleared add-ons are saved too, or the server would keep the old ones
+            val addOnsChanged = next.selectedAddOnIds != s.appliedQuoteFilter.selectedAddOnIds
+            if (s.searchReferenceNumber.isNotBlank() && addOnsChanged) {
+                val saved = repository.saveAddonFilter(s.searchReferenceNumber, next.selectedAddOnIds)
+                if (saved is Resource.Error) {
+                    _uiState.update {
+                        it.copy(appliedQuoteFilter = s.appliedQuoteFilter, selectedCpaOption = s.selectedCpaOption)
+                    }
+                    sendUiEvent(CvUiEvent.ShowSnackbar(saved.message))
+                    return@launch
+                }
             }
             sendUiEvent(CvUiEvent.NavigateBackFromFilter)
             initiateQuotes(isInitialLandingCall = false, inPlaceRefresh = true)
@@ -950,10 +1143,36 @@ class CvViewModel @Inject constructor(
         pollJob?.cancel()
         initiateJob = viewModelScope.launch {
             val s = _uiState.value
-            val filter = s.appliedQuoteFilter
+            val filter = s.appliedQuoteFilter.onlyOffered(s.coverVisibility)
             val isPaOd = !s.isCompany && s.selectedCpaOption == CvCpaOption.INSURER_CPA
             val addonIds = filter.selectedAddOnIds.toList()
-            val crnLong = s.crn.toLongOrNull() ?: 0L
+            val lastCrn = s.crn.toLongOrNull() ?: 0L
+            val vehicleKey = s.quoteVehicleKey()
+            // Another vehicle or other dates: a new CRN that points back to the old one
+            val startsNewCrn = lastCrn > 0L && quotedVehicleKey != null && quotedVehicleKey != vehicleKey
+            val crnLong = if (startsNewCrn) 0L else lastCrn
+            val prevCrn = if (startsNewCrn) lastCrn else null
+            val searchReference = if (startsNewCrn) "" else s.searchReferenceNumber
+            val mudguard = if (s.hasRoyalSundaram) filter.isMudguardSelected else null
+            val externalBifuelType = CvFormRules.externalBifuelType(s.selectedFuel)
+            val externalBifuelValue = if (externalBifuelType.isNotBlank()) s.externalKitValue.ifBlank { "0" } else "0"
+            val variantId = s.selectedVariant?.vehicleId ?: s.vehicleInfo?.variantId?.toIntOrNull() ?: 0
+            val rtoId = s.selectedRto?.vehicleCityId ?: s.vehicleInfo?.rtoCode?.toIntOrNull() ?: 0
+            val rtoCode = s.selectedRto?.vehicleCityRtoCode.orEmpty()
+
+            if (variantId <= 0 || rtoId <= 0) {
+                val message = MotorQuoteMessages.VEHICLE_DETAILS_MISSING
+                _uiState.update {
+                    it.copy(
+                        isInitiatingQuotes = false,
+                        isRefreshingQuotesInPlace = false,
+                        isQuoteRefreshFailed = inPlaceRefresh,
+                        quoteRefreshError = if (inPlaceRefresh) message else null,
+                        quoteFetchState = if (inPlaceRefresh) it.quoteFetchState else QuoteFetchState.Error(message)
+                    )
+                }
+                return@launch
+            }
 
             _uiState.update {
                 it.copy(
@@ -962,6 +1181,7 @@ class CvViewModel @Inject constructor(
                     isQuoteRefreshFailed = false,
                     quoteRefreshError = null,
                     initiateError = null,
+                    appliedQuoteFilter = filter,
                     quoteFetchState = if (inPlaceRefresh) it.quoteFetchState else QuoteFetchState.Loading,
                     quotes = if (inPlaceRefresh) it.quotes else emptyList(),
                     declinedInsurers = if (inPlaceRefresh) it.declinedInsurers else emptyList(),
@@ -969,29 +1189,28 @@ class CvViewModel @Inject constructor(
                 )
             }
 
-            val result = if (s.isNewCv || (s.vehicleInfo == null && s.selectedVariant != null)) {
-                val variant = s.selectedVariant ?: return@launch
-                val rto = s.selectedRto ?: return@launch
+            val result = if (s.isNewCv) {
                 repository.premiumInitiateNewCv(
                     NewCvPremiumInput(
                         vehicle = NewCvVehicle(
-                            variantId = variant.vehicleId,
-                            rtoId = rto.vehicleCityId,
-                            rtoCode = rto.vehicleCityRtoCode,
+                            variantId = variantId,
+                            rtoId = rtoId,
+                            rtoCode = rtoCode,
                             registrationDate = s.registrationDate,
                             manufacturingMonth = s.manufacturingMonth,
                             manufacturingYear = s.manufacturingYear,
-                            fuelType = s.displayFuel.ifBlank { "DIESEL" },
-                            vehicleClass = s.vehicleClassSlug.ifBlank { variant.resolvedVehicleClassSlug },
-                            vehicleSubClass = s.vehicleSubClassSlug.ifBlank { variant.resolvedSubClassSlug },
-                            vehicleClassCode = s.vehicleClassCode ?: variant.subCategoryCode.takeIf { it > 0 },
+                            fuelType = s.displayFuel,
+                            vehicleClass = s.resolvedClassSlug,
+                            vehicleSubClass = s.resolvedSubClassSlug,
+                            vehicleClassCode = s.vehicleClassCode ?: s.selectedVariant?.subCategoryCode?.takeIf { it > 0 },
                             vehicleSubClassType = s.vehicleSubClassType.ifBlank { s.selectedVehicleClass }
                         ),
                         customerName = s.customerName,
                         ownershipType = s.ownershipType,
                         policyType = s.policyType,
                         crn = crnLong,
-                        searchReferenceNumber = s.searchReferenceNumber,
+                        prevCrn = prevCrn,
+                        searchReferenceNumber = searchReference,
                         isPaOd = isPaOd,
                         isInitialLandingCall = isInitialLandingCall,
                         isLlpd = filter.isPaidDriverLlSelected,
@@ -1015,14 +1234,25 @@ class CvViewModel @Inject constructor(
                         empPa = filter.empPa,
                         geographicalAreaExt = filter.geographicalAreaExt,
                         additionalTowing = filter.additionalTowing,
-                        fibreGlassTankFitted = filter.fibreGlassTankFitted
+                        fibreGlassTankFitted = filter.fibreGlassTankFitted,
+                        fairPayingPassenger = filter.fairPayingPassenger,
+                        nonFairPayingPassenger = filter.nonFairPayingPassenger,
+                        mudguard = mudguard,
+                        externalBifuelType = externalBifuelType,
+                        externalBifuelValue = externalBifuelValue
                     )
                 )
             } else {
-                val vehicle = s.vehicleInfo ?: return@launch
                 repository.premiumInitiateRenew(
                     CvRenewPremiumInput(
-                        vehicle = vehicle,
+                        lookup = s.vehicleInfo,
+                        variantId = variantId,
+                        rtoId = rtoId,
+                        rtoCode = rtoCode,
+                        fuelType = s.displayFuel,
+                        registrationDate = s.registrationDate,
+                        manufacturingMonth = s.manufacturingMonth,
+                        manufacturingYear = s.manufacturingYear,
                         customerName = s.customerName,
                         ownershipType = s.ownershipType,
                         policyType = s.policyType,
@@ -1032,9 +1262,10 @@ class CvViewModel @Inject constructor(
                         hasClaim = s.hasClaim,
                         hasExistingPolicy = s.hasExistingPolicy,
                         crn = crnLong,
-                        searchReferenceNumber = s.searchReferenceNumber,
-                        vehicleClass = s.vehicleClassSlug.ifBlank { s.selectedVariant?.resolvedVehicleClassSlug.orEmpty() },
-                        vehicleSubClass = s.vehicleSubClassSlug.ifBlank { s.selectedVariant?.resolvedSubClassSlug.orEmpty() },
+                        prevCrn = prevCrn,
+                        searchReferenceNumber = searchReference,
+                        vehicleClass = s.resolvedClassSlug,
+                        vehicleSubClass = s.resolvedSubClassSlug,
                         vehicleClassCode = s.vehicleClassCode ?: s.selectedVariant?.subCategoryCode?.takeIf { it > 0 },
                         vehicleSubClassType = s.vehicleSubClassType.ifBlank { s.selectedVehicleClass },
                         grossVehicleWeight = s.selectedVariant?.grossVehicleWeight ?: 0,
@@ -1063,13 +1294,20 @@ class CvViewModel @Inject constructor(
                         empPa = filter.empPa,
                         geographicalAreaExt = filter.geographicalAreaExt,
                         additionalTowing = filter.additionalTowing,
-                        fibreGlassTankFitted = filter.fibreGlassTankFitted
+                        fibreGlassTankFitted = filter.fibreGlassTankFitted,
+                        fairPayingPassenger = filter.fairPayingPassenger,
+                        nonFairPayingPassenger = filter.nonFairPayingPassenger,
+                        mudguard = mudguard,
+                        externalBifuelType = externalBifuelType,
+                        externalBifuelValue = externalBifuelValue
                     )
                 )
             }
 
             when (result) {
                 is Resource.Success -> {
+                    if (!inPlaceRefresh) preEditSnapshot = null
+                    quotedVehicleKey = vehicleKey
                     val srn = result.data.requestUniqueId
                     val newCrn = result.data.crn.takeIf { it.isNotBlank() } ?: s.crn
                     val validUpto = LocalDate.now().plusDays(1)
@@ -1085,7 +1323,21 @@ class CvViewModel @Inject constructor(
                     }
                     startPolling(srn, inPlaceRefresh)
                 }
-                is Resource.Error -> {
+                is Resource.Error -> if (result.isValidation) {
+                    // The server's own message ("Hey <Owner>, ...") goes in a popup over the form / results
+                    _uiState.update {
+                        it.copy(
+                            isInitiatingQuotes = false,
+                            isRefreshingQuotesInPlace = false,
+                            quoteFetchState = if (inPlaceRefresh) it.quoteFetchState else QuoteFetchState.Idle,
+                            validationAlert = ValidationAlert(
+                                title = result.title ?: MotorQuoteMessages.TITLE_VALIDATION,
+                                message = result.message
+                            )
+                        )
+                    }
+                    if (!inPlaceRefresh) sendLoadingEvent(CvLoadingUiEvent.CloseLoading)
+                } else {
                     _uiState.update {
                         it.copy(
                             isInitiatingQuotes = false,
@@ -1105,6 +1357,14 @@ class CvViewModel @Inject constructor(
             }
         }
     }
+
+    private fun CvUiState.quoteVehicleKey(): String = listOf(
+        selectedVariant?.vehicleId ?: vehicleInfo?.variantId,
+        registrationDate,
+        manufacturingMonth,
+        manufacturingYear,
+        if (isNewCv || !hasExistingPolicy) "" else policyExpiryDate
+    ).joinToString("|")
 
     private fun startPolling(searchReferenceNumber: String, inPlaceRefresh: Boolean) {
         pollJob?.cancel()
@@ -1143,6 +1403,8 @@ class CvViewModel @Inject constructor(
                                 pollStatus = event.status,
                                 isRefreshingQuotesInPlace = if (finished) false else s.isRefreshingQuotesInPlace,
                                 quotes = priced,
+                                hasRoyalSundaram = s.hasRoyalSundaram ||
+                                    list.quotes.any { it.insurerId == CvFormRules.ROYAL_SUNDARAM_ID },
                                 declinedInsurers = list.declinedInsurers,
                                 newNcbPercent = list.newNcbPercent ?: s.newNcbPercent,
                                 vehicleClassSlug = list.vehicleClass.ifBlank { s.vehicleClassSlug },

@@ -1,8 +1,11 @@
 package com.policyboss.policybosspro.feature.home.graph
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -44,6 +47,7 @@ import com.policyboss.policybosspro.feature.pospDocs.navigation.pospDocsGraph
 import com.policyboss.policybosspro.navigation.AppNavigator
 import com.policyboss.policybosspro.navigation.Dest
 import androidx.navigation.toRoute
+import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteMessages
 import com.policyboss.policybosspro.feature.profile.ui.ProfileRoute
 
 
@@ -341,22 +345,13 @@ fun NavGraphBuilder.homeGraph(
                 appNavigator.findBackStackEntryOrNull<Dest.NewCarInsurance>() ?: backStackEntry
             }
             val viewModel: NewCarViewModel = hiltViewModel(ownerEntry)
+            val openBuyPage = rememberBuyPageOpener(appNavigator)
             MotorPolicyDetailRoute(
                 viewModel = viewModel,
                 onNavigateBack = {
                     appNavigator.navigateBack()
                 },
-                onNavigateToBuyNow = { quote ->
-                    val buyNowUrl = quote.buyNowUrl ?: "https://www.policyboss.com/motor/buy-now"
-                    appNavigator.navigateTo(
-                        Dest.CommonWebView(
-                            url = buyNowUrl,
-                            title = "Proposal & Payment"
-                        )
-                    ) {
-                        launchSingleTop = true
-                    }
-                }
+                onNavigateToBuyNow = { quote -> openBuyPage(quote.buyNowUrl) }
             )
         }
 
@@ -429,6 +424,7 @@ fun NavGraphBuilder.homeGraph(
                 appNavigator.findBackStackEntryOrNull<Dest.NewBikeInsurance>() ?: backStackEntry
             }
             val viewModel: BikeViewModel = hiltViewModel(ownerEntry)
+            val openBuyPage = rememberBuyPageOpener(appNavigator)
             BikeQuoteResultsRoute(
                 viewModel = viewModel,
                 onNavigateBack = {
@@ -448,12 +444,7 @@ fun NavGraphBuilder.homeGraph(
                 onNavigateToCompareQuotes = {
                     appNavigator.navigateTo(Dest.BikeCompareQuotes) { launchSingleTop = true }
                 },
-                onNavigateToBuyNow = { quote ->
-                    val url = quote.buyNowUrl ?: "https://www.policyboss.com/two-wheeler-insurance"
-                    appNavigator.navigateTo(Dest.CommonWebView(url = url, title = "Proposal & Payment")) {
-                        launchSingleTop = true
-                    }
-                }
+                onNavigateToBuyNow = { quote -> openBuyPage(quote.buyNowUrl) }
             )
         }
 
@@ -514,15 +505,11 @@ fun NavGraphBuilder.homeGraph(
                 appNavigator.findBackStackEntryOrNull<Dest.NewBikeInsurance>() ?: backStackEntry
             }
             val viewModel: BikeViewModel = hiltViewModel(ownerEntry)
+            val openBuyPage = rememberBuyPageOpener(appNavigator)
             BikePolicyDetailRoute(
                 viewModel = viewModel,
                 onNavigateBack = { appNavigator.navigateBack() },
-                onNavigateToBuyNow = { quote ->
-                    val url = quote.buyNowUrl ?: "https://www.policyboss.com/two-wheeler-insurance"
-                    appNavigator.navigateTo(Dest.CommonWebView(url = url, title = "Proposal & Payment")) {
-                        launchSingleTop = true
-                    }
-                }
+                onNavigateToBuyNow = { quote -> openBuyPage(quote.buyNowUrl) }
             )
         }
 
@@ -536,15 +523,11 @@ fun NavGraphBuilder.homeGraph(
                 appNavigator.findBackStackEntryOrNull<Dest.NewBikeInsurance>() ?: backStackEntry
             }
             val viewModel: BikeViewModel = hiltViewModel(ownerEntry)
+            val openBuyPage = rememberBuyPageOpener(appNavigator)
             BikeCompareQuotesRoute(
                 viewModel = viewModel,
                 onNavigateBack = { appNavigator.navigateBack() },
-                onNavigateToBuyNow = { quote ->
-                    val url = quote.buyNowUrl ?: "https://www.policyboss.com/two-wheeler-insurance"
-                    appNavigator.navigateTo(Dest.CommonWebView(url = url, title = "Proposal & Payment")) {
-                        launchSingleTop = true
-                    }
-                }
+                onNavigateToBuyNow = { quote -> openBuyPage(quote.buyNowUrl) }
             )
         }
 
@@ -610,6 +593,7 @@ fun NavGraphBuilder.homeGraph(
                 appNavigator.findBackStackEntryOrNull<Dest.NewCvInsurance>() ?: backStackEntry
             }
             val viewModel: CvViewModel = hiltViewModel(ownerEntry)
+            val openBuyPage = rememberBuyPageOpener(appNavigator)
             CvQuoteResultsRoute(
                 viewModel = viewModel,
                 onBack = {
@@ -629,12 +613,7 @@ fun NavGraphBuilder.homeGraph(
                 onOpenCompare = {
                     appNavigator.navigateTo(Dest.CvCompareQuotes) { launchSingleTop = true }
                 },
-                onNavigateToBuyNow = { quote ->
-                    val url = quote.buyNowUrl ?: "https://www.policyboss.com/commercial-vehicle-insurance"
-                    appNavigator.navigateTo(Dest.CommonWebView(url = url, title = "Proposal & Payment")) {
-                        launchSingleTop = true
-                    }
-                }
+                onNavigateToBuyNow = { quote -> openBuyPage(quote.buyNowUrl) }
             )
         }
 
@@ -692,15 +671,11 @@ fun NavGraphBuilder.homeGraph(
                 appNavigator.findBackStackEntryOrNull<Dest.NewCvInsurance>() ?: backStackEntry
             }
             val viewModel: CvViewModel = hiltViewModel(ownerEntry)
+            val openBuyPage = rememberBuyPageOpener(appNavigator)
             CvPolicyDetailRoute(
                 viewModel = viewModel,
                 onBack = { appNavigator.navigateBack() },
-                onNavigateToBuyNow = { quote ->
-                    val url = quote.buyNowUrl ?: "https://www.policyboss.com/commercial-vehicle-insurance"
-                    appNavigator.navigateTo(Dest.CommonWebView(url = url, title = "Proposal & Payment")) {
-                        launchSingleTop = true
-                    }
-                }
+                onNavigateToBuyNow = { quote -> openBuyPage(quote.buyNowUrl) }
             )
         }
 
@@ -714,15 +689,11 @@ fun NavGraphBuilder.homeGraph(
                 appNavigator.findBackStackEntryOrNull<Dest.NewCvInsurance>() ?: backStackEntry
             }
             val viewModel: CvViewModel = hiltViewModel(ownerEntry)
+            val openBuyPage = rememberBuyPageOpener(appNavigator)
             CvCompareQuotesRoute(
                 viewModel = viewModel,
                 onBack = { appNavigator.navigateBack() },
-                onNavigateToBuyNow = { quote ->
-                    val url = quote.buyNowUrl ?: "https://www.policyboss.com/commercial-vehicle-insurance"
-                    appNavigator.navigateTo(Dest.CommonWebView(url = url, title = "Proposal & Payment")) {
-                        launchSingleTop = true
-                    }
-                }
+                onNavigateToBuyNow = { quote -> openBuyPage(quote.buyNowUrl) }
             )
         }
 
@@ -736,22 +707,13 @@ fun NavGraphBuilder.homeGraph(
                 appNavigator.findBackStackEntryOrNull<Dest.NewCarInsurance>() ?: backStackEntry
             }
             val newCarViewModel: NewCarViewModel = hiltViewModel(ownerEntry)
+            val openBuyPage = rememberBuyPageOpener(appNavigator)
             CompareQuotesRoute(
                 newCarViewModel = newCarViewModel,
                 onNavigateBack = {
                     appNavigator.navigateBack()
                 },
-                onNavigateToBuyNow = { quote ->
-                    val buyNowUrl = quote.buyNowUrl ?: "https://www.policyboss.com/motor/buy-now"
-                    appNavigator.navigateTo(
-                        Dest.CommonWebView(
-                            url = buyNowUrl,
-                            title = "Proposal & Payment"
-                        )
-                    ) {
-                        launchSingleTop = true
-                    }
-                }
+                onNavigateToBuyNow = { quote -> openBuyPage(quote.buyNowUrl) }
             )
         }
 
@@ -849,6 +811,23 @@ fun NavGraphBuilder.homeGraph(
                     appNavigator.navigateBack()
                 }
             )
+        }
+    }
+}
+
+/** Opens the insurer's own proposal page; without its link the agent is told, never sent elsewhere. */
+@Composable
+private fun rememberBuyPageOpener(appNavigator: AppNavigator): (String?) -> Unit {
+    val context = LocalContext.current
+    return remember(appNavigator, context) {
+        { url ->
+            if (url.isNullOrBlank()) {
+                Toast.makeText(context, MotorQuoteMessages.BUY_LINK_MISSING, Toast.LENGTH_LONG).show()
+            } else {
+                appNavigator.navigateTo(Dest.CommonWebView(url = url, title = "Proposal & Payment")) {
+                    launchSingleTop = true
+                }
+            }
         }
     }
 }
