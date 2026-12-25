@@ -55,7 +55,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -228,8 +227,6 @@ fun CvQuoteResultsScreen(
     var lastHandledScrollTrigger by rememberSaveable { mutableLongStateOf(uiState.scrollToTopTrigger) }
     var showVariantSheet by remember { mutableStateOf(false) }
     var expandedAddOnQuoteIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var feedbackRating by remember { mutableIntStateOf(0) }
-    var feedbackText by remember { mutableStateOf("") }
 
     LaunchedEffect(uiState.scrollToTopTrigger) {
         if (uiState.scrollToTopTrigger != lastHandledScrollTrigger) {
@@ -669,15 +666,11 @@ fun CvQuoteResultsScreen(
 
     if (uiState.showFeedbackDialog) {
         FeedbackDialog(
-            rating = feedbackRating,
-            feedbackText = feedbackText,
-            onRatingChange = { feedbackRating = it },
-            onFeedbackTextChange = { feedbackText = it },
-            onSubmit = {
-                onAction(CvAction.OnShowFeedbackDialog(false))
-                feedbackRating = 0
-                feedbackText = ""
-            },
+            rating = uiState.feedbackRating,
+            feedbackText = uiState.feedbackText,
+            onRatingChange = { onAction(CvAction.OnFeedbackRatingChange(it)) },
+            onFeedbackTextChange = { onAction(CvAction.OnFeedbackTextChange(it)) },
+            onSubmit = { onAction(CvAction.OnSubmitFeedback) },
             onDismissRequest = { onAction(CvAction.OnShowFeedbackDialog(false)) }
         )
     }

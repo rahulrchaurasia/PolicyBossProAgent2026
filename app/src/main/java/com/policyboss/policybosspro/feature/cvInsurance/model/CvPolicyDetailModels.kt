@@ -204,7 +204,8 @@ data class CvPolicyBreakupDetails(
                 null
             }
 
-            val isPaChosen = (!uiState.isCompany && uiState.selectedCpaOption == CvCpaOption.INSURER_CPA) || s.tpOwnerDriverPa > 0
+            // Only for an individual who chose No CPA: a company can't take the owner's PA cover
+            val declinedPa = !uiState.isCompany && uiState.selectedCpaOption == CvCpaOption.NO_CPA && s.tpOwnerDriverPa <= 0
 
             return CvPolicyBreakupDetails(
                 insurerName = quote.insurerName,
@@ -219,7 +220,7 @@ data class CvPolicyBreakupDetails(
                 netPremium = displayNet,
                 finalPremium = displayFinal,
                 existingCoverNote = existingCoverNote,
-                showNoPaDisclaimer = !isPaChosen
+                showNoPaDisclaimer = declinedPa
             )
         }
     }

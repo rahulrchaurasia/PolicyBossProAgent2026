@@ -41,9 +41,15 @@ fun VehicleInfoResponseDto.isVehicleFound(): Boolean {
  * Name of the other product this registration number belongs to (web parity: status `Success`
  * with a `Product_Id` that is not the car's), or null when it is a car or the product is unknown.
  */
-fun VehicleInfoResponseDto.otherProductName(): String? {
+fun VehicleInfoResponseDto.otherProductName(): String? = otherProductName(searchedProductId = 1)
+
+/** Same check for a number searched in [searchedProductId] (1 car, 10 bike, 12 commercial vehicle). */
+fun VehicleInfoResponseDto.otherProductName(searchedProductId: Int): String? {
     if (!status.equals("Success", ignoreCase = true)) return null
-    return when (productId?.toDoubleOrNull()?.toInt()) {
+    val foundProductId = productId?.toDoubleOrNull()?.toInt()
+    if (foundProductId == searchedProductId) return null
+    return when (foundProductId) {
+        1 -> "Car"
         10 -> "Bike"
         12 -> "Commercial Vehicle"
         else -> null

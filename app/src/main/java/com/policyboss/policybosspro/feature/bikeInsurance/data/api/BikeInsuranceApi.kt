@@ -4,11 +4,15 @@ import com.policyboss.policybosspro.core.network.NetworkConstants
 import com.policyboss.policybosspro.feature.bikeInsurance.data.model.BikePremiumInitiateRequest
 import com.policyboss.policybosspro.feature.bikeInsurance.data.model.BikePremiumListResponseDto
 import com.policyboss.policybosspro.feature.bikeInsurance.data.model.BikeSaveUserDataRequest
+import com.policyboss.policybosspro.feature.carInsurance.data.api.CarInsuranceApi
 import com.policyboss.policybosspro.feature.carInsurance.data.model.FuelVariantResponseDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PreferredMakeModelDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumInitiateResponseDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumSearchRequest
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumSummaryResponseDto
+import com.policyboss.policybosspro.feature.carInsurance.data.model.QuoteFeedbackResponseDto
+import com.policyboss.policybosspro.feature.carInsurance.data.model.QuoteFeedbackSaveRequest
+import com.policyboss.policybosspro.feature.carInsurance.data.model.QuoteFeedbackUpdateRequest
 import com.policyboss.policybosspro.feature.carInsurance.data.model.SaveUserDataResponseDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.VehicleInfoRequest
 import com.policyboss.policybosspro.feature.carInsurance.data.model.VehicleInfoResponseDto
@@ -98,6 +102,18 @@ interface BikeInsuranceApi {
 
     @GET(MOTOR_PB_RATES_URL)
     suspend fun getMotorPbRates(): Response<JsonElement>
+
+    /** POST https://api.policyboss.com:5443/postservicecall/pb_feedbacks/save */
+    @POST(CarInsuranceApi.FEEDBACK_SAVE_URL)
+    suspend fun saveQuoteFeedback(
+        @Body request: QuoteFeedbackSaveRequest
+    ): Response<QuoteFeedbackResponseDto>
+
+    /** POST https://api.policyboss.com:5443/postservicecall/pb_feedbacks/update */
+    @POST(CarInsuranceApi.FEEDBACK_UPDATE_URL)
+    suspend fun updateQuoteFeedback(
+        @Body request: QuoteFeedbackUpdateRequest
+    ): Response<QuoteFeedbackResponseDto>
 
     companion object {
         const val BIKE_PRODUCT_ID = 10

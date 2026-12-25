@@ -53,7 +53,7 @@ fun HomeRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     // Car form without a number: the notice first, the form on Continue
-    var showWithoutCarNumberNotice by rememberSaveable { mutableStateOf(false) }
+    var withoutNumberNotice by rememberSaveable { mutableStateOf<WithoutNumberProduct?>(null) }
 
     LifecycleResumeEffect(viewModel) {
         viewModel.refreshPospStatus()
@@ -170,7 +170,7 @@ fun HomeRoute(
                             "Renew Policy - ${action.lead.name}"
                         )
                     } else {
-                        showWithoutCarNumberNotice = true
+                        withoutNumberNotice = WithoutNumberProduct.CAR
                     }
                 }
                 is HomeAction.OnPospViewBenefitsClick -> {
@@ -202,7 +202,11 @@ fun HomeRoute(
                 },
                 onOptionSelected = { entryMode ->
                     viewModel.onAction(HomeAction.OnDismissNoRegistrationBottomSheet)
-                    onNavigateToNewCv(entryMode)
+                    if (entryMode == CvEntryMode.WITHOUT_CV_NUMBER) {
+                        withoutNumberNotice = WithoutNumberProduct.CV
+                    } else {
+                        onNavigateToNewCv(entryMode)
+                    }
                 }
             )
         } else if (isBikeTab) {
@@ -212,7 +216,11 @@ fun HomeRoute(
                 },
                 onOptionSelected = { entryMode ->
                     viewModel.onAction(HomeAction.OnDismissNoRegistrationBottomSheet)
-                    onNavigateToNewBike(entryMode)
+                    if (entryMode == BikeEntryMode.WITHOUT_BIKE_NUMBER) {
+                        withoutNumberNotice = WithoutNumberProduct.BIKE
+                    } else {
+                        onNavigateToNewBike(entryMode)
+                    }
                 }
             )
         } else {
@@ -223,7 +231,7 @@ fun HomeRoute(
                 onOptionSelected = { entryMode ->
                     viewModel.onAction(HomeAction.OnDismissNoRegistrationBottomSheet)
                     if (entryMode == CarEntryMode.WITHOUT_CAR_NUMBER) {
-                        showWithoutCarNumberNotice = true
+                        withoutNumberNotice = WithoutNumberProduct.CAR
                     } else {
                         onNavigateToNewCar(entryMode)
                     }
@@ -232,17 +240,21 @@ fun HomeRoute(
         }
     }
 
-    if (showWithoutCarNumberNotice) {
+    withoutNumberNotice?.let { product ->
         val notice = QuotePopup.WithoutCarNumberNotice
         AppConfirmPopup(
             title = notice.title,
             message = notice.message,
             confirmLabel = notice.confirmLabel,
             onConfirm = {
-                showWithoutCarNumberNotice = false
-                onNavigateToNewCar(CarEntryMode.WITHOUT_CAR_NUMBER)
+                withoutNumberNotice = null
+                when (product) {
+                    WithoutNumberProduct.CAR -> onNavigateToNewCar(CarEntryMode.WITHOUT_CAR_NUMBER)
+                    WithoutNumberProduct.BIKE -> onNavigateToNewBike(BikeEntryMode.WITHOUT_BIKE_NUMBER)
+                    WithoutNumberProduct.CV -> onNavigateToNewCv(CvEntryMode.WITHOUT_CV_NUMBER)
+                }
             },
-            onDismiss = { showWithoutCarNumberNotice = false }
+            onDismiss = { withoutNumberNotice = null }
         )
     }
 
@@ -276,3 +288,6 @@ fun HomeRoute(
         )
     }
 }
+
+/** Vehicle whose "without number" notice is open. */
+private enum class WithoutNumberProduct { CAR, BIKE, CV }

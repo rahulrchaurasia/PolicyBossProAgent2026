@@ -117,6 +117,8 @@ data class BikeBreakupSnapshot(
     val tpOwnerDriverPa: Int = 0,
     val tpOccupantsLl: Int = 0,
     val tpOccupantsPa: Int = 0,
+    val tpPaidDriverLl: Int = 0,
+    val tpUnnamedPassengerPa: Int = 0,
     val bundleNetPremium: Int = 0,
     val bundleServiceTax: Int = 0,
     val bundleFinalPremium: Int = 0,

@@ -58,6 +58,8 @@ import androidx.compose.ui.unit.sp
 import com.policyboss.policybosspro.R
 import com.policyboss.policybosspro.feature.bikeInsurance.component.BikeDetailsBottomSheet
 import com.policyboss.policybosspro.feature.bikeInsurance.model.BikeAction
+import com.policyboss.policybosspro.feature.bikeInsurance.model.BikeFormRules
+import com.policyboss.policybosspro.feature.carInsurance.ui.MotorFormDatePicker
 import com.policyboss.policybosspro.feature.bikeInsurance.model.BikeBottomSheet
 import com.policyboss.policybosspro.feature.bikeInsurance.model.BikeInsuranceData
 import com.policyboss.policybosspro.feature.bikeInsurance.model.BikePolicyType
@@ -74,7 +76,6 @@ import com.policyboss.policybosspro.ui.components.bottomSheet.AppSearchableBotto
 import com.policyboss.policybosspro.ui.components.bottomSheet.ClickableSelectorField
 import com.policyboss.policybosspro.ui.components.button.AppBackButton
 import com.policyboss.policybosspro.ui.components.button.PrimaryCTAButton
-import com.policyboss.policybosspro.ui.components.datePicker.AppDatePickerDialog
 import com.policyboss.policybosspro.ui.components.datePicker.ClickableDateField
 import com.policyboss.policybosspro.ui.components.dialog.AppWarningPopup
 import com.policyboss.policybosspro.ui.components.dropDown.DropdownOption
@@ -278,6 +279,13 @@ fun BikeFormScreen(
                     selectedPolicyType = uiState.selectedPolicyType,
                     onPolicyTypeSelected = { onAction(BikeAction.OnPolicyTypeSelected(it)) }
                 )
+                if (uiState.showOdOnlyNote) {
+                    Text(
+                        text = BikeFormRules.OD_ONLY_NOTE,
+                        fontSize = 12.sp,
+                        color = AppColors.TextSecondary
+                    )
+                }
             }
 
             // 5. Conditional Policy / Expiry / Insurer / TP Insurer / Claim / NCB Section
@@ -306,7 +314,7 @@ fun BikeFormScreen(
                     ExistingPolicySection(
                         hasExistingPolicy = uiState.hasExistingPolicy,
                         onExistingPolicyToggle = { onAction(BikeAction.OnExistingPolicyToggle(it)) },
-                        questionLabel = "Do You Have Existing Policy?",
+                        questionLabel = uiState.existingPolicyQuestion,
                         shouldShowExpiryDate = uiState.shouldShowExpiryDate,
                         policyExpiryDate = uiState.policyExpiryDate,
                         onExpiryDateClick = { onAction(BikeAction.OnOpenDatePicker(DatePickerType.POLICY_EXPIRY)) },
@@ -367,9 +375,9 @@ fun BikeFormScreen(
                     value = uiState.registrationDate,
                     placeholder = "Select Date",
                     contentDescription = "Select Registration Date",
-                    enabled = !uiState.isContinueWithBikeNumber,
+                    enabled = !uiState.areDatesLocked,
                     onClick = {
-                        if (!uiState.isContinueWithBikeNumber) {
+                        if (!uiState.areDatesLocked) {
                             onAction(BikeAction.OnOpenDatePicker(DatePickerType.REGISTRATION))
                         }
                     }
@@ -388,26 +396,26 @@ fun BikeFormScreen(
                     ) {
                         GenericM3Dropdown(
                             label = "",
-                            items = uiState.manufacturingMonths.map { DropdownOption(it, it) },
-                            selectedItem = DropdownOption(uiState.manufacturingMonth, uiState.manufacturingMonth),
+                            items = uiState.selectableManufacturingMonths.map { DropdownOption(it, it) },
+                            selectedItem = uiState.manufacturingMonth.takeIf(String::isNotBlank)?.let { DropdownOption(it, it) },
                             onItemSelected = {
-                                if (!uiState.isContinueWithBikeNumber) {
+                                if (!uiState.areDatesLocked) {
                                     onAction(BikeAction.UpdateManufacturingMonth(it.value))
                                 }
                             },
-                            enabled = !uiState.isContinueWithBikeNumber,
+                            enabled = !uiState.areDatesLocked,
                             modifier = Modifier.weight(1f)
                         )
                         GenericM3Dropdown(
                             label = "",
-                            items = uiState.manufacturingYears.map { DropdownOption(it, it) },
-                            selectedItem = DropdownOption(uiState.manufacturingYear, uiState.manufacturingYear),
+                            items = uiState.selectableManufacturingYears.map { DropdownOption(it, it) },
+                            selectedItem = uiState.manufacturingYear.takeIf(String::isNotBlank)?.let { DropdownOption(it, it) },
                             onItemSelected = {
-                                if (!uiState.isContinueWithBikeNumber) {
+                                if (!uiState.areDatesLocked) {
                                     onAction(BikeAction.UpdateManufacturingYear(it.value))
                                 }
                             },
-                            enabled = !uiState.isContinueWithBikeNumber,
+                            enabled = !uiState.areDatesLocked,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -497,8 +505,11 @@ fun BikeFormScreen(
         BikeDetailsBottomSheet(uiState = uiState, onAction = onAction)
     }
 
-    if (uiState.activeDatePicker != null) {
-        AppDatePickerDialog(
+    uiState.activeDatePicker?.let { type ->
+        MotorFormDatePicker(
+            type = type,
+            isNewVehicle = uiState.isNewBike,
+            currentValue = if (type == DatePickerType.POLICY_EXPIRY) uiState.policyExpiryDate else uiState.registrationDate,
             onDismiss = { onAction(BikeAction.OnDismissDatePicker) },
             onDateSelected = { onAction(BikeAction.OnDateSelected(it)) }
         )
@@ -509,7 +520,7 @@ fun BikeFormScreen(
             AppWarningPopup(
                 title = alert.title,
                 message = alert.message,
-                confirmLabel = "OK",
+                confirmLabel = alert.confirmLabel,
                 onDismiss = { onAction(BikeAction.OnDismissValidationAlert) }
             )
         }

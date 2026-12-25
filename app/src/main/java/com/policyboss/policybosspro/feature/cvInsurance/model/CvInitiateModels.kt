@@ -19,10 +19,19 @@ data class CvVehicleInfoLookupResult(
 )
 
 /**
- * Input built from the Renew / With-Number CV flow to initiate Commercial Vehicle quotes.
+ * Input built from the Renew CV form (with or without a registration number). The vehicle, RTO and
+ * dates are the ones on screen; [lookup] only adds what the form does not show.
  */
 data class CvRenewPremiumInput(
-    val vehicle: VehicleInfoDomain,
+    /** Null when the customer continued without a vehicle number. */
+    val lookup: VehicleInfoDomain?,
+    val variantId: Int,
+    val rtoId: Int,
+    val rtoCode: String,
+    val fuelType: String,
+    val registrationDate: String,
+    val manufacturingMonth: String,
+    val manufacturingYear: String,
     val customerName: String,
     val ownershipType: OwnershipType,
     val policyType: CvPolicyType,
@@ -66,7 +75,14 @@ data class CvRenewPremiumInput(
     val empPa: Boolean = false,
     val geographicalAreaExt: Boolean = false,
     val additionalTowing: Boolean = false,
-    val fibreGlassTankFitted: Boolean = false
+    val fibreGlassTankFitted: Boolean = false,
+    val fairPayingPassenger: Boolean = false,
+    val nonFairPayingPassenger: Boolean = false,
+    /** Null when Royal Sundaram has not quoted: the website then leaves the field out. */
+    val mudguard: Boolean? = null,
+    /** `cng` / `lpg` for an externally fitted kit, otherwise blank. */
+    val externalBifuelType: String = "",
+    val externalBifuelValue: String = "0"
 )
 
 data class NewCvVehicle(
@@ -119,5 +135,12 @@ data class NewCvPremiumInput(
     val empPa: Boolean = false,
     val geographicalAreaExt: Boolean = false,
     val additionalTowing: Boolean = false,
-    val fibreGlassTankFitted: Boolean = false
+    val fibreGlassTankFitted: Boolean = false,
+    val fairPayingPassenger: Boolean = false,
+    val nonFairPayingPassenger: Boolean = false,
+    /** Null when Royal Sundaram has not quoted: the website then leaves the field out. */
+    val mudguard: Boolean? = null,
+    /** `cng` / `lpg` for an externally fitted kit, otherwise blank. */
+    val externalBifuelType: String = "",
+    val externalBifuelValue: String = "0"
 )

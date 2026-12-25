@@ -62,6 +62,8 @@ import com.policyboss.policybosspro.feature.carInsurance.component.TitledBorderC
 import com.policyboss.policybosspro.feature.carInsurance.component.VahanDataBanner
 import com.policyboss.policybosspro.feature.carInsurance.model.DatePickerType
 import com.policyboss.policybosspro.feature.cvInsurance.component.CvDetailsBottomSheet
+import com.policyboss.policybosspro.feature.carInsurance.ui.ExternalKitValueField
+import com.policyboss.policybosspro.feature.carInsurance.ui.MotorFormDatePicker
 import com.policyboss.policybosspro.feature.cvInsurance.model.CvAction
 import com.policyboss.policybosspro.feature.cvInsurance.model.CvBottomSheet
 import com.policyboss.policybosspro.feature.cvInsurance.model.CvPolicyType
@@ -70,7 +72,6 @@ import com.policyboss.policybosspro.ui.components.bottomSheet.AppSearchableBotto
 import com.policyboss.policybosspro.ui.components.bottomSheet.ClickableSelectorField
 import com.policyboss.policybosspro.ui.components.button.AppBackButton
 import com.policyboss.policybosspro.ui.components.button.PrimaryCTAButton
-import com.policyboss.policybosspro.ui.components.datePicker.AppDatePickerDialog
 import com.policyboss.policybosspro.ui.components.datePicker.ClickableDateField
 import com.policyboss.policybosspro.ui.components.dialog.AppWarningPopup
 import com.policyboss.policybosspro.ui.components.dropDown.DropdownOption
@@ -235,6 +236,14 @@ fun CvFormScreen(
                 onClick = { onAction(CvAction.OpenCvDetailsSheet) }
             )
 
+            if (uiState.showExternalKitField) {
+                ExternalKitValueField(
+                    value = uiState.externalKitValue,
+                    error = uiState.externalKitError,
+                    onValueChange = { onAction(CvAction.OnExternalKitValueChange(it)) }
+                )
+            }
+
             // 4. Registration Details (Place of Registration — searchable RTO sheet)
             ClickableSelectorField(
                 label = "Registration Details",
@@ -297,7 +306,7 @@ fun CvFormScreen(
                         onTpInsurerSelected = {},
                         onTpInsurerClick = {},
                         shouldShowCard = true,
-                        shouldShowClaimAndNcb = uiState.hasExistingPolicy && !uiState.policyType.isTpOnly,
+                        shouldShowClaimAndNcb = uiState.shouldShowClaimAndNcb,
                         claimAndNcbContent = {
                             ClaimAndNcbSection(
                                 hasClaim = uiState.hasClaim,
@@ -317,7 +326,7 @@ fun CvFormScreen(
                 title = "CV Registration & Manufacturing Date",
                 modifier = Modifier.fillMaxWidth()
             ) {
-                val datesLocked = uiState.isContinueWithCvNumber && uiState.vehicleInfo?.registrationDate?.isNotBlank() == true
+                val datesLocked = uiState.areDatesLocked
                 ClickableDateField(
                     label = "Registration",
                     value = uiState.registrationDate,
@@ -344,8 +353,8 @@ fun CvFormScreen(
                     ) {
                         GenericM3Dropdown(
                             label = "Month",
-                            items = uiState.manufacturingMonths.map { DropdownOption(it, it) },
-                            selectedItem = DropdownOption(uiState.manufacturingMonth, uiState.manufacturingMonth),
+                            items = uiState.selectableManufacturingMonths.map { DropdownOption(it, it) },
+                            selectedItem = uiState.manufacturingMonth.takeIf(String::isNotBlank)?.let { DropdownOption(it, it) },
                             onItemSelected = {
                                 if (!datesLocked) onAction(CvAction.ManufacturingMonthChanged(it.value))
                             },
@@ -355,7 +364,7 @@ fun CvFormScreen(
                         GenericM3Dropdown(
                             label = "Year",
                             items = uiState.manufacturingYears.map { DropdownOption(it, it) },
-                            selectedItem = DropdownOption(uiState.manufacturingYear, uiState.manufacturingYear),
+                            selectedItem = uiState.manufacturingYear.takeIf(String::isNotBlank)?.let { DropdownOption(it, it) },
                             onItemSelected = {
                                 if (!datesLocked) onAction(CvAction.ManufacturingYearChanged(it.value))
                             },
@@ -444,8 +453,11 @@ fun CvFormScreen(
         CvDetailsBottomSheet(uiState = uiState, onAction = onAction)
     }
 
-    if (uiState.activeDatePicker != null) {
-        AppDatePickerDialog(
+    uiState.activeDatePicker?.let { type ->
+        MotorFormDatePicker(
+            type = type,
+            isNewVehicle = uiState.isNewCv,
+            currentValue = if (type == DatePickerType.POLICY_EXPIRY) uiState.policyExpiryDate else uiState.registrationDate,
             onDismiss = { onAction(CvAction.OnDismissDatePicker) },
             onDateSelected = { onAction(CvAction.OnDateSelected(it)) }
         )

@@ -462,7 +462,7 @@ private fun BikeDiscountsContent(
         BikeQuoteFilterData.voluntaryExcessOptions.forEach { option ->
             AppRadioButtonOption(
                 selected = draft.voluntaryExcess == option,
-                label = if (option == "No") "No Voluntary Excess" else "₹$option",
+                label = if (option == "No") "No Voluntary Excess" else option,
                 onClick = { onAction(BikeAction.OnSelectDraftVoluntaryExcess(option)) }
             )
         }

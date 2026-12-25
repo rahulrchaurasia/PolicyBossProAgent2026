@@ -14,10 +14,10 @@ enum class BikeFilterCategory(val displayName: String) {
 @Immutable
 data class BikeQuoteFilterState(
     // Set IDV
-    val selectedIdv: Float = 64447f,
-    val defaultIdv: Float = 64447f,
-    val minIdv: Float = 46436f,
-    val maxIdv: Float = 114266f,
+    val selectedIdv: Float = 0f,
+    val defaultIdv: Float = 0f,
+    val minIdv: Float = 0f,
+    val maxIdv: Float = 0f,
     val isIdvExplicitlyChanged: Boolean = false,
 
     // Add-ons (7 Bike add-ons)

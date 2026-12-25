@@ -594,7 +594,7 @@ fun NewCarScreen(
 
 /** Kit value for EXTERNAL FITTED CNG / LPG, styled like the Customer name field. */
 @Composable
-private fun ExternalKitValueField(
+internal fun ExternalKitValueField(
     value: String,
     error: String?,
     onValueChange: (String) -> Unit

@@ -10,6 +10,7 @@ import com.policyboss.policybosspro.feature.bikeInsurance.model.NewBikePremiumIn
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.VehicleDateFormatter
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.formatRegistrationNumber
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.splitCustomerName
+import com.policyboss.policybosspro.feature.carInsurance.model.MotorFormRules
 import com.policyboss.policybosspro.feature.carInsurance.model.OwnershipType
 import java.time.LocalDate
 import java.util.Locale
@@ -34,18 +35,19 @@ fun buildBikeRenewPremiumInitiateRequest(
     val premium = vehicle.premiumData
     val name = splitCustomerName(input.customerName)
     val regNo = formatRegistrationNumber(vehicle.registrationNumber)
-    val expiryApiDate = VehicleDateFormatter.toApiDate(input.policyExpiryDate)
-    val isBreakin = isBikePolicyExpired(expiryApiDate, today)
     val isCompany = input.ownershipType == OwnershipType.COMPANY
     val isTpOnly = input.policyType.isTpOnly
     val isOdOnly = input.policyType.isOdOnly
 
-    val prevInsurerInt = input.previousInsurerId.trim().toIntOrNull()
-    val prevInsurerJson = if (prevInsurerInt != null && prevInsurerInt > 0) {
-        JsonPrimitive(prevInsurerInt)
-    } else {
-        JsonPrimitive(0)
-    }
+    val previousPolicy = MotorFormRules.previousPolicy(
+        hasExistingPolicy = input.hasExistingPolicy,
+        expiryDate = input.policyExpiryDate,
+        previousInsurerId = input.previousInsurerId,
+        ncbPercent = input.ncbPercent,
+        hasClaim = input.hasClaim,
+        isTpOnly = isTpOnly,
+        today = today
+    )
 
     val tpInsurerInt = input.tpInsurerId.trim().toIntOrNull()
     val tpInsurerJson = when {
@@ -77,18 +79,19 @@ fun buildBikeRenewPremiumInitiateRequest(
             .ifBlank { VehicleDateFormatter.toApiDate(vehicle.registrationDate) },
         vehicleManfDate = premium.manufactureDateApi
             .ifBlank { bikeManufactureApiDate(vehicle.manufacturingMonth, vehicle.manufacturingYear) },
-        policyExpiryDate = expiryApiDate,
-        prevInsurerId = prevInsurerJson,
+        policyExpiryDate = previousPolicy.expiryDateApi,
+        prevInsurerId = JsonPrimitive(previousPolicy.insurerId),
         vehicleRegistrationType = if (isCompany) "corporate" else "individual",
-        vehicleNcbCurrent = if (isTpOnly) "0" else input.ncbPercent.filter { it.isDigit() }.ifBlank { "0" },
-        isClaimExists = input.hasClaim.yesNo(),
+        vehicleNcbCurrent = previousPolicy.ncb,
+        isClaimExists = previousPolicy.hasClaim.yesNo(),
         electricalAccessory = input.electricalAccessory,
         nonElectricalAccessory = input.nonElectricalAccessory,
         isFastlaneRto = premium.isFastlaneRto.yesNo(),
         registrationNo = regNo,
         regnoRtoCode = regNo.split('-').take(2).takeIf { it.size == 2 }?.joinToString("-").orEmpty(),
+        isLlEmp = (isCompany && !isOdOnly).yesNo(),
         isAntitheftFit = input.isAntitheftFit.yesNo(),
-        fuelType = vehicle.fuelType.ifBlank { "PETROL" },
+        fuelType = vehicle.fuelType,
         paOwnerDriverSi = if (input.isBundleCpaRsa || input.crn == 0L || isPaOd) 1_500_000 else 0,
         isPaOd = if (input.isBundleCpaRsa) NO else isPaOd.yesNo(),
         isBundleCpaRsa = input.isBundleCpaRsa.yesNo(),
@@ -107,8 +110,8 @@ fun buildBikeRenewPremiumInitiateRequest(
         ssId = ssId.toIntOrZero(),
         appVersion = appVersion,
         vehicleInsuranceSubtype = input.policyType.apiSubtype,
-        isBreakin = isBreakin.yesNo(),
-        isPolicyExist = expiryApiDate.isNotBlank().yesNo(),
+        isBreakin = previousPolicy.isBreakin.yesNo(),
+        isPolicyExist = previousPolicy.exists.yesNo(),
         isTpPolicyExists = if (isOdOnly && tpInsurerJson != null) YES else NO,
         isRecommendedVehicle = if (input.crn > 0L) NO else null,
         pospErpId = if (input.crn > 0L) 0 else null,
@@ -186,8 +189,9 @@ fun buildNewBikePremiumInitiateRequest(
         isFastlaneRto = NO,
         registrationNo = if (formattedRto.isBlank()) "" else formattedRto + NEW_BIKE_REGISTRATION_SUFFIX,
         regnoRtoCode = formattedRto,
+        isLlEmp = (isCompany && !isOdOnly).yesNo(),
         isAntitheftFit = input.isAntitheftFit.yesNo(),
-        fuelType = vehicle.fuelType.ifBlank { "PETROL" },
+        fuelType = vehicle.fuelType,
         paOwnerDriverSi = when {
             isZextraPlus -> 0
             input.isBundleCpaRsa || effectiveCrn == 0L || isPaOd -> 1_500_000
@@ -290,12 +294,6 @@ private fun parseBikeCcBounds(slab: String, ccRaw: String): Pair<Int, Int> {
         return toMatch.groupValues[1].toInt() to toMatch.groupValues[2].toInt()
     }
     return resolveBikeCcRange(ccRaw) ?: (0 to 0)
-}
-
-private fun isBikePolicyExpired(expiryApiDate: String, today: LocalDate): Boolean {
-    if (expiryApiDate.isBlank()) return false
-    val parsed = runCatching { LocalDate.parse(expiryApiDate) }.getOrNull() ?: return false
-    return parsed.isBefore(today)
 }
 
 private fun Boolean.yesNo(): String = if (this) YES else NO

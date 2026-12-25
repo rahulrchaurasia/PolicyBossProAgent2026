@@ -148,32 +148,40 @@ object CvVehicleClassDefaults {
         else -> "GCV"
     }
 
+    const val GCV_OTHER_THAN_3W = "gcv_public_otthw"
+    const val GCV_3W = "gcv_public_thwpc"
+    const val PCV_4W_UP_TO_6 = "pcv_fw_lt6pass"
+    const val PCV_4W_ABOVE_6 = "pcv_fw_gt6pass"
+    const val PCV_3W_UP_TO_6 = "pcv_thw_lt6pass"
+    const val PCV_3W_6_TO_17 = "pcv_thw_between6to17pass"
+    const val PCV_2W = "pcv_tw"
+
+    /**
+     * Website code of the class name sent by the server (`A1 Public Other than 3W`, `C1B 3W`, ...).
+     * Blank for a name the website does not know, so the previous code is kept; with no name at all
+     * the most common class of the product type is used, as before.
+     */
     fun resolveSubClassSlug(
         productType: String,
         subCategoryClassName: String,
         subCategoryCode: Int
     ): String {
-        val typeUpper = productType.trim().uppercase()
-        val classUpper = subCategoryClassName.trim().uppercase()
-        val isOtherThan3W = classUpper.contains("OTHER THAN 3W") ||
-            classUpper.contains("OTHER THAN THREE") ||
-            classUpper.contains("OTTHW")
-        val is3W = !isOtherThan3W && (
-            classUpper.contains("3W") ||
-                classUpper.contains("THREE WHEELER") ||
-                classUpper.contains("3 WHEELER") ||
-                classUpper.contains("RICKSHAW")
-            )
+        val name = subCategoryClassName.trim().uppercase()
+        val code = name.substringBefore(' ')
+        val isGoods = productType.trim().equals("GCV", ignoreCase = true) ||
+            (productType.isBlank() && subCategoryCode == 24)
+        val isPassenger = productType.trim().equals("PCV", ignoreCase = true) ||
+            (productType.isBlank() && subCategoryCode == 41)
         return when {
-            typeUpper == "GCV" && classUpper.contains("PRIVATE") && is3W -> "gcv_private_3w"
-            typeUpper == "GCV" && classUpper.contains("PRIVATE") -> "gcv_private_otthw"
-            typeUpper == "GCV" && is3W -> "gcv_public_3w"
-            typeUpper == "GCV" -> "gcv_public_otthw"
-            typeUpper == "PCV" && is3W -> "pcv_3w"
-            typeUpper == "PCV" && (classUpper.contains("BUS") || classUpper.contains("C4")) -> "pcv_bus"
-            typeUpper == "PCV" -> "pcv_taxi"
-            subCategoryCode == 24 -> "gcv_public_otthw"
-            subCategoryCode == 41 -> "pcv_taxi"
+            code == "A1" -> GCV_OTHER_THAN_3W
+            code == "A3" -> GCV_3W
+            code == "C1A" -> PCV_4W_UP_TO_6
+            code == "C1B" -> PCV_3W_UP_TO_6
+            code == "C2" -> PCV_4W_ABOVE_6
+            code == "C3" -> PCV_3W_6_TO_17
+            code == "C4" -> PCV_2W
+            isGoods && name.isBlank() -> GCV_OTHER_THAN_3W
+            isPassenger && name.isBlank() -> PCV_4W_UP_TO_6
             else -> ""
         }
     }

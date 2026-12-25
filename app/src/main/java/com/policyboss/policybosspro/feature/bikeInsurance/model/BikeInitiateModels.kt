@@ -15,6 +15,7 @@ data class BikeRenewPremiumInput(
     val policyExpiryDate: String,
     val previousInsurerId: String,
     val tpInsurerId: String,
+    val hasExistingPolicy: Boolean = true,
     val hasClaim: Boolean = false,
     val crn: Long = 0,
     val prevCrn: Long? = null,

@@ -33,6 +33,8 @@ data class CvQuoteFilterState(
     val empPa: Boolean = false,
     val coolieLl: Boolean = false,
     val conductorLl: Boolean = false,
+    val fairPayingPassenger: Boolean = false,
+    val nonFairPayingPassenger: Boolean = false,
     val selectedUnnamedPassengerPa: String = "No",
     val electricalAccessoriesAmount: String = "0",
     val nonElectricalAccessoriesAmount: String = "0",
@@ -105,7 +107,9 @@ data class CvQuoteFilterState(
             imt23,
             empPa,
             coolieLl,
-            conductorLl
+            conductorLl,
+            fairPayingPassenger,
+            nonFairPayingPassenger
         ).count { it }
         val unnamedCount = if (selectedUnnamedPassengerPa != "No") 1 else 0
         return liabilityCount + radioCoversCount + unnamedCount + accessoriesFilterCount

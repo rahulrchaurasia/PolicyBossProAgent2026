@@ -138,6 +138,9 @@ data class CvPremiumInitiateRequest(
     @SerialName("geographicalareaext") val geographicalareaext: String = NO,
     @SerialName("additionaltowing") val additionaltowing: String = NO,
     @SerialName("fibreglasstankfitted") val fibreglasstankfitted: String = NO,
+    /** Sent only once Royal Sundaram has quoted, as on the website. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("mudguard") val mudguard: String? = null,
     @SerialName("vehicle_sub_class") val vehicleSubClass: String = "",
     @SerialName("vehicle_class") val vehicleClass: String = "",
     @SerialName("vehicle_class_code") val vehicleClassCode: Int? = null,

@@ -80,6 +80,9 @@ sealed interface BikeAction {
     data class OnRequestBuyNow(val quote: BikeQuote) : BikeAction
     data object OnDismissBuyNow : BikeAction
     data class OnShowFeedbackDialog(val show: Boolean) : BikeAction
+    data class OnFeedbackRatingChange(val rating: Int) : BikeAction
+    data class OnFeedbackTextChange(val text: String) : BikeAction
+    data object OnSubmitFeedback : BikeAction
     data object OnConsumeQuotesUpdatedNotice : BikeAction
     data class OnToggleCompareQuote(val quoteId: String) : BikeAction
     data object OnClearCompareSelection : BikeAction
