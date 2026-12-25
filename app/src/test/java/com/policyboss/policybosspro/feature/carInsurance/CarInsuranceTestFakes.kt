@@ -265,6 +265,12 @@ open class FakeCarInsuranceRepository(
         return premiumSummaryAnswer(searchReferenceNumber)
     }
 
+    /** Faked so no test leaves a real background call running after it ends. */
+    override suspend fun saveAddonFilter(
+        searchReferenceNumber: String,
+        selectedAddOnIds: Set<String>
+    ): Resource<Long> = Resource.Success(1L)
+
     /** Search references passed to premium_list_db polling. */
     val premiumQuoteSearches = mutableListOf<String>()
 
