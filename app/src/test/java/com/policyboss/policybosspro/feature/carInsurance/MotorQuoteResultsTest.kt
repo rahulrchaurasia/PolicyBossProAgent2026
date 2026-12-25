@@ -2,8 +2,6 @@ package com.policyboss.policybosspro.feature.carInsurance
 
 import com.policyboss.policybosspro.core.Resource
 import com.policyboss.policybosspro.feature.carInsurance.data.api.CarInsuranceApi
-import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteRequest
-import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteResponse
 import com.policyboss.policybosspro.feature.carInsurance.data.repository.CarInsuranceRepository
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuote
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteDefaults
@@ -37,18 +35,10 @@ class MotorQuoteResultsTest {
     private val testDispatcher = StandardTestDispatcher()
 
 
-    private fun fakeRepository(quotes: List<MotorQuote> = MotorQuoteDefaults.generateDefaultQuotes()) =
-        object : FakeCarInsuranceRepository() {
-            override suspend fun getCarQuotes(request: CarQuoteRequest): Resource<CarQuoteResponse> =
-                Resource.Success(
-                    CarQuoteResponse(
-                        status = "SUCCESS",
-                        quoteId = "Q-TEST-001",
-                        quoteUrl = "https://www.policyboss.com/test",
-                        quotesCount = quotes.size
-                    )
-                )
-        }
+    private fun fakeRepository() = object : FakeCarInsuranceRepository() {
+        override suspend fun saveAddonFilter(searchReferenceNumber: String, selectedAddOnIds: Set<String>) =
+            Resource.Success(1L)
+    }
 
     @Before
     fun setUp() {
@@ -445,9 +435,10 @@ class MotorQuoteResultsTest {
     @Test
     fun `filter add-ons auto-expand all quote cards and preserve manual collapse`() = runTest(testDispatcher) {
         val vm = NewCarViewModel(fakeRepository())
-        vm.initForMode(com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode.WITHOUT_CAR_NUMBER)
+        vm.initForMode(com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode.WITH_CAR_NUMBER, "RJ14-1234")
         advanceUntilIdle()
-        vm.seedDemoQuotes()
+        vm.onAction(NewCarAction.OnGetQuotesClick)
+        advanceUntilIdle()
 
         val allQuoteIds = vm.uiState.value.quotes.map { it.id }.toSet()
         assertTrue(allQuoteIds.size > 1)
@@ -455,6 +446,7 @@ class MotorQuoteResultsTest {
         // Select an add-on in draft filter and apply it
         vm.onAction(NewCarAction.OnToggleDraftAddOn("addon_zero_dep_cover"))
         vm.onAction(NewCarAction.ApplyFilter)
+        advanceUntilIdle()
 
         assertEquals(allQuoteIds, vm.uiState.value.expandedAddOnQuoteIds)
 

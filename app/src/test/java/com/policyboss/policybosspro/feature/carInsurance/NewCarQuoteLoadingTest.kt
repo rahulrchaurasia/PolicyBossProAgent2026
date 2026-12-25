@@ -8,8 +8,6 @@ import com.policyboss.policybosspro.feature.carInsurance.model.PremiumQuotePollE
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumPollStatus
 import com.policyboss.policybosspro.core.Resource
 import com.policyboss.policybosspro.feature.carInsurance.data.api.CarInsuranceApi
-import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteRequest
-import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteResponse
 import com.policyboss.policybosspro.feature.carInsurance.data.repository.CarInsuranceRepository
 import com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode
 import com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption
@@ -59,12 +57,7 @@ class NewCarQuoteLoadingTest {
         Dispatchers.resetMain()
     }
 
-    private fun fakeRepository(
-        handler: suspend (CarQuoteRequest) -> Resource<CarQuoteResponse>
-    ): CarInsuranceRepository = object : FakeCarInsuranceRepository() {
-        override suspend fun getCarQuotes(request: CarQuoteRequest): Resource<CarQuoteResponse> =
-            handler(request)
-    }
+    private fun fakeRepository(): CarInsuranceRepository = FakeCarInsuranceRepository()
 
     /** Car-number journey: quotes are started through premium_initiate. */
     private fun premiumRepository(
@@ -76,8 +69,6 @@ class NewCarQuoteLoadingTest {
         premiumQuotes = quotes,
         premiumPollEvents = pollEvents
     ) {
-        override suspend fun getCarQuotes(request: CarQuoteRequest): Resource<CarQuoteResponse> =
-            error("car-number journey must not call getCarQuotes")
     }
 
     @Test
@@ -89,7 +80,7 @@ class NewCarQuoteLoadingTest {
 
     @Test
     fun `init preserves edited customer name on subsequent calls with same entryMode`() {
-        val vm = NewCarViewModel(fakeRepository { Resource.Error("unused") })
+        val vm = NewCarViewModel(fakeRepository())
         vm.initForMode(entryMode = CarEntryMode.WITHOUT_CAR_NUMBER)
         vm.onAction(NewCarAction.OnCustomerNameChange("Dhruvi Shah"))
 
@@ -528,13 +519,8 @@ class NewCarQuoteLoadingTest {
 
     @Test
     fun `invalid form blocks quote submission and shows validation feedback`() = runTest {
-        var called = false
-        val vm = NewCarViewModel(
-            fakeRepository {
-                called = true
-                Resource.Success(CarQuoteResponse())
-            }
-        )
+        val repo = FakeCarInsuranceRepository()
+        val vm = NewCarViewModel(repo)
         vm.initForMode(entryMode = CarEntryMode.WITHOUT_CAR_NUMBER)
         vm.onAction(NewCarAction.OnCustomerNameChange("   "))
 
@@ -544,7 +530,7 @@ class NewCarQuoteLoadingTest {
         vm.onAction(NewCarAction.OnGetQuotesClick)
         advanceUntilIdle()
 
-        assertFalse(called)
+        assertTrue(repo.quoteApiCalls.isEmpty())
         assertEquals(QuoteFetchState.Idle, vm.uiState.value.quoteState)
         assertNotNull(vm.uiState.value.customerNameError)
         assertTrue(formEvents.any { it is NewCarUiEvent.ShowSnackbar })
@@ -555,7 +541,7 @@ class NewCarQuoteLoadingTest {
 
     @Test
     fun `init with car number configures WITH_CAR_NUMBER mode, Vahan data, and pre-filled vehicle details`() {
-        val vm = NewCarViewModel(fakeRepository { Resource.Success(CarQuoteResponse()) })
+        val vm = NewCarViewModel(fakeRepository())
         vm.initForMode(entryMode = CarEntryMode.WITH_CAR_NUMBER, carNumber = "RJ14-1234")
         testDispatcher.scheduler.advanceUntilIdle()
 
@@ -576,7 +562,7 @@ class NewCarQuoteLoadingTest {
 
     @Test
     fun `init without car number configures WITHOUT_CAR_NUMBER mode, hides Vahan banner and resets vehicle details`() {
-        val vm = NewCarViewModel(fakeRepository { Resource.Success(CarQuoteResponse()) })
+        val vm = NewCarViewModel(fakeRepository())
         vm.initForMode(entryMode = CarEntryMode.WITHOUT_CAR_NUMBER)
 
         val state = vm.uiState.value
@@ -585,12 +571,15 @@ class NewCarQuoteLoadingTest {
         assertFalse(state.showVahanBanner)
         assertEquals("", state.vahanData)
         assertEquals("", state.registrationNumber)
-        assertTrue(state.hasExistingPolicy)
+        // Nothing is assumed about the car or its policy
+        assertFalse(state.hasExistingPolicy)
+        assertEquals("", state.manufacturingMonth)
+        assertEquals("", state.manufacturingYear)
     }
 
     @Test
     fun `update manufacturing month and year modifies ui state accordingly`() {
-        val vm = NewCarViewModel(fakeRepository { Resource.Success(CarQuoteResponse()) })
+        val vm = NewCarViewModel(fakeRepository())
         vm.initForMode(entryMode = CarEntryMode.WITHOUT_CAR_NUMBER)
 
         vm.onAction(NewCarAction.UpdateManufacturingMonth("Mar"))
@@ -602,7 +591,7 @@ class NewCarQuoteLoadingTest {
 
     @Test
     fun `cancelling quote loading allows re-entry from Home with same registration number without blocking`() = runTest {
-        val vm = NewCarViewModel(fakeRepository { Resource.Success(CarQuoteResponse()) })
+        val vm = NewCarViewModel(fakeRepository())
         vm.initForMode(entryMode = CarEntryMode.WITH_CAR_NUMBER, carNumber = "RJ14-1234")
         testDispatcher.scheduler.advanceUntilIdle()
 

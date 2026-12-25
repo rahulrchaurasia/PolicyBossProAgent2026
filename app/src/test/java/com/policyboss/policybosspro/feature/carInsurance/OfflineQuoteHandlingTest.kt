@@ -5,8 +5,6 @@ import com.policyboss.policybosspro.core.network.ConnectivityObserver
 import com.policyboss.policybosspro.core.network.ErrorKind
 import com.policyboss.policybosspro.core.network.ErrorMessages
 import com.policyboss.policybosspro.core.toResourceError
-import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteRequest
-import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteResponse
 import com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuote
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteMessages
@@ -89,8 +87,6 @@ class OfflineQuoteHandlingTest {
                 flowOf(answer(srn))
             }
         ) {
-            override suspend fun getCarQuotes(request: CarQuoteRequest): Resource<CarQuoteResponse> =
-                error("car-number journey must not call getCarQuotes")
         }
     }
 

@@ -44,6 +44,8 @@ sealed interface NewCarAction {
     data class OnDraftFuelSelected(val fuel: String) : NewCarAction
     data class OnDraftVariantSelected(val item: CarVariantItem) : NewCarAction
     data class OnSheetSearchQueryChange(val query: String) : NewCarAction
+    /** Value of an externally fitted CNG / LPG kit. */
+    data class OnExternalKitValueChange(val value: String) : NewCarAction
 
     // Car Specs Actions (Retained for backward compatibility)
     data class OnModelSelected(val option: DropdownOption<String>) : NewCarAction

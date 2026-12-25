@@ -157,6 +157,9 @@ object CompareQuotesMapper {
                 rowFromBreakup("od_disc", "O.D. Discount", breakups) { q, b ->
                     findItemAmount(b.baseCoverGroup, "OD Discount") ?: q.breakupSnapshot?.odDiscount ?: 0
                 },
+                rowFromBreakup("od_cng_lpg", "Bi Fuel Kit", breakups) { q, _ ->
+                    q.breakupSnapshot?.odCngLpg ?: 0
+                },
                 rowFromBreakup("od_elect", "Electrical Accessories", breakups) { q, b ->
                     findItemAmount(b.baseCoverGroup, "Electrical Accessories")
                         ?: q.breakupSnapshot?.odElectricalAccessories
@@ -166,6 +169,21 @@ object CompareQuotesMapper {
                     findItemAmount(b.baseCoverGroup, "Non Electrical Accessories")
                         ?: q.breakupSnapshot?.odNonElectricalAccessories
                         ?: 0
+                },
+                rowFromBreakup("od_anti_theft", "Anti Theft Discount", breakups) { q, _ ->
+                    q.breakupSnapshot?.odAntiTheftDiscount ?: 0
+                },
+                rowFromBreakup("od_payd", "Pay As You Drive Discount", breakups) { q, _ ->
+                    q.breakupSnapshot?.odPaydDiscount ?: 0
+                },
+                rowFromBreakup("od_garage", "Garage Benefit Discount", breakups) { q, _ ->
+                    q.breakupSnapshot?.odGarageDiscount ?: 0
+                },
+                rowFromBreakup("od_aai", "Member of Auto Mobile Association", breakups) { q, _ ->
+                    q.breakupSnapshot?.odAaiDiscount ?: 0
+                },
+                rowFromBreakup("od_voluntary", "Voluntary Discount", breakups) { q, _ ->
+                    q.breakupSnapshot?.odVoluntaryDiscount ?: 0
                 },
                 rowFromBreakup("od_ncb", "No Claim Bonus", breakups) { q, b ->
                     findItemAmount(b.baseCoverGroup, "No Claim Bonus") ?: q.breakupSnapshot?.odNcbDiscount ?: 0
@@ -183,6 +201,9 @@ object CompareQuotesMapper {
             rows = listOfNotNull(
                 rowFromBreakup("tp_basic", "Basic 3rd Party Premium", breakups) { q, b ->
                     findItemAmount(b.thirdPartyGroup, "Basic Third Party Premium") ?: q.breakupSnapshot?.tpBasic ?: 0
+                },
+                rowFromBreakup("tp_cng_lpg", "Bi Fuel Kit Liability", breakups) { q, _ ->
+                    q.breakupSnapshot?.tpCngLpg ?: 0
                 },
                 rowFromBreakup("tp_pa_owner", "PA Owner Driver", breakups) { q, b ->
                     findItemAmount(b.sectionIIIGroup, "III (i) Mandatory Personal Accident Cover For Owner-Insured")

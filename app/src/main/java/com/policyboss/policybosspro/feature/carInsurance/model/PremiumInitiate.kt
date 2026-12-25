@@ -30,6 +30,11 @@ data class PremiumInitiateInput(
     val isZextraPaymentDone: Boolean = false,
     val isLlpd: Boolean = false,
     val isLlOccupants: Boolean = false,
+    /** Employee Legal Liability, company cars only. */
+    val isLlEmp: Boolean = false,
+    /** Externally fitted kit: `cng` / `lpg`; blank when there is none. */
+    val externalBifuelType: String = "",
+    val externalBifuelValue: String = "0",
     val isPaOccupants: Boolean = false,
     val isOptedStandaloneCpa: Boolean = false,
     val paPaidDriverSi: String = "0",
@@ -98,6 +103,16 @@ fun NewCarUiState.toPremiumInitiateInput(vehicle: VehicleInfoDomain): PremiumIni
         isZextraPaymentDone = false,
         isLlpd = if (isOdOnlyFilter) false else appliedQuoteFilter.selectedLiabilityCoverIds.contains("paid_driver_liability"),
         isLlOccupants = if (isOdOnlyFilter) false else appliedQuoteFilter.selectedLiabilityCoverIds.contains("ll_occupants"),
+        isLlEmp = isCompany && !isOdOnlyFilter &&
+            appliedQuoteFilter.selectedLiabilityCoverIds.contains(
+                com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.MotorQuoteFilterData.EMPLOYEE_LIABILITY_ID
+            ),
+        externalBifuelType = when {
+            fuel.trim().equals(FuelVariantCatalog.EXTERNAL_FITTED_CNG, ignoreCase = true) -> "cng"
+            fuel.trim().equals(FuelVariantCatalog.EXTERNAL_FITTED_LPG, ignoreCase = true) -> "lpg"
+            else -> ""
+        },
+        externalBifuelValue = if (showExternalKitField) externalKitValue.ifBlank { "0" } else "0",
         isPaOccupants = if (isOdOnlyFilter) false else {
             !appliedQuoteFilter.selectedUnNamedPassengerCover.isNullOrBlank() &&
                 !appliedQuoteFilter.selectedUnNamedPassengerCover.equals("No", ignoreCase = true)

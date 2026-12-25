@@ -1,5 +1,10 @@
 package com.policyboss.policybosspro.feature.carInsurance.data.repository
 
+import com.policyboss.policybosspro.feature.carInsurance.data.model.QuoteFeedbackResponseDto
+import com.policyboss.policybosspro.feature.carInsurance.data.model.QuoteFeedbackSaveRequest
+import com.policyboss.policybosspro.feature.carInsurance.data.model.QuoteFeedbackUpdateRequest
+import com.policyboss.policybosspro.feature.carInsurance.model.QuoteFeedback
+import retrofit2.Response
 import com.policyboss.policybosspro.BuildConfig
 import com.policyboss.policybosspro.utils.AppVersionProvider
 import com.policyboss.policybosspro.core.Resource
@@ -34,11 +39,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import com.policyboss.policybosspro.feature.carInsurance.model.PremiumQuoteList
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.isVehicleFound
+import com.policyboss.policybosspro.feature.carInsurance.data.mapper.otherProductName
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toCatalog
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toDomain
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.toRtoItems
-import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteRequest
-import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteResponse
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PrevInsurerDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.RtoStateDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.VehicleInfoRequest
@@ -96,24 +100,6 @@ open class CarInsuranceRepository @Inject constructor(
     private var cachedRtoList: List<RtoItem>? = null
     private val rtoMutex = Mutex()
 
-    open suspend fun getCarQuotes(request: CarQuoteRequest): Resource<CarQuoteResponse> {
-        return withContext(Dispatchers.IO) {
-            try {
-                val response = carInsuranceApi.getCarQuotes(request)
-                if (response.isSuccessful && response.body() != null) {
-                    Resource.Success(response.body()!!)
-                } else {
-                    ErrorMessages.forHttpCode(response.code()).toResourceError()
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // Real data only: a failure is shown as an error, never replaced with sample quotes
-                ErrorMessages.forThrowable(e).toResourceError()
-            }
-        }
-    }
-
     /**
      * Vahan lookup for [registrationNumber]. Returns [Resource.Error] for HTTP/network
      * failures and for responses without a usable vehicle — never fabricated data.
@@ -146,6 +132,16 @@ open class CarInsuranceRepository @Inject constructor(
                                 "errorBody=${errorBody.ifBlank { "<empty>" }}"
                         )
                         ErrorMessages.forHttpCode(response.code()).toResourceError()
+                    }
+                    body.otherProductName() != null -> {
+                        VehicleApiLogger.e(
+                            "<-- vehicle_info_user WRONG PRODUCT HTTP ${response.code()} (${tookMs}ms) Product_Id=${body.productId}"
+                        )
+                        // Validation: trying the same number again cannot help
+                        Resource.Error(
+                            message = MotorQuoteMessages.vehicleBelongsToProduct(body.otherProductName().orEmpty()),
+                            isValidation = true
+                        )
                     }
                     !body.isVehicleFound() -> {
                         VehicleApiLogger.e(
@@ -356,6 +352,54 @@ open class CarInsuranceRepository @Inject constructor(
         } catch (e: Exception) {
             val error = NetworkError.fromThrowable(e)
             VehicleApiLogger.e("<-- save_user_data EXCEPTION: ${error.errorMessage}", e)
+            ErrorMessages.forThrowable(e).toResourceError()
+        }
+    }
+
+    /**
+     * Saves the agent's rating of the quotes (`pb_feedbacks/save`); returns the feedback id that
+     * [updateQuoteFeedback] needs. Error when the server did not confirm it.
+     */
+    open suspend fun saveQuoteFeedback(feedback: QuoteFeedback): Resource<String> =
+        feedbackCall(CarInsuranceApi.FEEDBACK_SAVE_URL) {
+            val request = QuoteFeedbackSaveRequest(
+                customerName = feedback.customerName,
+                crn = feedback.crn,
+                udid = feedback.searchReferenceNumber.split("_").getOrNull(1).orEmpty(),
+                ssId = appDataManager.getSsId().toIntOrNull() ?: 0,
+                agentName = appDataManager.getUserName(),
+                agentUid = appDataManager.getErpId(),
+                feedback = if (feedback.isPositive) "Positive" else "Negative"
+            )
+            carInsuranceApi.saveQuoteFeedback(request)
+        }
+
+    /** Adds the agent's comment to a saved feedback (`pb_feedbacks/update`). */
+    open suspend fun updateQuoteFeedback(feedbackId: String, remarks: String): Resource<String> =
+        feedbackCall(CarInsuranceApi.FEEDBACK_UPDATE_URL) {
+            carInsuranceApi.updateQuoteFeedback(
+                QuoteFeedbackUpdateRequest(feedbackId = feedbackId, remarks = remarks)
+            )
+        }
+
+    private suspend fun feedbackCall(
+        url: String,
+        call: suspend () -> Response<QuoteFeedbackResponseDto>
+    ): Resource<String> = withContext(Dispatchers.IO) {
+        try {
+            val response = call()
+            val body = response.body()
+            VehicleApiLogger.d("<-- POST $url HTTP ${response.code()} Status=${body?.status}")
+            when {
+                !response.isSuccessful -> ErrorMessages.forHttpCode(response.code()).toResourceError()
+                !body?.status.equals("SUCCESS", ignoreCase = true) ->
+                    Resource.Error(MotorQuoteMessages.FEEDBACK_FAILED)
+                else -> Resource.Success(body?.data.orEmpty())
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            VehicleApiLogger.e("<-- POST $url EXCEPTION", e)
             ErrorMessages.forThrowable(e).toResourceError()
         }
     }

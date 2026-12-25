@@ -120,9 +120,15 @@ fun buildPremiumInitiateRequest(
         isBreakin = isBreakin,
         // Mirrors "Do you have existing policy?" (No sends expiry = today - 91 days)
         isPolicyExist = (hasExistingPolicy && expiryDate.isNotBlank()).yesNo(),
-        isExternalBifuel = NO,
+        isExternalBifuel = input.externalBifuelType.isNotBlank().yesNo(),
+        externalBifuelType = input.externalBifuelType,
+        externalBifuelValue = input.externalBifuelValue,
         isTpPolicyExists = if (input.policyType == PolicyType.OD_ONLY) null else NO,
-        isLlEmp = if (isTpRequote) NO else null,
+        isLlEmp = when {
+            input.isLlEmp -> YES
+            isTpRequote -> NO
+            else -> null
+        },
         isRecommendedVehicle = if (isTpRequote) NO else null,
         pospErpId = if (isTpRequote) "" else null,
         quoteOdDiscount = if (isTpRequote) "0" else null,

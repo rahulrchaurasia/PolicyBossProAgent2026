@@ -261,52 +261,55 @@ fun QuoteMorphingStatsBar(
                 )
             }
 
-            VerticalDivider(
-                modifier = Modifier.height(dividerHeight),
-                color = dividerColor,
-                thickness = 1.dp
-            )
+            // Hidden until an insurer quote carries earnings
+            if (uiState.maxEarnings > 0) {
+                VerticalDivider(
+                    modifier = Modifier.height(dividerHeight),
+                    color = dividerColor,
+                    thickness = 1.dp
+                )
 
-            // Column 3: Max. Earnings
-            Column(
-                modifier = Modifier.weight(1.25f),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Row(
-                    modifier = Modifier
-                        .background(
-                            color = Color(0xFFFEF3C7),
-                            shape = RoundedCornerShape(999.dp)
-                        )
-                        .padding(
-                            horizontal = lerpDp(8.dp, 6.dp, t),
-                            vertical = lerpDp(2.dp, 1.dp, t)
-                        ),
-                    verticalAlignment = Alignment.CenterVertically
+                // Column 3: Max. Earnings
+                Column(
+                    modifier = Modifier.weight(1.25f),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Image(
-                        painter = painterResource(R.drawable.img_gold_coin),
-                        contentDescription = "Earnings",
-                        modifier = Modifier.size(coinSize)
-                    )
-                    Spacer(modifier = Modifier.width(lerpDp(4.dp, 3.dp, t)))
+                    Row(
+                        modifier = Modifier
+                            .background(
+                                color = Color(0xFFFEF3C7),
+                                shape = RoundedCornerShape(999.dp)
+                            )
+                            .padding(
+                                horizontal = lerpDp(8.dp, 6.dp, t),
+                                vertical = lerpDp(2.dp, 1.dp, t)
+                            ),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.img_gold_coin),
+                            contentDescription = "Earnings",
+                            modifier = Modifier.size(coinSize)
+                        )
+                        Spacer(modifier = Modifier.width(lerpDp(4.dp, 3.dp, t)))
+                        Text(
+                            text = MotorQuote.formatIndianCurrency(animatedMaxEarnings),
+                            fontSize = earningsFontSize,
+                            fontWeight = FontWeight.Bold,
+                            color = AppColors.Slate900,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (labelGap > 0.dp) Spacer(modifier = Modifier.height(labelGap))
                     Text(
-                        text = MotorQuote.formatIndianCurrency(animatedMaxEarnings),
-                        fontSize = earningsFontSize,
-                        fontWeight = FontWeight.Bold,
-                        color = AppColors.Slate900,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        text = "Max. Earnings",
+                        fontSize = labelFontSize,
+                        fontWeight = FontWeight.Medium,
+                        color = labelColor,
+                        maxLines = 1
                     )
                 }
-                if (labelGap > 0.dp) Spacer(modifier = Modifier.height(labelGap))
-                Text(
-                    text = "Max. Earnings",
-                    fontSize = labelFontSize,
-                    fontWeight = FontWeight.Medium,
-                    color = labelColor,
-                    maxLines = 1
-                )
             }
         }
 
@@ -417,11 +420,8 @@ fun QuoteSummaryBodyCard(
                 if (uiState.isOdOnlyFilter) {
                     return@run uiState.appliedQuoteFilter.accessoriesFilterCount
                 }
-                val visibleLiabilityIds = if (uiState.isCompany) {
-                    uiState.appliedQuoteFilter.selectedLiabilityCoverIds - "owner_driver_pa"
-                } else {
-                    uiState.appliedQuoteFilter.selectedLiabilityCoverIds
-                }
+                val visibleLiabilityIds = uiState.appliedQuoteFilter
+                    .sanitizeForOwnership(uiState.isCompany).selectedLiabilityCoverIds
                 var count = visibleLiabilityIds.size
                 val unNamed = uiState.appliedQuoteFilter.selectedUnNamedPassengerCover
                 if (!unNamed.isNullOrBlank() && unNamed != "No") {

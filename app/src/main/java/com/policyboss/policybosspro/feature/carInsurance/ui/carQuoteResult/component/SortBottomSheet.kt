@@ -57,7 +57,7 @@ fun SortBottomSheet(
             Spacer(modifier = Modifier.height(12.dp))
             HorizontalDivider(color = AppColors.Slate200)
 
-            MotorQuoteSortOption.entries.forEach { option ->
+            MotorQuoteSortOption.visibleOptions.forEach { option ->
                 val isSelected = selectedOption == option
                 Row(
                     modifier = Modifier

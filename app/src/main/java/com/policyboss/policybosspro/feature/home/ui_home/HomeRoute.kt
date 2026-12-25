@@ -1,5 +1,10 @@
 package com.policyboss.policybosspro.feature.home.ui_home
 
+import com.policyboss.policybosspro.ui.components.dialog.AppConfirmPopup
+import com.policyboss.policybosspro.feature.carInsurance.model.QuotePopup
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -46,6 +51,9 @@ fun HomeRoute(
     val context = LocalContext.current
     val snackbarHostState = com.policyboss.policybosspro.ui.components.snackBar.LocalAppSnackbar.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    // Car form without a number: the notice first, the form on Continue
+    var showWithoutCarNumberNotice by rememberSaveable { mutableStateOf(false) }
 
     LifecycleResumeEffect(viewModel) {
         viewModel.refreshPospStatus()
@@ -162,7 +170,7 @@ fun HomeRoute(
                             "Renew Policy - ${action.lead.name}"
                         )
                     } else {
-                        onNavigateToNewCar(CarEntryMode.WITHOUT_CAR_NUMBER)
+                        showWithoutCarNumberNotice = true
                     }
                 }
                 is HomeAction.OnPospViewBenefitsClick -> {
@@ -214,10 +222,28 @@ fun HomeRoute(
                 },
                 onOptionSelected = { entryMode ->
                     viewModel.onAction(HomeAction.OnDismissNoRegistrationBottomSheet)
-                    onNavigateToNewCar(entryMode)
+                    if (entryMode == CarEntryMode.WITHOUT_CAR_NUMBER) {
+                        showWithoutCarNumberNotice = true
+                    } else {
+                        onNavigateToNewCar(entryMode)
+                    }
                 }
             )
         }
+    }
+
+    if (showWithoutCarNumberNotice) {
+        val notice = QuotePopup.WithoutCarNumberNotice
+        AppConfirmPopup(
+            title = notice.title,
+            message = notice.message,
+            confirmLabel = notice.confirmLabel,
+            onConfirm = {
+                showWithoutCarNumberNotice = false
+                onNavigateToNewCar(CarEntryMode.WITHOUT_CAR_NUMBER)
+            },
+            onDismiss = { showWithoutCarNumberNotice = false }
+        )
     }
 
     // Figma Sync Incentive Bottom Sheet

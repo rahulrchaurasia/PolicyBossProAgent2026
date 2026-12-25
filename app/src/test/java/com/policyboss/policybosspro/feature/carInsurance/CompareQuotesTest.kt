@@ -176,20 +176,32 @@ class CompareQuotesTest {
         assertEquals(listOf("₹20,558", "₹25,528", "₹71,264"), mapped3.columns.map { it.formattedFinalPremium })
         assertEquals(listOf("₹13,55,621", "₹15,03,380", "₹14,40,038"), mapped3.columns.map { it.formattedIdv })
 
-        // OD rows exclude Garage Benefit Discount and show N/A for 0
+        // Every OD row is always listed, as on the website, and shows N/A for 0
         assertEquals(listOf("₹1,813", "₹4,138", "₹39,630"), mapped3.odSection.totals)
         assertEquals(
-            listOf("Basic OD", "O.D. Discount", "Electrical Accessories", "Non Electrical Accessories", "No Claim Bonus"),
+            listOf(
+                "Basic OD",
+                "O.D. Discount",
+                "Bi Fuel Kit",
+                "Electrical Accessories",
+                "Non Electrical Accessories",
+                "Anti Theft Discount",
+                "Pay As You Drive Discount",
+                "Garage Benefit Discount",
+                "Member of Auto Mobile Association",
+                "Voluntary Discount",
+                "No Claim Bonus"
+            ),
             mapped3.odSection.rows.map { it.label }
         )
-        assertFalse(mapped3.odSection.rows.any { it.label.contains("Garage", ignoreCase = true) })
-        assertEquals(listOf("N/A", "N/A", "₹250"), mapped3.odSection.rows[2].values)
+        assertEquals(listOf("N/A", "N/A", "₹250"), mapped3.odSection.rows[3].values)
 
         // TP rows follow exact required sequence including LL to Employee and TPPD
         assertEquals(listOf("₹8,222", "₹8,192", "₹8,272"), mapped3.tpSection.totals)
         assertEquals(
             listOf(
                 "Basic 3rd Party Premium",
+                "Bi Fuel Kit Liability",
                 "PA Owner Driver",
                 "PA for Unnamed Passenger",
                 "PA Cover For Paid Driver",
@@ -199,10 +211,10 @@ class CompareQuotesTest {
             ),
             mapped3.tpSection.rows.map { it.label }
         )
-        assertEquals(listOf("N/A", "N/A", "₹25"), mapped3.tpSection.rows[5].values)
-        assertEquals(listOf("N/A", "N/A", "₹100"), mapped3.tpSection.rows[6].values)
+        assertEquals(listOf("N/A", "N/A", "₹25"), mapped3.tpSection.rows[6].values)
+        assertEquals(listOf("N/A", "N/A", "₹100"), mapped3.tpSection.rows[7].values)
 
-        assertEquals(listOf("N/A", "N/A", "₹100"), mapped3.tpSection.rows[2].values)
+        assertEquals(listOf("N/A", "N/A", "₹100"), mapped3.tpSection.rows[3].values)
 
         // Addon rows follow exact Card Quote sequence and include N/A for selected unpriced items
         val addonSection = mapped3.addonSection!!
@@ -232,6 +244,43 @@ class CompareQuotesTest {
         val mapped2 = CompareQuotesMapper.map(selectedQuotes = quotes.take(2), uiState = uiState)
         assertEquals(2, mapped2.columns.size)
         assertEquals(2, mapped2.tpSection.rows.first().values.size)
+    }
+
+    @Test
+    fun `kit and discount rows show each insurer's amount and N-A when empty`() {
+        fun body(amounts: String, tp: String) = testJson.decodeFromString(
+            PremiumListResponseDto.serializer(),
+            """
+            {
+              "Summary": { "Request_Unique_Id": "SRN-KIT", "PB_CRN": 1, "Status": "complete", "Total": 1, "Success": 1 },
+              "Response": [ {
+                "Service_Log_Unique_Id": "ARN-KIT", "Insurer_Id": 1, "Insurer_Name": "A", "Error_Code": "",
+                "Insurer": { "Insurer_ID": 1, "Insurer_Name": "A" },
+                "Premium_Breakup": {
+                  "own_damage": { "od_basic": 5000, "od_final_premium": 4000, $amounts },
+                  "liability": { "tp_basic": 2000, "tp_final_premium": 2060, "tp_cng_lpg": $tp },
+                  "net_premium": 6060, "service_tax": 1091, "final_premium": 7151
+                }
+              } ]
+            }
+            """.trimIndent()
+        ).toPremiumQuoteList("SRN-KIT").quotes.single()
+
+        val priced = body(
+            """"od_cng_lpg": 1000, "od_disc_anti_theft": 11, "od_disc_payd": 12, "od_disc_garage": 13,
+                "od_disc_aai": 14, "od_disc_vol_deduct": 15""", "60"
+        )
+        val empty = body(""""od_cng_lpg": null, "od_disc_aai": 0""", "null").copy(id = "EMPTY")
+        val mapped = CompareQuotesMapper.map(listOf(priced, empty), NewCarUiState())
+        val rows = (mapped.odSection.rows + mapped.tpSection.rows).associate { it.label to it.values }
+
+        assertEquals(listOf("₹1,000", "N/A"), rows["Bi Fuel Kit"])
+        assertEquals(listOf("₹11", "N/A"), rows["Anti Theft Discount"])
+        assertEquals(listOf("₹12", "N/A"), rows["Pay As You Drive Discount"])
+        assertEquals(listOf("₹13", "N/A"), rows["Garage Benefit Discount"])
+        assertEquals(listOf("₹14", "N/A"), rows["Member of Auto Mobile Association"])
+        assertEquals(listOf("₹15", "N/A"), rows["Voluntary Discount"])
+        assertEquals(listOf("₹60", "N/A"), rows["Bi Fuel Kit Liability"])
     }
 
     @Test

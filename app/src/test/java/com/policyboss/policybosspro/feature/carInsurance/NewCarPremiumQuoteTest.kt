@@ -3,8 +3,6 @@ package com.policyboss.policybosspro.feature.carInsurance
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.NEW_CAR_INSURANCE_TYPE
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.buildNewCarPremiumInitiateRequest
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.formatNewCarRtoCode
-import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteRequest
-import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteResponse
 import com.policyboss.policybosspro.core.Resource
 import com.policyboss.policybosspro.feature.carInsurance.model.CarEntryMode
 import com.policyboss.policybosspro.feature.carInsurance.model.CarVariantItem
@@ -157,8 +155,6 @@ class NewCarPremiumQuoteTest {
 
     private fun repository(): FakeCarInsuranceRepository =
         object : FakeCarInsuranceRepository(rtos = { Resource.Success(listOf(mumbai)) }) {
-            override suspend fun getCarQuotes(request: CarQuoteRequest): Resource<CarQuoteResponse> =
-                error("New car must not use the old car-insurance/quote call")
         }
 
     private fun newCarForm(

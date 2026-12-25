@@ -38,6 +38,19 @@ fun VehicleInfoResponseDto.isVehicleFound(): Boolean {
 }
 
 /**
+ * Name of the other product this registration number belongs to (web parity: status `Success`
+ * with a `Product_Id` that is not the car's), or null when it is a car or the product is unknown.
+ */
+fun VehicleInfoResponseDto.otherProductName(): String? {
+    if (!status.equals("Success", ignoreCase = true)) return null
+    return when (productId?.toDoubleOrNull()?.toInt()) {
+        10 -> "Bike"
+        12 -> "Commercial Vehicle"
+        else -> null
+    }
+}
+
+/**
  * Maps the raw response to [VehicleInfoDomain], preferring FastlaneResponse_Obj values for
  * the vahan banner/owner and falling back to the top-level fields, and normalising dates.
  *

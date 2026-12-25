@@ -38,6 +38,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteMessages
 import com.policyboss.policybosspro.R
 import com.policyboss.policybosspro.feature.dummyData.AppDummyData
 import com.policyboss.policybosspro.feature.home.model.menu.QuoteTabItem
@@ -165,6 +166,15 @@ fun GetQuotesCard(
                 imeAction = ImeAction.Done,
                 onDone = onGetQuoteClick
             )
+
+            // Same note as the website, under the car number only
+            if (selectedTab.equals("Car", ignoreCase = true)) {
+                Text(
+                    text = MotorQuoteMessages.CPA_MANDATORY_NOTE,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = AppColors.ErrorRed
+                )
+            }
 
             // Get Quotes Button
             PrimaryCTAButton(

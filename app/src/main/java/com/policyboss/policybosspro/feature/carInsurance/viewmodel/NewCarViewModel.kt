@@ -24,7 +24,6 @@ import com.policyboss.policybosspro.core.network.ErrorMessages
 import com.policyboss.policybosspro.core.toResourceError
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuoteMessages
 import com.policyboss.policybosspro.core.network.ApiCallFileLogger
-import com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteRequest
 import com.policyboss.policybosspro.feature.carInsurance.data.repository.CarInsuranceRepository
 import com.policyboss.policybosspro.feature.carInsurance.model.CarBrandModelItem
 import com.policyboss.policybosspro.feature.carInsurance.model.CarDetailsStep
@@ -58,6 +57,10 @@ import com.policyboss.policybosspro.feature.carInsurance.model.VehicleInfoDomain
 import com.policyboss.policybosspro.feature.carInsurance.model.priceQuotes
 import com.policyboss.policybosspro.feature.carInsurance.model.toPremiumInitiateInput
 import com.policyboss.policybosspro.feature.carInsurance.model.toNewCarPremiumInput
+import com.policyboss.policybosspro.feature.carInsurance.model.toFormVehicleInfo
+import com.policyboss.policybosspro.feature.carInsurance.model.isOutsideVahanCcSlab
+import com.policyboss.policybosspro.feature.carInsurance.model.QuoteFeedback
+import com.policyboss.policybosspro.feature.carInsurance.model.EXTERNAL_KIT_VALUE_RANGE
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarDateRules
 import com.policyboss.policybosspro.feature.carInsurance.model.QuoteFetchState
 import com.policyboss.policybosspro.feature.carInsurance.model.QuoteLoadingUiEvent
@@ -227,7 +230,9 @@ class NewCarViewModel @Inject constructor(
                 requestCrn = 0,
                 isVariantRestart = false,
                 requestSearchReference = "",
-                isEditingFromResults = false
+                isEditingFromResults = false,
+                externalKitValue = "",
+                externalKitError = null
             )
             when (entryMode) {
                 CarEntryMode.WITH_CAR_NUMBER -> base.copy(
@@ -246,10 +251,11 @@ class NewCarViewModel @Inject constructor(
                     policyTypeOptions = CarInsuranceData.existingCarPolicyTypes,
                     selectedPolicyType = "Comprehensive",
                     registrationDate = "",
-                    manufacturingMonth = "Jan",
-                    manufacturingYear = "2021",
+                    // The agent picks these: nothing is assumed about the car
+                    manufacturingMonth = "",
+                    manufacturingYear = "",
                     manufacturingDate = "",
-                    hasExistingPolicy = true
+                    hasExistingPolicy = false
                 )
                 CarEntryMode.NEW_CAR -> {
                     val today = java.time.LocalDate.now()
@@ -624,20 +630,9 @@ class NewCarViewModel @Inject constructor(
                 val zextraEnabled = (defaultCpa == CpaCoverageOption.ZEXTRA_SWITCH)
                 val notice = MotorQuoteMessages.cpaNotice(defaultCpa)
                 _uiState.update { current ->
-                    val sanitizedDraft = if (action.type == OwnershipType.COMPANY) {
-                        current.draftQuoteFilter.copy(
-                            selectedLiabilityCoverIds = current.draftQuoteFilter.selectedLiabilityCoverIds - "owner_driver_pa"
-                        )
-                    } else {
-                        current.draftQuoteFilter
-                    }
-                    val sanitizedApplied = if (action.type == OwnershipType.COMPANY) {
-                        current.appliedQuoteFilter.copy(
-                            selectedLiabilityCoverIds = current.appliedQuoteFilter.selectedLiabilityCoverIds - "owner_driver_pa"
-                        )
-                    } else {
-                        current.appliedQuoteFilter
-                    }
+                    val isCompany = action.type == OwnershipType.COMPANY
+                    val sanitizedDraft = current.draftQuoteFilter.sanitizeForOwnership(isCompany)
+                    val sanitizedApplied = current.appliedQuoteFilter.sanitizeForOwnership(isCompany)
                     current.copy(
                         ownershipType = action.type,
                         cpaCoverageOption = defaultCpa,
@@ -842,6 +837,13 @@ class NewCarViewModel @Inject constructor(
 
             is NewCarAction.OnDraftVariantSelected -> {
                 val state = _uiState.value
+                val lookedUp = vehicleInfo
+                if (lookedUp != null && !state.isNewCarQuote &&
+                    lookedUp.isOutsideVahanCcSlab(action.item.cubicCapacity)
+                ) {
+                    restoreLookedUpCar(lookedUp)
+                    return
+                }
                 val brandModel = state.draftBrandModel ?: state.brandModels.firstOrNull {
                     it.makeId.equals(state.makeId, ignoreCase = true) && it.modelId.equals(state.modelId, ignoreCase = true)
                 } ?: CarBrandModelItem(
@@ -874,6 +876,9 @@ class NewCarViewModel @Inject constructor(
                         cubicCapacity = cubicCapacity,
                         seatingCapacity = action.item.seatingCapacity,
                         exShowroomPrice = action.item.exShowroomPrice,
+                        // A kit value belongs to the fuel it was typed for
+                        externalKitValue = if (chosenFuel.equals(it.fuel, ignoreCase = true)) it.externalKitValue else "",
+                        externalKitError = null,
                         selectedModel = DropdownOption(modelId, modelName),
                         selectedVariant = DropdownOption(variantId, action.item.displayLabel),
                         selectedFuel = DropdownOption(fuelId, chosenFuel),
@@ -884,6 +889,15 @@ class NewCarViewModel @Inject constructor(
                         draftBrandModel = null,
                         draftFuel = null,
                         draftVariant = null
+                    )
+                }
+            }
+
+            is NewCarAction.OnExternalKitValueChange -> {
+                _uiState.update {
+                    it.copy(
+                        externalKitValue = action.value.filter { c -> c.isDigit() }.take(5),
+                        externalKitError = null
                     )
                 }
             }
@@ -1172,8 +1186,7 @@ class NewCarViewModel @Inject constructor(
             }
 
             is NewCarAction.OnSubmitFeedback -> {
-                _uiState.update { it.copy(showFeedbackDialog = false, feedbackText = "") }
-                sendFormEvent(NewCarUiEvent.ShowSnackbar(MotorQuoteMessages.FEEDBACK_THANKS))
+                submitFeedback()
             }
 
             is NewCarAction.OnCpaEditClick -> {
@@ -1195,10 +1208,15 @@ class NewCarViewModel @Inject constructor(
                 holdRecommendedIfUsed(action.quote.id)
                 if (blockIfOffline()) return
                 _uiState.update { it.copy(buyNowConfirmQuote = null) }
-                val targetUrl = action.quote.buyNowUrl
-                    ?: _uiState.value.quotes.firstOrNull()?.buyNowUrl
-                    ?: "https://www.policyboss.com/buy"
-                sendFormEvent(NewCarUiEvent.OpenUrl(targetUrl))
+                // Only this insurer's own link: another plan's or a general page would sell the wrong policy
+                val targetUrl = action.quote.buyNowUrl?.takeIf { it.isNotBlank() }
+                sendFormEvent(
+                    if (targetUrl != null) {
+                        NewCarUiEvent.OpenUrl(targetUrl)
+                    } else {
+                        NewCarUiEvent.ShowSnackbar(MotorQuoteMessages.BUY_LINK_MISSING)
+                    }
+                )
             }
 
             is NewCarAction.OnShareQuoteClick -> {
@@ -1395,7 +1413,7 @@ class NewCarViewModel @Inject constructor(
 
             is NewCarAction.OnToggleDraftLiabilityCover -> {
                 _uiState.update { current ->
-                    if (current.isCompany && action.coverId == "owner_driver_pa") {
+                    if (action.coverId == MotorQuoteFilterData.hiddenCoverId(current.isCompany)) {
                         return@update current
                     }
                     val updated = current.draftQuoteFilter.selectedLiabilityCoverIds.toMutableSet()
@@ -1683,6 +1701,97 @@ class NewCarViewModel @Inject constructor(
         }
     }
 
+    /**
+     * The picked car is in another CC slab than the vahan record: the alert shows and Car Details
+     * goes back to the car the lookup returned.
+     */
+    private fun restoreLookedUpCar(vehicle: VehicleInfoDomain) {
+        _uiState.update {
+            val original = vehicle.toNewCarUiState(it)
+            it.copy(
+                make = original.make,
+                makeId = original.makeId,
+                model = original.model,
+                modelId = original.modelId,
+                fuel = original.fuel,
+                fuelId = original.fuelId,
+                variant = original.variant,
+                variantId = original.variantId,
+                cubicCapacity = original.cubicCapacity,
+                seatingCapacity = "",
+                exShowroomPrice = "",
+                externalKitValue = "",
+                externalKitError = null,
+                selectedModel = original.selectedModel,
+                selectedVariant = original.selectedVariant,
+                selectedFuel = original.selectedFuel,
+                carDetailsSummary = original.carDetailsSummary,
+                carDetailsError = null,
+                isCarDetailsSheetOpen = false,
+                sheetStep = CarDetailsStep.MAKE_MODEL,
+                sheetSearchQuery = "",
+                draftBrandModel = null,
+                draftFuel = null,
+                draftVariant = null,
+                validationAlert = QuoteValidationAlert(
+                    title = MotorQuoteMessages.TITLE_VAHAN_CC_ALERT,
+                    message = MotorQuoteMessages.VAHAN_CC_ALERT,
+                    confirmLabel = "Close"
+                )
+            )
+        }
+    }
+
+    /** Search reference and id of a rating already saved, so a retry only sends the comment. */
+    private var savedFeedback: Pair<String, String>? = null
+
+    /**
+     * Saves the rating, then the comment (if any). Thanks only when the server confirmed it;
+     * otherwise the dialog comes back with the agent's rating and comment still in it.
+     */
+    private fun submitFeedback() {
+        val state = _uiState.value
+        if (state.isSubmittingFeedback) return
+        val searchReference = state.premiumInitiate?.requestUniqueId.orEmpty()
+            .ifBlank { state.premiumQuoteList?.searchReferenceNumber.orEmpty() }
+        if (searchReference.isBlank()) {
+            sendFormEvent(NewCarUiEvent.ShowSnackbar(MotorQuoteMessages.FEEDBACK_FAILED))
+            return
+        }
+        _uiState.update { it.copy(showFeedbackDialog = false, isSubmittingFeedback = true) }
+        viewModelScope.launch {
+            val isPositive = QuoteFeedback.isPositiveRating(state.feedbackRating)
+            val saveKey = "$searchReference|$isPositive"
+            val saved = savedFeedback?.takeIf { it.first == saveKey }?.second?.let { Resource.Success(it) }
+                ?: repository.saveQuoteFeedback(
+                    QuoteFeedback(
+                        customerName = state.customerName.trim(),
+                        crn = state.crnNumber.toLongOrNull() ?: 0,
+                        searchReferenceNumber = searchReference,
+                        isPositive = isPositive
+                    )
+                )
+            val result = if (saved is Resource.Success) {
+                savedFeedback = saveKey to saved.data
+                val remarks = state.feedbackText.trim()
+                if (remarks.isBlank()) saved else repository.updateQuoteFeedback(saved.data, remarks)
+            } else {
+                saved
+            }
+            when (result) {
+                is Resource.Success -> {
+                    savedFeedback = null
+                    _uiState.update { it.copy(isSubmittingFeedback = false, feedbackText = "") }
+                    sendFormEvent(NewCarUiEvent.ShowSnackbar(MotorQuoteMessages.FEEDBACK_THANKS))
+                }
+                is Resource.Error -> {
+                    _uiState.update { it.copy(isSubmittingFeedback = false, showFeedbackDialog = true) }
+                    sendFormEvent(NewCarUiEvent.ShowSnackbar(MotorQuoteMessages.FEEDBACK_FAILED))
+                }
+            }
+        }
+    }
+
     private fun handleGetQuotes(isRetry: Boolean) {
         val state = _uiState.value
 
@@ -1702,15 +1811,19 @@ class NewCarViewModel @Inject constructor(
                     rtoError = if (!current.hasValidRtoSelection) "Please select a valid RTO from the dropdown" else current.rtoError,
                     policyExpiryDateError = if (current.shouldShowExpiryDate && current.policyExpiryDate.isBlank()) "Please select policy expiry date" else null,
                     previousInsurerError = if (current.shouldShowPreviousInsurer && current.selectedInsurer == null) "Please select previous insurer" else null,
-                    tpInsurerError = if (current.shouldShowTpInsurer && current.selectedTpInsurer == null) "Please select TP insurer" else null
+                    tpInsurerError = if (current.shouldShowTpInsurer && current.selectedTpInsurer == null) "Please select TP insurer" else null,
+                    externalKitError = if (current.showExternalKitField &&
+                        current.externalKitValue.toIntOrNull() !in EXTERNAL_KIT_VALUE_RANGE
+                    ) {
+                        MotorQuoteMessages.EXTERNAL_KIT_VALUE_RANGE
+                    } else {
+                        null
+                    }
                 )
             }
-            val message = when {
-                state.formDateError != null -> state.formDateError!!
-                !state.consentGiven -> "*You must agree to the Notice for Consent before submitting."
-                else -> MotorQuoteMessages.FILL_MANDATORY_FIELDS
-            }
-            sendFormEvent(NewCarUiEvent.ShowSnackbar(message))
+            sendFormEvent(
+                NewCarUiEvent.ShowSnackbar(state.formErrorMessage ?: MotorQuoteMessages.FILL_REQUIRED_DATA)
+            )
             return
         }
 
@@ -1760,105 +1873,8 @@ class NewCarViewModel @Inject constructor(
             sendFormEvent(NewCarUiEvent.NavigateToQuoteLoading)
         }
 
-        // Registration-number journey: price through premium_initiate using the vahan data.
-        // New car: the same three APIs, priced from the form (vehicle_insurance_type = new).
-        if (canRunPremiumQuotes(state)) {
-            runPremiumQuoteBundle(QuoteBundleTrigger.GET_QUOTES)
-            return
-        }
-
-        val request = CarQuoteRequest(
-            customerName = state.customerName.trim(),
-            rtoCode = state.selectedRtoItem?.vehicleCityId?.toString() ?: state.selectedRto?.value ?: "MH-01",
-            rtoCity = state.selectedRtoItem?.displayText ?: state.selectedRto?.label ?: "Mumbai",
-            registeredOn = state.ownershipType.displayName,
-            policyType = state.selectedPolicyType,
-            isNewCar = state.entryMode == CarEntryMode.NEW_CAR,
-            make = state.make.ifBlank { "HONDA" },
-            makeId = state.makeId.ifBlank { null },
-            modelId = state.modelId.ifBlank { null },
-            fuelId = state.fuelId.ifBlank { null },
-            variantId = state.variantId.ifBlank { null },
-            model = state.model.ifBlank { state.selectedModel?.label ?: "Honda Amaze" },
-            variant = state.variant.ifBlank { state.selectedVariant?.label ?: "1.2 S CVT (1198CC)" },
-            fuel = state.fuel.ifBlank { state.selectedFuel?.label ?: "Petrol" },
-            registrationDate = state.registrationDate,
-            manufacturingDate = state.manufacturingDate,
-            hasExistingPolicy = state.hasExistingPolicy,
-            previousInsurer = if (state.shouldShowPreviousInsurer) state.selectedInsurer?.label else null,
-            tpInsurer = if (state.shouldShowTpInsurer) state.selectedTpInsurer?.label else null,
-            policyExpiryDate = if (state.shouldShowExpiryDate) state.policyExpiryDate else null,
-            hasClaim = if (state.shouldShowClaimAndNcb) state.hasClaim else null,
-            ncbStatus = if (state.shouldShowClaimAndNcb) state.selectedNcb?.label else null,
-            consent = state.consentGiven
-        )
-
-        quoteJob = viewModelScope.launch {
-            try {
-                when (val result = repository.getCarQuotes(request)) {
-                    is Resource.Success -> {
-                        val quoteId = result.data.quoteId ?: "QUOTE_DEFAULT"
-                        val quoteUrl = result.data.quoteUrl
-                        val domainQuotes = result.data.toDomainQuotes()
-                        if (domainQuotes.isEmpty()) {
-                            val message = MotorQuoteMessages.NO_QUOTES_AVAILABLE
-                            _uiState.update {
-                                it.copy(
-                                    quoteState = QuoteFetchState.Error(message),
-                                    errorMessage = message
-                                )
-                            }
-                            return@launch
-                        }
-                        val quotesCount = result.data.quotesCount?.takeIf { it > 0 } ?: domainQuotes.size
-
-                        _uiState.update {
-                            val expandedIds = if (it.appliedQuoteFilter.selectedAddOnIds.isNotEmpty()) {
-                                domainQuotes.mapTo(mutableSetOf()) { quote -> quote.id }
-                            } else {
-                                setOf(domainQuotes.firstOrNull()?.id ?: "ACKO-01")
-                            }
-                            it.copy(
-                                quoteState = QuoteFetchState.Success(
-                                    quoteId = quoteId,
-                                    quoteUrl = quoteUrl,
-                                    quotesCount = quotesCount
-                                ),
-                                quotes = domainQuotes,
-                                quoteValidUpto = result.data.validUpto,
-                                expandedAddOnQuoteIds = expandedIds,
-                                errorMessage = null
-                            )
-                        }
-                        _quoteLoadingEvent.send(
-                            QuoteLoadingUiEvent.NavigateToQuotes(
-                                quoteId = quoteId,
-                                quoteUrl = quoteUrl
-                            )
-                        )
-                    }
-
-                    is Resource.Error -> {
-                        _uiState.update {
-                            it.copy(
-                                quoteState = QuoteFetchState.Error(result.appError),
-                                errorMessage = result.message
-                            )
-                        }
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                val error = ErrorMessages.forThrowable(e)
-                _uiState.update {
-                    it.copy(
-                        quoteState = QuoteFetchState.Error(error),
-                        errorMessage = error.message
-                    )
-                }
-            }
-        }
+        // Car number: priced from the vahan data. Without one, and for a new car, from the form.
+        runPremiumQuoteBundle(QuoteBundleTrigger.GET_QUOTES)
     }
 
     /** What started a [PremiumQuoteBundle] run. */
@@ -1921,8 +1937,6 @@ class NewCarViewModel @Inject constructor(
         trigger: QuoteBundleTrigger,
         immediateScrollToTop: Boolean = false
     ) {
-        // Without car number (manual flow) has no vahan vehicle to price through premium_initiate
-        if (!canRunPremiumQuotes(_uiState.value)) return
         val openResults = trigger == QuoteBundleTrigger.GET_QUOTES
         if (trigger != QuoteBundleTrigger.CPA_CHANGE) {
             pendingCpaRollback = null
@@ -1969,8 +1983,13 @@ class NewCarViewModel @Inject constructor(
             }
             premiumQuoteBundle.runNewCar(newCarInput)
         } else {
-            val vehicle = vehicleInfo ?: return
-            premiumQuoteBundle.run(state.toPremiumInitiateInput(vehicle.withFormSelections(state)))
+            // Looked-up car, else ("without car number") the car as picked on the form
+            val vehicle = vehicleInfo?.withFormSelections(state) ?: state.toFormVehicleInfo()
+            if (vehicle == null) {
+                failNewCarInput(openResults)
+                return
+            }
+            premiumQuoteBundle.run(state.toPremiumInitiateInput(vehicle))
         }
         val firstAnswer = CompletableDeferred<Unit>()
         // OD Only: Insurer CPA is sent once (is_pa_od = yes), then the toggle moves to No CPA
@@ -2071,7 +2090,6 @@ class NewCarViewModel @Inject constructor(
         immediateScrollToTop: Boolean = false,
         trigger: QuoteBundleTrigger = QuoteBundleTrigger.ADDON_CHANGE
     ) {
-        if (!canRunPremiumQuotes(_uiState.value)) return
         val state = _uiState.value
         val searchReference = state.premiumInitiate?.requestUniqueId.orEmpty()
             .ifBlank { state.premiumQuoteList?.searchReferenceNumber.orEmpty() }
@@ -2304,6 +2322,8 @@ class NewCarViewModel @Inject constructor(
 
     private fun onConfirmQuotePopup() {
         when (val popup = _uiState.value.activeQuotePopup) {
+            // Shown on Home, never on the quote screens
+            QuotePopup.WithoutCarNumberNotice -> Unit
             QuotePopup.RecalculateVariant -> commitPendingQuoteVariant()
             is QuotePopup.CpaConsent -> {
                 _uiState.update { it.copy(activeQuotePopup = null) }
@@ -2731,14 +2751,7 @@ class NewCarViewModel @Inject constructor(
         )
     }
 
-    /**
-     * The quote APIs need either a vahan vehicle (registered car / renewal) or the New Car form.
-     * "Without car number" has neither and keeps its own path.
-     */
-    private fun canRunPremiumQuotes(state: NewCarUiState): Boolean =
-        state.isNewCarQuote || vehicleInfo != null
-
-    /** New car form without a usable variant or RTO id: show the error, never price a guess. */
+    /** Form without a usable variant or RTO id: show the error, never price a guess. */
     private fun failNewCarInput(openResults: Boolean) {
         isRefreshingQuotesInPlace = false
         failQuoteFetch(

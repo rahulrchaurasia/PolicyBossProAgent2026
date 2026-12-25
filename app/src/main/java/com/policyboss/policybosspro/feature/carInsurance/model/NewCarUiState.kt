@@ -100,7 +100,8 @@ data class QuotesUpdatedNotice(val message: String, val id: Long)
 data class QuoteValidationAlert(
     val title: String,
     val message: String,
-    val referenceToken: String? = null
+    val referenceToken: String? = null,
+    val confirmLabel: String = "Got it"
 )
 
 /**
@@ -236,6 +237,9 @@ data class NewCarUiState(
     val cubicCapacity: String = "",
     val seatingCapacity: String = "",
     val exShowroomPrice: String = "",
+    /** Value of an externally fitted CNG / LPG kit; asked only when [showExternalKitField]. */
+    val externalKitValue: String = "",
+    val externalKitError: String? = null,
 
     // Dates
     val registrationDate: String = "",
@@ -279,6 +283,7 @@ data class NewCarUiState(
     val showRemoveZextraSheet: Boolean = false,
     val feedbackRating: Int = 5,
     val feedbackText: String = "",
+    val isSubmittingFeedback: Boolean = false,
 
     // Filter Screen State
     val selectedFilterCategory: FilterCategory = FilterCategory.SET_IDV,
@@ -386,11 +391,8 @@ data class NewCarUiState(
         get() = ownershipType == OwnershipType.INDIVIDUAL
 
     val visibleAdditionalCoverItems: List<com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.LiabilityCoverItem>
-        get() = if (isCompany) {
-            com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.MotorQuoteFilterData.additionalCoverItems.filter { it.id != "owner_driver_pa" }
-        } else {
-            com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.MotorQuoteFilterData.additionalCoverItems
-        }
+        get() = com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.MotorQuoteFilterData
+            .additionalCoverItemsFor(isCompany)
 
     val displayCustomerFirstName: String
         get() = customerName.trim().split(Regex("\\s+")).firstOrNull().orEmpty()
@@ -423,6 +425,9 @@ data class NewCarUiState(
                 }
                 if (appliedQuoteFilter.selectedLiabilityCoverIds.contains("ll_occupants")) {
                     add("ll_occupants")
+                }
+                if (isCompany && appliedQuoteFilter.selectedLiabilityCoverIds.contains("ll_employee")) {
+                    add("ll_employee")
                 }
                 if (appliedQuoteFilter.selectedLiabilityCoverIds.contains("paid_driver_liability")) {
                     add("paid_driver_liability")
@@ -717,11 +722,35 @@ data class NewCarUiState(
             selectedRto != null
         }
 
+    /** An externally fitted CNG / LPG kit needs its value (every form mode). */
+    val showExternalKitField: Boolean
+        get() = FuelVariantCatalog.isExternalFitted(fuel)
+
+    private val isExternalKitValueValid: Boolean
+        get() = !showExternalKitField || externalKitValue.toIntOrNull() in EXTERNAL_KIT_VALUE_RANGE
+
     val isFormValid: Boolean
+        get() = hasRequiredFormData && consentGiven && formDateError == null && isExternalKitValueValid
+
+    /**
+     * What View Quote says when the form can't be sent, in the website's order: anything missing
+     * first, then a wrong date, the kit value, and the consent last. Null when the form is valid.
+     */
+    val formErrorMessage: String?
+        get() = when {
+            !hasRequiredFormData -> MotorQuoteMessages.FILL_REQUIRED_DATA
+            formDateError != null && !isExternalKitValueValid -> MotorQuoteMessages.FILL_REQUIRED_DATA
+            formDateError != null -> formDateError
+            !isExternalKitValueValid -> MotorQuoteMessages.EXTERNAL_KIT_VALUE_RANGE
+            !consentGiven -> MotorQuoteMessages.CONSENT_REQUIRED
+            else -> null
+        }
+
+    /** Every mandatory field is filled; dates' validity, the kit value and consent are separate. */
+    private val hasRequiredFormData: Boolean
         get() {
             if (customerName.trim().isEmpty()) return false
             if (!hasValidRtoSelection) return false
-            if (!consentGiven) return false
 
             val hasCarDetails = formattedCarDetails.isNotBlank() ||
                     (selectedModel != null && selectedVariant != null && selectedFuel != null) ||
@@ -742,7 +771,6 @@ data class NewCarUiState(
                 CarEntryMode.WITHOUT_CAR_NUMBER -> {
                     if (registrationDate.isBlank()) return false
                     if (manufacturingMonth.isBlank() || manufacturingYear.isBlank()) return false
-                    if (formDateError != null) return false
                     if (hasExistingPolicy) {
                         if (shouldShowExpiryDate && policyExpiryDate.isBlank()) return false
                         if (shouldShowPreviousInsurer && selectedInsurer == null) return false
@@ -753,7 +781,7 @@ data class NewCarUiState(
                 CarEntryMode.NEW_CAR -> {
                     if (registrationDate.isBlank()) return false
                     if (manufacturingMonth.isBlank() || manufacturingYear.isBlank()) return false
-                    newCarDateError == null
+                    true
                 }
             }
         }
@@ -807,6 +835,9 @@ data class NewCarUiState(
                     )
                 }
                 MotorQuoteSortOption.LOWEST_PREMIUM -> effectiveList.sortedBy {
+                    it.effectivePremium(isZextraBundleEnabled)
+                }
+                MotorQuoteSortOption.HIGHEST_PREMIUM -> effectiveList.sortedByDescending {
                     it.effectivePremium(isZextraBundleEnabled)
                 }
                 MotorQuoteSortOption.HIGHEST_EARNINGS -> effectiveList.sortedByDescending {
@@ -1021,3 +1052,6 @@ fun quoteValidUptoLabel(today: java.time.LocalDate): String =
     today.plusDays(1)
         .atTime(23, 59, 59)
         .format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a", java.util.Locale.ENGLISH))
+
+/** Accepted value of an externally fitted CNG / LPG kit, in rupees (as on the website). */
+val EXTERNAL_KIT_VALUE_RANGE = 10_000..60_000

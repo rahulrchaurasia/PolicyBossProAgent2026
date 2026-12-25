@@ -1,5 +1,8 @@
 package com.policyboss.policybosspro.feature.carInsurance.ui
 
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardOptions
 import com.policyboss.policybosspro.ui.components.offline.statusBarTopPadding
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -153,7 +156,7 @@ fun NewCarScreen(
                         .padding(horizontal = 20.dp, vertical = 16.dp)
                 ) {
                     PrimaryCTAButton(
-                        text = if (uiState.isLoading) "Processing..." else "View quotes",
+                        text = if (uiState.isLoading) "Processing..." else "View Quote",
                         onClick = { onAction(NewCarAction.OnGetQuotesClick) },
                         enabled = !uiState.isLoading,
                         containerColor = AppColors.PrimaryBlue,
@@ -421,6 +424,15 @@ fun NewCarScreen(
                             )
                          }
                     }
+
+                    // Externally fitted CNG / LPG kit: its value is part of the premium
+                    if (uiState.showExternalKitField) {
+                        ExternalKitValueField(
+                            value = uiState.externalKitValue,
+                            error = uiState.externalKitError,
+                            onValueChange = { onAction(NewCarAction.OnExternalKitValueChange(it)) }
+                        )
+                    }
                 }
 
                 // 9. Consent Checkbox Section
@@ -573,10 +585,53 @@ fun NewCarScreen(
             AppWarningPopup(
                 title = alert.title,
                 message = alert.message,
-                confirmLabel = "Got it",
+                confirmLabel = alert.confirmLabel,
                 onDismiss = { onAction(NewCarAction.OnDismissValidationAlert) }
             )
         }
+    }
+}
+
+/** Kit value for EXTERNAL FITTED CNG / LPG, styled like the Customer name field. */
+@Composable
+private fun ExternalKitValueField(
+    value: String,
+    error: String?,
+    onValueChange: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = "Bi-Fuel CNG/LPG Kit Value",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = AppColors.TextPrimary
+        )
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            placeholder = {
+                Text(
+                    text = "Bi-Fuel CNG/LPG Kit Value",
+                    color = AppColors.TextPlaceholder,
+                    fontSize = 14.sp
+                )
+            },
+            textStyle = TextStyle(fontSize = 14.sp, color = AppColors.TextPrimary),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+            singleLine = true,
+            isError = error != null,
+            supportingText = error?.let { { Text(it, color = AppColors.ErrorRed, fontSize = 12.sp) } },
+            shape = RoundedCornerShape(12.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = AppColors.PrimaryBlue,
+                unfocusedBorderColor = AppColors.BorderSecondary,
+                focusedContainerColor = Color.White,
+                unfocusedContainerColor = Color.White
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp)
+        )
     }
 }
 

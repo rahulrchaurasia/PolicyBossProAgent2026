@@ -1,11 +1,11 @@
 package com.policyboss.policybosspro.feature.carInsurance.ui.carPolicyDetail.model
 
 import androidx.compose.runtime.Immutable
+import com.policyboss.policybosspro.feature.carInsurance.model.CpaCoverageOption
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorAddOn
 import com.policyboss.policybosspro.feature.carInsurance.model.MotorQuote
 import com.policyboss.policybosspro.feature.carInsurance.model.NewCarUiState
 import com.policyboss.policybosspro.feature.carInsurance.model.PolicyBreakupSnapshot
-import com.policyboss.policybosspro.feature.carInsurance.model.sendsInsurerCpa
 import com.policyboss.policybosspro.feature.carInsurance.ui.carQuoteFilter.model.MotorQuoteFilterData
 import kotlinx.serialization.Serializable
 
@@ -88,7 +88,10 @@ data class PolicyBreakupDetails(
     val formattedFinalPremium: String
         get() = "₹${MotorQuote.formatIndianCurrency(finalPremium)}"
 
-    /** One line per part of the premium. Sections II and III only when they cost something. */
+    /**
+     * One line per part of [finalPremium]. Sections II and III only when they cost something; the
+     * Zextra bundle is not part of it.
+     */
     val summaryRows: List<Pair<String, String>>
         get() = listOfNotNull(
             baseCoverGroup,
@@ -96,7 +99,6 @@ data class PolicyBreakupDetails(
             sectionIIGroup?.takeIf { it.totalAmount > 0 },
             sectionIIIGroup?.takeIf { it.totalAmount > 0 },
             addonGroup,
-            bundleGroup,
             taxesGroup
         ).map { it.title to it.formattedTotalAmount }
 
@@ -169,13 +171,14 @@ data class PolicyBreakupDetails(
                 )
             )
 
-            val sectionIITotal = (snapshot.tpOccupantsLl + snapshot.tpPaidDriverLl).coerceAtLeast(0)
+            val sectionIITotal =
+                (snapshot.tpOccupantsLl + snapshot.tpPaidDriverLl + snapshot.tpEmployeeLl).coerceAtLeast(0)
             val sectionIIGroup = PremiumBreakupGroup(
                 id = "section_ii",
                 categoryCaption = "Section II",
                 title = "Legal Liability to Occupants / Pillion Rider",
                 totalAmount = sectionIITotal,
-                items = listOf(
+                items = listOfNotNull(
                     PremiumBreakupItem(
                         "Legal Liability to Occupants / Pillion Rider",
                         snapshot.tpOccupantsLl,
@@ -185,7 +188,9 @@ data class PolicyBreakupDetails(
                         "Legal Liability to Paid Driver",
                         snapshot.tpPaidDriverLl,
                         inlineLabel = if (snapshot.tpPaidDriverLl <= 0) "Not selected" else null
-                    )
+                    ),
+                    snapshot.tpEmployeeLl.takeIf { it > 0 }
+                        ?.let { PremiumBreakupItem("Legal Liability to Employee", it) }
                 )
             )
 
@@ -216,7 +221,7 @@ data class PolicyBreakupDetails(
                 )
             )
 
-            val sectionIVTotal = if (isTpOnly) 0 else (snapshot.odFinalPremium + addonTotal).coerceAtLeast(0)
+            val sectionIVTotal = if (isTpOnly) 0 else (snapshot.ownDamageFromRows() + addonTotal).coerceAtLeast(0)
             val baseCoverGroup = if (isTpOnly) {
                 PremiumBreakupGroup(
                     id = "base_cover",
@@ -273,6 +278,27 @@ data class PolicyBreakupDetails(
                             amountDisplayOverride = if (snapshot.odVoluntaryDiscount <= 0) "N/A" else null
                         )
                     )
+                    // Only when given, so the rows always add up to the section total
+                    if (snapshot.odGarageDiscount > 0) {
+                        add(
+                            PremiumBreakupItem(
+                                "Garage Benefit Discount",
+                                snapshot.odGarageDiscount,
+                                isDeduction = true,
+                                inlineLabel = "Deduction"
+                            )
+                        )
+                    }
+                    if (snapshot.odPaydDiscount > 0) {
+                        add(
+                            PremiumBreakupItem(
+                                "Pay As You Drive Discount",
+                                snapshot.odPaydDiscount,
+                                isDeduction = true,
+                                inlineLabel = "Deduction"
+                            )
+                        )
+                    }
                     addAll(addonItems)
                 }
                 PremiumBreakupGroup(
@@ -285,10 +311,11 @@ data class PolicyBreakupDetails(
                 )
             }
 
+            // Zextra is charged on top of the insurer's premium: not in Net, GST or Final
             val bundleGroup = if (snapshot.bundleNetPremium > 0) {
                 PremiumBreakupGroup(
                     id = "bundle",
-                    categoryCaption = "Bundle",
+                    categoryCaption = "Bundle · not included in Final Premium",
                     title = "Bundle Details",
                     totalAmount = snapshot.bundleNetPremium,
                     items = listOf(PremiumBreakupItem("Zextra Switch Cover", snapshot.bundleNetPremium))
@@ -297,8 +324,11 @@ data class PolicyBreakupDetails(
                 null
             }
 
-            val netInsurancePremium = (sectionITotal + sectionIITotal + sectionIIITotal + sectionIVTotal + (bundleGroup?.totalAmount ?: 0))
-                .takeIf { it > 0 } ?: snapshot.netPremium.takeIf { it > 0 }
+            // Net + GST = Final, all three the insurer's own amounts
+            val netInsurancePremium = (snapshot.finalPremium - snapshot.serviceTax)
+                .takeIf { it > 0 && snapshot.serviceTax > 0 }
+                ?: (sectionITotal + sectionIITotal + sectionIIITotal + sectionIVTotal).takeIf { it > 0 }
+                ?: snapshot.netPremium.takeIf { it > 0 }
 
             val taxesGroup = PremiumBreakupGroup(
                 id = "taxes",
@@ -309,7 +339,9 @@ data class PolicyBreakupDetails(
                 isExpandable = true
             )
 
-            val isPaChosen = (uiState?.sendsInsurerCpa() == true) || snapshot.tpOwnerDriverPa > 0
+            // Only for an individual who chose No CPA: Zextra and Insurer CPA both include a PA cover
+            val declinedPa = uiState != null && !uiState.isCompany && !uiState.isOdOnlyFilter &&
+                uiState.cpaCoverageOption == CpaCoverageOption.NO_CPA && snapshot.tpOwnerDriverPa <= 0
 
             return PolicyBreakupDetails(
                 insurerName = quote.insurerName,
@@ -323,7 +355,7 @@ data class PolicyBreakupDetails(
                 addonGroup = null,
                 taxesGroup = taxesGroup,
                 finalPremium = snapshot.finalPremium,
-                showNoPaDisclaimer = !isPaChosen,
+                showNoPaDisclaimer = declinedPa,
                 sectionIIGroup = sectionIIGroup,
                 sectionIIIGroup = sectionIIIGroup,
                 netInsurancePremium = netInsurancePremium,
@@ -588,4 +620,12 @@ data class PolicyBreakupDetails(
             )
         }
     }
+}
+
+/** Own damage as its visible rows add up; the insurer's own total when it sent no rows. */
+private fun PolicyBreakupSnapshot.ownDamageFromRows(): Int {
+    val rows = odBasic - odDiscount - odNcbDiscount + odNonElectricalAccessories +
+        odElectricalAccessories + odCngLpg - odAntiTheftDiscount - odVoluntaryDiscount -
+        odGarageDiscount - odPaydDiscount
+    return if (rows > 0) rows else odFinalPremium
 }

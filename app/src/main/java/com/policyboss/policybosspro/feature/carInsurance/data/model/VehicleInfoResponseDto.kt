@@ -29,6 +29,10 @@ data class VehicleInfoResponseDto(
     @SerialName("status")
     @Serializable(with = LenientNullableStringSerializer::class)
     val status: String? = null,
+    /** Product the number belongs to: 1 car, 10 bike, 12 commercial vehicle. */
+    @SerialName("Product_Id")
+    @Serializable(with = LenientNullableStringSerializer::class)
+    val productId: String? = null,
     @SerialName("Error_Message")
     @Serializable(with = LenientNullableStringSerializer::class)
     val errorMessage: String? = null,

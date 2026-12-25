@@ -243,22 +243,7 @@ class RtoLookupAndValidationTest {
 
     @Test
     fun `manual RTO edit clears selection and blocks submit until dropdown item is picked`() {
-        val quoteRequests = mutableListOf<com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteRequest>()
-        val repo = object : FakeCarInsuranceRepository(rtos = { Resource.Success(sampleRtos) }) {
-            override suspend fun getCarQuotes(
-                request: com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteRequest
-            ): Resource<com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteResponse> {
-                quoteRequests += request
-                // At least one real plan: an empty response now shows "no quotes", never sample data
-                return Resource.Success(
-                    com.policyboss.policybosspro.feature.carInsurance.data.model.CarQuoteResponse(
-                        quotes = listOf(
-                            com.policyboss.policybosspro.feature.carInsurance.data.model.MotorQuoteDto(id = "ACKO-01")
-                        )
-                    )
-                )
-            }
-        }
+        val repo = FakeCarInsuranceRepository(rtos = { Resource.Success(sampleRtos) })
         val vm = NewCarViewModel(repo)
         vm.initForMode(entryMode = CarEntryMode.NEW_CAR)
         testDispatcher.scheduler.advanceUntilIdle()
@@ -286,7 +271,7 @@ class RtoLookupAndValidationTest {
         vm.onAction(NewCarAction.OnGetQuotesClick)
         testDispatcher.scheduler.advanceUntilIdle()
         assertEquals("Please select a valid RTO from the dropdown", vm.uiState.value.rtoError)
-        assertTrue(quoteRequests.isEmpty())
+        assertTrue(repo.quoteApiCalls.isEmpty())
 
         // Pick Kalyan (583) -> clears error and stores selected RtoItem
         val kalyan = RtoItem(583, "MH05", "Kalyan", "B")
@@ -306,9 +291,8 @@ class RtoLookupAndValidationTest {
         vm.onAction(NewCarAction.OnGetQuotesClick)
         testDispatcher.scheduler.advanceUntilIdle()
 
-        // New car is priced through premium_initiate (vehicle_insurance_type new), not the old quote call
+        // New car is priced through premium_initiate (vehicle_insurance_type new)
         assertTrue(vm.uiState.value.quoteState is QuoteFetchState.Success)
-        assertTrue(quoteRequests.isEmpty())
         val newCarVehicle = repo.newCarPremiumInputs.single().vehicle
         assertEquals(584, newCarVehicle.rtoId)
         assertEquals("MH05", newCarVehicle.rtoCode)

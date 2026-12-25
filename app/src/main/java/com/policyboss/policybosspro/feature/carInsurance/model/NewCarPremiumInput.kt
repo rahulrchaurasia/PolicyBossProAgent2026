@@ -69,6 +69,9 @@ data class NewCarPremiumInput(
     val isOptedStandaloneCpa: Boolean = false,
     val isLlpd: Boolean = false,
     val isLlOccupants: Boolean = false,
+    val isLlEmp: Boolean = false,
+    val externalBifuelType: String = "",
+    val externalBifuelValue: String = "0",
     val isPaOccupants: Boolean = false,
     val paPaidDriverSi: String = "0",
     val isTppd: Boolean = false,
@@ -99,15 +102,8 @@ data class NewCarPremiumInput(
  * insurer) are NOT used: a new car has no previous policy.
  */
 fun NewCarUiState.toNewCarPremiumInput(): NewCarPremiumInput? {
-    val variant = variantId.trim().takeIf { id -> id.isNotEmpty() && id.all { it.isDigit() } }?.toIntOrNull()
-        ?: return null
-    val rto = selectedRtoItem?.takeIf { it.vehicleCityId > 0 }
-    val rtoId = rto?.vehicleCityId
-        ?: selectedRto?.value?.trim()?.toIntOrNull()?.takeIf { it > 0 }
-        ?: return null
-    val rtoCode = rto?.vehicleCityRtoCode
-        ?: selectedRto?.label?.substringBefore(" ")
-        ?: ""
+    val variant = numericVariantId() ?: return null
+    val (rtoId, rtoCode) = formRto() ?: return null
 
     val choices = toPremiumInitiateInput(NO_VAHAN_VEHICLE)
     return NewCarPremiumInput(
@@ -129,6 +125,9 @@ fun NewCarUiState.toNewCarPremiumInput(): NewCarPremiumInput? {
         isOptedStandaloneCpa = choices.isOptedStandaloneCpa,
         isLlpd = choices.isLlpd,
         isLlOccupants = choices.isLlOccupants,
+        isLlEmp = choices.isLlEmp,
+        externalBifuelType = choices.externalBifuelType,
+        externalBifuelValue = choices.externalBifuelValue,
         isPaOccupants = choices.isPaOccupants,
         paPaidDriverSi = choices.paPaidDriverSi,
         isTppd = choices.isTppd,
@@ -151,9 +150,51 @@ fun NewCarUiState.toNewCarPremiumInput(): NewCarPremiumInput? {
     )
 }
 
+private fun NewCarUiState.numericVariantId(): Int? =
+    variantId.trim().takeIf { id -> id.isNotEmpty() && id.all { it.isDigit() } }?.toIntOrNull()
+
+/** `VehicleCity_Id` and RTO code (`MH01`) of the RTO picked on the form; null without a usable id. */
+private fun NewCarUiState.formRto(): Pair<Int, String>? {
+    val rto = selectedRtoItem?.takeIf { it.vehicleCityId > 0 }
+    val rtoId = rto?.vehicleCityId
+        ?: selectedRto?.value?.trim()?.toIntOrNull()?.takeIf { it > 0 }
+        ?: return null
+    val rtoCode = rto?.vehicleCityRtoCode ?: selectedRto?.label?.substringBefore(" ").orEmpty()
+    return rtoId to rtoCode
+}
+
+/**
+ * "Continue without car number" (an existing car, so `renew`): the vehicle for
+ * [toPremiumInitiateInput] built from the form alone. There is no vahan record, so no vahan
+ * value is set and the registration number is the website's `<RTO>-AA-1234`. Null when the form
+ * has no numeric variant id or RTO id; nothing is filled in.
+ */
+fun NewCarUiState.toFormVehicleInfo(): VehicleInfoDomain? {
+    val variant = numericVariantId() ?: return null
+    val (rtoId, rtoCode) = formRto() ?: return null
+    return NO_VAHAN_VEHICLE.copy(
+        registrationNumber = rtoCode.uppercase().filter { it.isLetterOrDigit() }
+            .let { if (it.isBlank()) "" else "${it}AA1234" },
+        makeName = make,
+        modelName = model,
+        variantName = this.variant,
+        fuelType = fuel,
+        modelId = modelId,
+        variantId = variant.toString(),
+        fuelId = fuelId,
+        cubicCapacity = cubicCapacity,
+        rtoCode = rtoId.toString(),
+        rtoName = selectedRtoItem?.rtoCity.orEmpty(),
+        registrationDate = registrationDate,
+        manufacturingMonth = manufacturingMonth,
+        manufacturingYear = manufacturingYear
+    )
+}
+
 /**
  * Only used to read the user's cover choices through [toPremiumInitiateInput]; every vehicle
- * value is blank and none of it reaches the new-car request.
+ * value is blank and none of it reaches the new-car request. Also the blank base of
+ * [toFormVehicleInfo].
  */
 private val NO_VAHAN_VEHICLE = VehicleInfoDomain(
     registrationNumber = "",
