@@ -54,6 +54,8 @@ import com.policyboss.policybosspro.feature.carInsurance.model.VehicleInfoDomain
 import com.policyboss.policybosspro.feature.carInsurance.model.VehicleModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -305,11 +307,15 @@ open class CarInsuranceRepository @Inject constructor(
         )
 
     /** One `quote/premium_list_db` call: the insurer plans and premiums for [searchReferenceNumber]. */
-    open suspend fun premiumList(searchReferenceNumber: String): Resource<PremiumQuoteList> =
+    open suspend fun premiumList(searchReferenceNumber: String): Resource<PremiumQuoteList> = coroutineScope {
+        val cpaRates = async { insurerCpaRates.get() }
         quoteSearchCall("premium_list_db", CarInsuranceApi.PREMIUM_LIST_URL, searchReferenceNumber,
             call = { carInsuranceApi.premiumList(it) },
-            map = { body: PremiumListResponseDto -> body.toPremiumQuoteList(searchReferenceNumber) }
-        )
+            map = { body: PremiumListResponseDto -> body.toPremiumQuoteList(searchReferenceNumber, cpaRates.await()) }
+        ).also { cpaRates.cancel() }
+    }
+
+    private val insurerCpaRates = InsurerCpaRates(VehicleInfoRequest.CAR_PRODUCT_ID) { carInsuranceApi.getMotorPbRates() }
 
     /**
      * Saves user-selected standalone add-ons (`POST quote/save_user_data`) before re-initiating quotes.
@@ -486,7 +492,7 @@ open class CarInsuranceRepository @Inject constructor(
         url: String,
         searchReferenceNumber: String,
         call: suspend (PremiumSearchRequest) -> retrofit2.Response<Dto>,
-        map: (Dto) -> T
+        map: suspend (Dto) -> T
     ): Resource<T> = withContext(Dispatchers.IO) {
         if (searchReferenceNumber.isBlank()) {
             return@withContext ErrorMessages.of(ErrorKind.BAD_RESPONSE).toResourceError()

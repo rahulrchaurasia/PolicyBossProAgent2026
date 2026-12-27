@@ -1,7 +1,6 @@
 package com.policyboss.policybosspro.feature.bikeInsurance.data.mapper
 
 import com.policyboss.policybosspro.feature.bikeInsurance.data.model.BikeInsurerPremiumDto
-import com.policyboss.policybosspro.feature.bikeInsurance.data.model.BikePbCpaRates
 import com.policyboss.policybosspro.feature.bikeInsurance.data.model.BikePremiumListResponseDto
 import com.policyboss.policybosspro.feature.bikeInsurance.model.BikeAlacartePriceBase
 import com.policyboss.policybosspro.feature.bikeInsurance.model.BikeBreakupSnapshot
@@ -9,6 +8,7 @@ import com.policyboss.policybosspro.feature.bikeInsurance.model.BikeBuffetPlan
 import com.policyboss.policybosspro.feature.bikeInsurance.model.BikeQuote
 import com.policyboss.policybosspro.feature.bikeInsurance.model.BikeQuoteFilterData
 import com.policyboss.policybosspro.feature.bikeInsurance.model.BikeQuoteList
+import com.policyboss.policybosspro.feature.carInsurance.data.repository.InsurerCpaRates
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumBreakupDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumListSummaryDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumSummaryDto
@@ -44,7 +44,7 @@ fun BikeInsurerPremiumDto.isBikeValidPlan(): Boolean =
 
 fun BikePremiumListResponseDto.toBikeQuoteList(
     searchReferenceNumber: String,
-    pbCpaRates: Map<Int, Int> = BikePbCpaRates.defaultCpaByInsurerId
+    pbCpaRates: Map<Int, Int> = emptyMap()
 ): BikeQuoteList {
     val minIdv = summary?.idvMin?.roundToInt() ?: 0
     val maxIdv = summary?.idvMax?.roundToInt() ?: 0
@@ -111,17 +111,13 @@ private fun BikeInsurerPremiumDto.toBikeQuote(
     val bundleNet = (bundleDto?.netPremium ?: 0.0).roundToInt().coerceAtLeast(0)
     val bundleTax = (bundleDto?.serviceTax ?: 0.0).roundToInt().coerceAtLeast(0)
     val bundleFinal = (bundleDto?.finalPremium ?: (bundleNet + bundleTax).toDouble()).roundToInt().coerceAtLeast(0)
-    val pbCpa = BikePbCpaRates.cpaRateFor(insurerId, pbCpaRates)
+    val pbCpa = pbCpaRates[insurerId] ?: 0
     val originalWithInsurerCpa = if (isBundleActive && !isZextraPaid && bundleNet > 0 && pbCpa > 0) {
         netPremium + pbCpa
     } else {
         null
     }
-    val savings = if (isBundleActive && !isZextraPaid && bundleNet > 0 && pbCpa > bundleNet) {
-        pbCpa - bundleNet
-    } else {
-        null
-    }
+    val savings = if (isBundleActive && !isZextraPaid) InsurerCpaRates.saving(pbCpa, bundleNet) else null
 
     val isAlacarte = addonMode?.trim().equals("ALACARTE", ignoreCase = true)
     val isBuffet = addonMode?.trim().equals("BUFFET", ignoreCase = true)

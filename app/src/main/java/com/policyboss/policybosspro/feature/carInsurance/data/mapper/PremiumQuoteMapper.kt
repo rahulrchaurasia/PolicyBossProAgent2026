@@ -4,6 +4,7 @@ import com.policyboss.policybosspro.feature.carInsurance.data.model.InsurerPremi
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumListResponseDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumListSummaryDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.PremiumSummaryDto
+import com.policyboss.policybosspro.feature.carInsurance.data.repository.InsurerCpaRates
 import com.policyboss.policybosspro.feature.carInsurance.model.AlacartePriceBase
 import com.policyboss.policybosspro.feature.carInsurance.model.BuffetPlan
 import com.policyboss.policybosspro.feature.carInsurance.model.DeclinedInsurer
@@ -51,7 +52,11 @@ fun InsurerPremiumDto.isValidPlan(): Boolean =
  * (one card per insurer, cheapest first); every other row becomes a [DeclinedInsurer].
  * Brokerage is not part of this API, so it is left at zero.
  */
-fun PremiumListResponseDto.toPremiumQuoteList(searchReferenceNumber: String): PremiumQuoteList {
+fun PremiumListResponseDto.toPremiumQuoteList(
+    searchReferenceNumber: String,
+    /** Insurer id to its own CPA price ([InsurerCpaRates]); without it no Zextra saving is shown. */
+    insurerCpaRates: Map<Int, Int> = emptyMap()
+): PremiumQuoteList {
     val minIdv = summary?.idvMin?.roundToInt() ?: 0
     val maxIdv = summary?.idvMax?.roundToInt() ?: 0
     val vehicleExpectedIdv = summary?.requestCore?.get("vehicle_expected_idv").toIntOrZero()
@@ -59,7 +64,7 @@ fun PremiumListResponseDto.toPremiumQuoteList(searchReferenceNumber: String): Pr
     val (validRows, otherRows) = response.partition { it.isValidPlan() }
     val quotes = validRows
         .distinctBy { it.insurerId ?: it.insurer?.insurerId ?: it.serviceLogUniqueId }
-        .map { it.toMotorQuote(minIdv, maxIdv) }
+        .map { it.toMotorQuote(minIdv, maxIdv, insurerCpaRates) }
         .sortedBy { it.finalPremium }
     val quotedIds = quotes.mapNotNull { it.insurerId }.toSet()
     val declined = otherRows
@@ -80,7 +85,7 @@ fun PremiumListResponseDto.toPremiumQuoteList(searchReferenceNumber: String): Pr
     )
 }
 
-private fun InsurerPremiumDto.toMotorQuote(minIdv: Int, maxIdv: Int): MotorQuote {
+private fun InsurerPremiumDto.toMotorQuote(minIdv: Int, maxIdv: Int, insurerCpaRates: Map<Int, Int>): MotorQuote {
     val plan = planList.firstOrNull()
     val breakup = premiumBreakup ?: plan?.fullPremiumBreakup
     val insurerId = insurerId ?: insurer?.insurerId ?: 0
@@ -110,7 +115,7 @@ private fun InsurerPremiumDto.toMotorQuote(minIdv: Int, maxIdv: Int): MotorQuote
         isRecommended = false,
         finalPremium = netPremium,
         originalPremium = null,
-        zextraDiscountAmount = null,
+        zextraDiscountAmount = InsurerCpaRates.saving(insurerCpaRates[insurerId], bundleNet),
         zextraBundlePremium = bundleNet,
         totalEarnings = 0,
         earningsBreakdown = NO_EARNINGS,

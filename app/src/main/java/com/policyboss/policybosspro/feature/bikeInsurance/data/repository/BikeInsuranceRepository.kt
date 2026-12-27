@@ -13,13 +13,13 @@ import com.policyboss.policybosspro.feature.bikeInsurance.data.mapper.buildBikeR
 import com.policyboss.policybosspro.feature.bikeInsurance.data.mapper.buildNewBikePremiumInitiateRequest
 import com.policyboss.policybosspro.feature.bikeInsurance.data.mapper.toBikeProgress
 import com.policyboss.policybosspro.feature.bikeInsurance.data.mapper.toBikeQuoteList
-import com.policyboss.policybosspro.feature.bikeInsurance.data.model.BikePbCpaRates
 import com.policyboss.policybosspro.feature.bikeInsurance.data.model.BikePremiumListResponseDto
 import com.policyboss.policybosspro.feature.bikeInsurance.data.model.BikeSaveUserDataRequest
 import com.policyboss.policybosspro.feature.bikeInsurance.model.BikeQuoteList
 import com.policyboss.policybosspro.feature.bikeInsurance.model.BikeQuotePollEvent
 import com.policyboss.policybosspro.feature.bikeInsurance.model.BikeRenewPremiumInput
 import com.policyboss.policybosspro.feature.bikeInsurance.model.NewBikePremiumInput
+import com.policyboss.policybosspro.feature.carInsurance.data.repository.InsurerCpaRates
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.InitiateValidationError
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.isVehicleFound
 import com.policyboss.policybosspro.feature.carInsurance.data.mapper.otherProductName
@@ -59,6 +59,8 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -69,8 +71,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import retrofit2.Response
 
@@ -103,10 +103,6 @@ open class BikeInsuranceRepository @Inject constructor(
     @Volatile
     private var cachedRtoList: List<RtoItem>? = null
     private val rtoMutex = Mutex()
-
-    @Volatile
-    private var cachedBikeCpaRates: Map<Int, Int>? = null
-    private val cpaRatesMutex = Mutex()
 
     protected open val appVersion: String
         get() = AppVersionProvider.format(BuildConfig.VERSION_NAME)
@@ -404,39 +400,13 @@ open class BikeInsuranceRepository @Inject constructor(
             }
         }
 
-    open suspend fun getMotorPbBikeCpaRates(): Map<Int, Int> {
-        cachedBikeCpaRates?.let { return it }
-        return cpaRatesMutex.withLock {
-            cachedBikeCpaRates?.let { return@withLock it }
-            val loaded = withContext(Dispatchers.IO) {
-                runCatching {
-                    val response = bikeInsuranceApi.getMotorPbRates()
-                    val body = response.body() ?: return@runCatching emptyMap()
-                    val bikeObj = (body as? JsonObject)?.get("10")?.jsonObject ?: return@runCatching emptyMap()
-                    buildMap {
-                        bikeObj.forEach { (insurerKey, valueEl) ->
-                            val insurerId = insurerKey.toIntOrNull() ?: return@forEach
-                            val cpa = runCatching {
-                                valueEl.jsonObject["cpa"]?.jsonPrimitive?.intOrNull
-                            }.getOrNull()
-                            if (cpa != null && cpa > 0) {
-                                put(insurerId, cpa)
-                            }
-                        }
-                    }
-                }.getOrDefault(emptyMap())
-            }
-            val merged = BikePbCpaRates.defaultCpaByInsurerId + loaded
-            cachedBikeCpaRates = merged
-            merged
-        }
-    }
+    private val insurerCpaRates = InsurerCpaRates(BikeInsuranceApi.BIKE_PRODUCT_ID) { bikeInsuranceApi.getMotorPbRates() }
 
-    open suspend fun premiumList(searchReferenceNumber: String): Resource<BikeQuoteList> {
-        val cpaRates = getMotorPbBikeCpaRates()
-        return quoteSearchCall(searchReferenceNumber, { bikeInsuranceApi.premiumList(it) }) { body: BikePremiumListResponseDto ->
-            body.toBikeQuoteList(searchReferenceNumber, cpaRates)
-        }
+    open suspend fun premiumList(searchReferenceNumber: String): Resource<BikeQuoteList> = coroutineScope {
+        val cpaRates = async { insurerCpaRates.get() }
+        quoteSearchCall(searchReferenceNumber, { bikeInsuranceApi.premiumList(it) }) { body: BikePremiumListResponseDto ->
+            body.toBikeQuoteList(searchReferenceNumber, cpaRates.await())
+        }.also { cpaRates.cancel() }
     }
 
     open suspend fun saveAddonFilter(
@@ -565,7 +535,7 @@ open class BikeInsuranceRepository @Inject constructor(
     private suspend fun <T, R> quoteSearchCall(
         searchReferenceNumber: String,
         call: suspend (PremiumSearchRequest) -> Response<T>,
-        map: (T) -> R
+        map: suspend (T) -> R
     ): Resource<R> = withContext(Dispatchers.IO) {
         if (searchReferenceNumber.isBlank()) {
             return@withContext ErrorMessages.of(ErrorKind.BAD_RESPONSE).toResourceError()

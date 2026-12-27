@@ -6,7 +6,6 @@ import com.policyboss.policybosspro.feature.bikeInsurance.data.mapper.buildBikeR
 import com.policyboss.policybosspro.feature.bikeInsurance.data.mapper.buildNewBikePremiumInitiateRequest
 import com.policyboss.policybosspro.feature.bikeInsurance.data.mapper.resolveBikeCcRange
 import com.policyboss.policybosspro.feature.bikeInsurance.data.mapper.toBikeQuoteList
-import com.policyboss.policybosspro.feature.bikeInsurance.data.model.BikePbCpaRates
 import com.policyboss.policybosspro.feature.bikeInsurance.data.model.BikePremiumInitiateRequest
 import com.policyboss.policybosspro.feature.bikeInsurance.data.model.BikePremiumListResponseDto
 import com.policyboss.policybosspro.feature.bikeInsurance.data.model.BikeSaveUserDataRequest
@@ -513,7 +512,7 @@ class BikeInsuranceTest {
             }
             """.trimIndent()
         )
-        val parsed = dto.toBikeQuoteList("SRN-ZEXTRA-1", BikePbCpaRates.defaultCpaByInsurerId)
+        val parsed = dto.toBikeQuoteList("SRN-ZEXTRA-1", mapOf(1 to 331))
         val quote = parsed.quotes.single()
         assertEquals(200, quote.zextraBundlePremium)
         // Bajaj Allianz Bike CPA rate = 331 -> original = 1514 + 331 = 1845; discount = 331 - 200 = 131
