@@ -39,7 +39,7 @@ class LocalPospStatusRepository @Inject constructor(
             stage = PospManualStatus.stage,
             onlyForAppRegisteredUser = PospManualStatus.ONLY_FOR_APP_REGISTERED_USER,
             isAppRegisteredUser = PospSetupVisibility.shouldShow(loggedIn, registered),
-        ).withDocuments(steps, real?.kyc, saved?.hasAppointmentLetter == true).withTraining(saved?.training, steps)
+        ).withDocuments(steps, real?.kyc, saved?.hasAppointmentLetter == true).withTraining(saved?.training, steps, real?.kyc)
     }.distinctUntilChanged()
 
     override suspend fun refresh() {
@@ -47,8 +47,13 @@ class LocalPospStatusRepository @Inject constructor(
         if (observeStatus().first().journey == PospJourney.COMPLETED) return
         val mobile = appDataManager.userMobile.first()
         val new = (stepsLoader.load() as? PospResult.Success)?.data ?: return
-        // KYC comes after the documents, so before that there is nothing to ask
-        val kyc = if (new.items.all { it.status.isSubmitted }) documentsRepository.getKycStatus() else null
+        // KYC comes after the documents, so before that there is nothing to ask. The exam needs it as well
+        val needsKyc = new.items.all { it.status.isSubmitted } || new.saved?.training?.isCompleted == true
+        val kyc = when {
+            new.isKycRejected -> PospResult.Success(PospKycStatus.REJECTED)
+            needsKyc -> documentsRepository.getKycStatus()
+            else -> null
+        }
         // The saved details and KYC can fail on their own: then the last known ones stay
         val known = documents.value?.takeIf { it.mobile == mobile }
         documents.value = ServerStatus(

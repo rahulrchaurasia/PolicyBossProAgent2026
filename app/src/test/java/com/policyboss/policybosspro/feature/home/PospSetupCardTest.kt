@@ -309,8 +309,8 @@ class PospSetupCardTest {
     @Test
     fun `training chip and percentage follow the server`() {
         val sent = steps(*Array(7) { PospDocStatus.VERIFIED })
-        fun check(training: PospTraining?, items: List<PospDocListItem>, status: PospSetupStepStatus, note: String?, percent: Int) {
-            val result = PospStage.JUST_REGISTERED.status.withTraining(training, items)
+        fun check(training: PospTraining?, items: List<PospDocListItem>, status: PospSetupStepStatus, note: String?, percent: Int, kyc: PospKycStatus? = PospKycStatus.DONE) {
+            val result = PospStage.JUST_REGISTERED.status.withTraining(training, items, kyc)
             assertEquals(Triple(status, note, percent), Triple(result.training.status, result.training.note, result.progressPercent))
         }
         check(null, sent, PospSetupStepStatus.NOT_STARTED, null, 20)
@@ -320,7 +320,30 @@ class PospSetupCardTest {
         check(PospTraining(true, true, 30), sent, PospSetupStepStatus.IN_PROGRESS, "Exam pending approval", 50)
         check(PospTraining(true, true, 30, isPanAtIib = true), sent, PospSetupStepStatus.IN_PROGRESS, "Start exam", 50)
         check(PospTraining(true, true, 30, true, isExamPassed = true), sent, PospSetupStepStatus.DONE, null, 50)
-        assertEquals(PospStatus.Completed, PospStatus.Completed.withTraining(PospTraining(), sent))
+        assertEquals(PospStatus.Completed, PospStatus.Completed.withTraining(PospTraining(), sent, null))
+        val ready = PospTraining(true, true, 30, isPanAtIib = true)
+        val rejected = steps(*Array(7) { if (it == 1) PospDocStatus.REJECTED else PospDocStatus.VERIFIED })
+        check(ready, rejected, PospSetupStepStatus.IN_PROGRESS, "Re-upload document to unlock exam", 50)
+        listOf(PospKycStatus.NOT_DONE, PospKycStatus.FAILED, PospKycStatus.REJECTED).forEach {
+            check(ready, sent, PospSetupStepStatus.IN_PROGRESS, "Complete KYC to unlock exam", 50, it)
+        }
+        check(ready, sent, PospSetupStepStatus.IN_PROGRESS, "KYC in review", 50, PospKycStatus.IN_REVIEW)
+        check(ready, sent, PospSetupStepStatus.IN_PROGRESS, null, 50, kyc = null)
+    }
+
+    @Test
+    fun `the app's exam opens when it is open, passed, or needs the user to fix something`() {
+        val sent = steps(*Array(7) { PospDocStatus.VERIFIED })
+        fun opens(training: PospTraining, items: List<PospDocListItem> = sent, kyc: PospKycStatus? = PospKycStatus.DONE) =
+            PospSetupUi.from(PospStage.JUST_REGISTERED.status.withTraining(training, items, kyc))!!
+                .steps.first { it.type == PospSetupStepType.TRAINING_EXAM }.opensExam
+        assertFalse(opens(PospTraining(true, completedHours = 12)))
+        assertFalse(opens(PospTraining(true, true, 30, isPanAtIib = true), steps()))
+        assertFalse(opens(PospTraining(true, true, 30)))
+        assertTrue(opens(PospTraining(true, true, 30, isPanAtIib = true)))
+        assertTrue(opens(PospTraining(true, true, 30), kyc = PospKycStatus.REJECTED))
+        assertTrue("the exam screen asks again", opens(PospTraining(true, true, 30), kyc = null))
+        assertTrue(opens(PospTraining(true, true, 30, true, isExamPassed = true)))
     }
 
     @Test

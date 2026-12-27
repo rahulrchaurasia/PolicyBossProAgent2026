@@ -223,6 +223,10 @@ object PospOnboardingMapper {
     /** The document the API calls [docType]; the last entry wins, as on the website. */
     private fun List<PospDocumentRecord>.latest(docType: PospDocType) = lastOrNull { it.docType == docType.name }
 
+    /** KYC has an entry in the document log too, where a reviewer can reject it. */
+    fun isKycRejected(records: List<PospDocumentRecord>): Boolean =
+        records.lastOrNull { it.docType == "KYC" }?.let(::status) == PospDocStatus.REJECTED
+
     /** The document a step uploads, or null for a step with no document (nominee). Shared by status, remove and download. */
     fun docTypeFor(step: PospDocStep): PospDocType? = when (step) {
         PospDocStep.SELF_PHOTO -> PospDocType.PROFILE

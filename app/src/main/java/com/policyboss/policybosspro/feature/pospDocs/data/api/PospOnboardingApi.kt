@@ -4,6 +4,7 @@ import com.policyboss.policybosspro.core.network.NetworkConstants
 import kotlinx.serialization.json.JsonElement
 import okhttp3.MultipartBody
 import retrofit2.Response
+import retrofit2.http.Field
 import retrofit2.http.FieldMap
 import retrofit2.http.FormUrlEncoded
 import retrofit2.http.GET
@@ -120,6 +121,61 @@ interface PospOnboardingApi {
     /** Submit + email the appointment letter. GET https://api.policyboss.com:5443/onboarding/send_appointment_letter_mail?ss_id={ssid}&otp={otp} */
     @GET("${ONBOARDING}send_appointment_letter_mail")
     suspend fun sendAppointmentLetter(@Query("ss_id") ssId: String, @Query("otp") otp: String): Response<JsonElement>
+
+    // ---- exam --------------------------------------------------------------------------------
+
+    /** An earlier result. GET https://api.policyboss.com:5443/onboarding/get_result?User_Id={ssid} */
+    @GET("${ONBOARDING}get_result")
+    suspend fun getExamResult(@Query("User_Id") ssId: String): Response<JsonElement>
+
+    /** GET https://api.policyboss.com:5443/onboarding/get_training_details?Training_Type=POSP */
+    @GET("${ONBOARDING}get_training_details?Training_Type=POSP")
+    suspend fun getTrainingDetails(): Response<JsonElement>
+
+    /** GET https://api.policyboss.com:5443/onboarding/get_training_section/{trainingId} */
+    @GET("${ONBOARDING}get_training_section/{trainingId}")
+    suspend fun getTrainingSections(@Path("trainingId") trainingId: Int): Response<JsonElement>
+
+    /** POST https://api.policyboss.com:5443/onboarding/fetch_questions (Section_Id, Training_Id) */
+    @FormUrlEncoded
+    @POST("${ONBOARDING}fetch_questions")
+    suspend fun fetchExamQuestions(@Field("Section_Id") sectionId: Int, @Field("Training_Id") trainingId: Int): Response<JsonElement>
+
+    /**
+     * POST https://api.policyboss.com:5443/onboarding/training-schedule
+     * (Mobile_Number, User_Id, Exam_Status, Onboarding_Status, and Exam_Start_Date at the start)
+     */
+    @FormUrlEncoded
+    @POST("${ONBOARDING}training-schedule")
+    suspend fun updateTrainingSchedule(@FieldMap fields: Map<String, String>): Response<JsonElement>
+
+    /** POST https://api.policyboss.com:5443/onboarding/save_user_response (data = JSON list of answers) */
+    @FormUrlEncoded
+    @POST("${ONBOARDING}save_user_response")
+    suspend fun saveExamAnswers(@Field("data") answers: String): Response<JsonElement>
+
+    /** Marks the exam. GET https://api.policyboss.com:5443/onboarding/save_result/{trainingId}/{ssid} */
+    @GET("${ONBOARDING}save_result/{trainingId}/{ssid}")
+    suspend fun saveExamResult(@Path("trainingId") trainingId: Int, @Path("ssid") ssId: String): Response<JsonElement>
+
+    /**
+     * GET https://api.policyboss.com:5443/generateOTP_New/{mobile}/POSP-TRAINING/0/{ssid}/{email}
+     * TODO(backend): the website's exam has no OTP. This is its training OTP; confirm it may be used here.
+     */
+    @GET("${HOST}generateOTP_New/{mobile}/POSP-TRAINING/0/{ssid}/{email}")
+    suspend fun generateExamOtp(@Path("mobile") mobile: String, @Path("ssid") ssId: String, @Path("email") email: String): Response<JsonElement>
+
+    /** GET https://api.policyboss.com:5443/verifyOTP_New/{otp}/{mobile}/0/{email}/POSP-TRAINING */
+    @GET("${HOST}verifyOTP_New/{otp}/{mobile}/0/{email}/POSP-TRAINING")
+    suspend fun verifyExamOtp(@Path("otp") otp: String, @Path("mobile") mobile: String, @Path("email") email: String): Response<JsonElement>
+
+    /** GET https://api.policyboss.com:5443/onboarding/generateCertificate/{ssid} */
+    @GET("${ONBOARDING}generateCertificate/{ssid}")
+    suspend fun generateCertificate(@Path("ssid") ssId: String): Response<JsonElement>
+
+    /** GET https://api.policyboss.com:5443/onboarding/generateCertificate_New/{ssid} */
+    @GET("${ONBOARDING}generateCertificate_New/{ssid}")
+    suspend fun generateCertificateNew(@Path("ssid") ssId: String): Response<JsonElement>
 
     private companion object {
         const val HOST = NetworkConstants.QUOTE_API_BASE_URL

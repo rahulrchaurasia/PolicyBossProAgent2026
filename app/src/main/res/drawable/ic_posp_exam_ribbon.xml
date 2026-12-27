@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn from the Figma screenshot. Replace with the Figma export when available. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp"
+    android:height="100dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M32,56 L24,96 L38,88 L48,98 L52,60 Z"
+        android:fillColor="#5B9BC9" />
+    <path
+        android:pathData="M68,56 L76,96 L62,88 L52,98 L48,60 Z"
+        android:fillColor="#77B3DC" />
+    <path
+        android:pathData="M50,4 L58,9 L67,7 L72,15 L81,18 L81,27 L88,34 L84,42 L86,51 L78,56 L75,65 L66,65 L59,71 L50,67 L41,71 L34,65 L25,65 L22,56 L14,51 L16,42 L12,34 L19,27 L19,18 L28,15 L33,7 L42,9 Z"
+        android:fillColor="#8CC4E8" />
+    <path
+        android:pathData="M26,38 a24,24 0 1,0 48,0 a24,24 0 1,0 -48,0 Z"
+        android:fillColor="#D3ECFA" />
+    <path
+        android:pathData="M32,38 a18,18 0 1,0 36,0 a18,18 0 1,0 -36,0 Z"
+        android:fillColor="#A9D6F0" />
+</vector>

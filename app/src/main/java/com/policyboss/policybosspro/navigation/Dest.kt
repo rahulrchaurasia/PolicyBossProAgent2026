@@ -178,6 +178,9 @@ sealed class Dest {
     data object PospFinalSubmit : Dest()
 
     @Serializable
+    data object PospExam : Dest()
+
+    @Serializable
     object CashlessGarage : Dest()
 
 

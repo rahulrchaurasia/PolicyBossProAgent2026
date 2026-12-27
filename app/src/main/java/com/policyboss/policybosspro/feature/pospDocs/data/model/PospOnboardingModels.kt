@@ -40,6 +40,9 @@ enum class PospRejection {
     DOC_LOG_MISSING,
     /** The server would not start the training. */
     TRAINING_NOT_STARTED,
+    /** The server sent no exam sections or questions. */
+    EXAM_NOT_AVAILABLE,
+    CERTIFICATE_NOT_READY,
     /** No SSID or mobile saved: nothing was sent. */
     NOT_SIGNED_IN,
 }

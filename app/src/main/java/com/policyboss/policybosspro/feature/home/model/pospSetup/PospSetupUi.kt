@@ -26,7 +26,7 @@ data class PospSetupUi(
                 progressPercent = status.progressPercent,
                 // The three modules run in parallel; the card lists them Training, Documentation, Pay.
                 steps = listOf(
-                    PospSetupStep(PospSetupStepType.TRAINING_EXAM, status.training.status, status.training.note),
+                    PospSetupStep(PospSetupStepType.TRAINING_EXAM, status.training.status, status.training.note, status.training.opensExam),
                     PospSetupStep(PospSetupStepType.DOCS_KYC, status.docsKyc.status, status.docsKyc.note),
                     PospSetupStep(PospSetupStepType.PAYMENT, status.payment.status, status.payment.note),
                 ),
@@ -42,6 +42,8 @@ data class PospSetupStep(
     val status: PospSetupStepStatus = PospSetupStepStatus.NOT_STARTED,
     /** Overrides the chip text, e.g. "12 of 30 hrs done" from the server. */
     val note: String? = null,
+    /** Opens the app's exam instead of the training page. */
+    val opensExam: Boolean = false,
 )
 
 enum class PospSetupStepType(val title: String) {

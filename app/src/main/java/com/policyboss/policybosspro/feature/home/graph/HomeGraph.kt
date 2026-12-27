@@ -44,6 +44,7 @@ import com.policyboss.policybosspro.feature.syncContact.ui.SyncContactsRoute
 import com.policyboss.policybosspro.feature.syncContact.ui.SyncProcessingRoute
 import com.policyboss.policybosspro.feature.syncContact.ui.dashboard.SyncContactDashboardRoute
 import com.policyboss.policybosspro.feature.pospDocs.navigation.pospDocsGraph
+import com.policyboss.policybosspro.feature.pospExam.navigation.pospExamScreen
 import com.policyboss.policybosspro.navigation.AppNavigator
 import com.policyboss.policybosspro.navigation.Dest
 import androidx.navigation.toRoute
@@ -126,6 +127,9 @@ fun NavGraphBuilder.homeGraph(
                 onNavigateToPospDocs = {
                     appNavigator.navigateTo(Dest.PospDocsGraph) { launchSingleTop = true }
                 },
+                onNavigateToPospExam = {
+                    appNavigator.navigateTo(Dest.PospExam) { launchSingleTop = true }
+                },
                 onNavigateToWebView = { url, title ->
                     appNavigator.navigateTo(Dest.CommonWebView(url = url, title = title))
                 }
@@ -133,6 +137,7 @@ fun NavGraphBuilder.homeGraph(
         }
 
         pospDocsGraph(appNavigator)
+        pospExamScreen(appNavigator)
 
         composable<Dest.Menu>(
             // 1. Moving FORWARD into Menu (Appears from Bottom to Top)

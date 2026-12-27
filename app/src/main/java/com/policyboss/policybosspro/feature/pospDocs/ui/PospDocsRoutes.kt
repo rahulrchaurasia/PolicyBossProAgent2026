@@ -236,7 +236,7 @@ private fun PospDocsEvents(viewModel: PospDocsViewModel, onEvent: (PospDocsEvent
  * (declared maxSdkVersion=28), so older devices can save too. Returns a `(url, fileName) -> Unit`.
  */
 @Composable
-private fun rememberPospDownloader(
+internal fun rememberPospDownloader(
     snackbar: SnackbarHostState,
     scope: CoroutineScope,
 ): (String, String) -> Unit {

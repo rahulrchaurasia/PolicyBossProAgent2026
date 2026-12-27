@@ -16,6 +16,8 @@ class PospDocSteps(
     val items: List<PospDocListItem>,
     /** What the server already holds; null when it has nothing or could not be asked. */
     val saved: PospSavedDetails?,
+    /** A reviewer turned the KYC down. It is in the document log, not always in the KYC status. */
+    val isKycRejected: Boolean = false,
 )
 
 /** Reads the steps for both the documents list and the Home card, so they always agree. */
@@ -31,7 +33,7 @@ class PospDocStepsLoader(
                 val saved = (savedCall.await() as? PospResult.Success)?.data
                 // The server's answer, or this phone's own note that the final save succeeded
                 val isSaved = saved?.isComplete == true || appDataManager.isPospDetailsSaved()
-                PospResult.Success(PospDocSteps(items(statuses.data, isSaved), saved))
+                PospResult.Success(PospDocSteps(items(statuses.data, isSaved), saved, PospOnboardingMapper.isKycRejected(statuses.data)))
             }
             is PospResult.Rejected -> statuses.also { savedCall.cancel() }
             is PospResult.Failed -> statuses.also { savedCall.cancel() }

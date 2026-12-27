@@ -299,6 +299,10 @@ class HomeViewModel @Inject constructor(
             sendEvent(HomeUiEvent.NavigateToPospDocs)
             return
         }
+        if (_uiState.value.pospSetup?.steps?.any { it.type == step && it.opensExam } == true) {
+            sendEvent(HomeUiEvent.NavigateToPospExam)
+            return
+        }
         viewModelScope.launch {
             val url = if (step == PospSetupStepType.DOCS_KYC) {
                 PospSetupLinks.docsKycUrl(
