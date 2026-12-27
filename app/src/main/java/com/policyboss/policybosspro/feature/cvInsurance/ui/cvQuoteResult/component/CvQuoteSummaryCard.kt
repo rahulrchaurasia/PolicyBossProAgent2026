@@ -320,9 +320,9 @@ fun CvQuoteSummaryBodyCard(
         CvQuoteControlsCard(
             crnNumber = uiState.crn,
             regOrRtoText = if (uiState.isNewCv) {
-                uiState.selectedRto?.vehicleCityRtoCode ?: "NEW CV"
+                uiState.selectedRto?.codeWithHyphen ?: "NEW CV"
             } else {
-                uiState.cvNumber.ifBlank { uiState.selectedRto?.vehicleCityRtoCode ?: "CV" }
+                uiState.cvNumber.ifBlank { uiState.selectedRto?.codeWithHyphen ?: "CV" }
             },
             policyTypeText = uiState.policyType.displayName,
             cvValueLabel = cvValueLabel,

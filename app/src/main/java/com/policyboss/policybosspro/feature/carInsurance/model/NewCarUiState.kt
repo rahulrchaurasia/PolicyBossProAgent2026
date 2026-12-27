@@ -994,9 +994,8 @@ data class NewCarUiState(
         get() {
             if (entryMode == CarEntryMode.NEW_CAR || registrationNumber.isBlank()) {
                 return if (selectedRto != null && entryMode == CarEntryMode.WITHOUT_CAR_NUMBER) {
-                    // The option's value is the server's internal RTO id; agents know the code ("MH01")
-                    val code = selectedRtoItem?.vehicleCityRtoCode ?: selectedRto.label.substringBefore(" ")
-                    "RTO: $code"
+                    // The option's value is the server's internal RTO id; agents know the code ("MH-01")
+                    selectedRtoItem?.codeWithHyphen ?: rtoCodeWithHyphen(selectedRto.label.substringBefore(" "))
                 } else {
                     "NEW CAR"
                 }

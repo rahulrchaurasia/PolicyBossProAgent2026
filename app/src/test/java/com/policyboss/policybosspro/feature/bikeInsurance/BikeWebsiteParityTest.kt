@@ -176,7 +176,7 @@ class BikeWebsiteParityTest {
     @Test
     fun `summary shows the bike number, else the RTO`() {
         val state = BikeUiState(selectedRtoItem = RtoItem(583, "MH05", "Kalyan"))
-        assertEquals("MH05", state.registrationOrRto)
+        assertEquals("MH-05", state.registrationOrRto)
         assertEquals("MH-05-FN-6435", state.copy(registrationNumber = "MH-05-FN-6435").registrationOrRto)
     }
 
