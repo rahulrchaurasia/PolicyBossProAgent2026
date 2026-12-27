@@ -111,4 +111,14 @@ data class RtoItem(
         } else {
             vehicleCityRtoCode
         }
+
+    /** Code as the website's quote page writes it: "MH-01". */
+    val codeWithHyphen: String
+        get() = rtoCodeWithHyphen(vehicleCityRtoCode)
+}
+
+/** "MH01" -> "MH-01"; a code that already has a hyphen stays as it is. */
+internal fun rtoCodeWithHyphen(code: String): String {
+    val compact = code.trim().replace("-", "")
+    return if (compact.length > 2) "${compact.take(2)}-${compact.drop(2)}" else compact
 }

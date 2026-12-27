@@ -376,9 +376,9 @@ data class BikeUiState(
             return items.filter { it.displayLabel.lowercase(Locale.ENGLISH).contains(q) }
         }
 
-    /** Bike number, or the RTO code ("MH05") of a renewal without a number. */
+    /** Bike number, or the RTO code ("MH-05") of a renewal without a number. */
     val registrationOrRto: String
-        get() = registrationNumber.ifBlank { selectedRtoItem?.vehicleCityRtoCode.orEmpty() }
+        get() = registrationNumber.ifBlank { selectedRtoItem?.codeWithHyphen.orEmpty() }
 
     val hasValidRtoSelection: Boolean
         get() = if (selectedRtoItem != null) {

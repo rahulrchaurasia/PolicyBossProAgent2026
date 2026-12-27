@@ -21,8 +21,16 @@ class QuoteVehicleTextTest {
             selectedRto = DropdownOption("579", "MH01 - Mumbai-Tardeo"),
             selectedRtoItem = RtoItem(579, "MH01", "Mumbai-Tardeo", "A")
         )
-        assertEquals("RTO: MH01", state.formattedRegistrationNumber)
-        assertEquals("RTO: MH01", state.copy(selectedRtoItem = null).formattedRegistrationNumber)
+        assertEquals("MH-01", state.formattedRegistrationNumber)
+        assertEquals("MH-01", state.copy(selectedRtoItem = null).formattedRegistrationNumber)
+    }
+
+    @Test
+    fun `RTO code is written as on the website`() {
+        assertEquals("MH-01", RtoItem(579, "MH01", "Mumbai-Tardeo", "A").codeWithHyphen)
+        assertEquals("HP-123", RtoItem(1, "HP123", "").codeWithHyphen)
+        assertEquals("MH-01", RtoItem(1, "MH-01", "").codeWithHyphen)
+        assertEquals("", RtoItem(1, "", "").codeWithHyphen)
     }
 
     @Test
