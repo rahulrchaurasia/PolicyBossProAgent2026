@@ -177,7 +177,7 @@ object BikeCompareQuotesMapper {
         val todayStr = LocalDate.now().format(DateTimeFormatter.ofPattern("dd-MMM-yyyy", Locale.ENGLISH))
         val vehicleInfo = ComparePdfVehicleInfo(
             makeModel = listOf(uiState.make, uiState.model).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "N/A" },
-            fuel = uiState.fuel.ifBlank { "PETROL" },
+            fuel = uiState.fuel.ifBlank { "N/A" },
             variant = uiState.quoteVariantDisplayText.ifBlank { uiState.variant.ifBlank { "N/A" } },
             rto = uiState.selectedRtoItem?.displayText ?: uiState.selectedRto?.label ?: "N/A",
             regDate = uiState.registrationDate.ifBlank { "N/A" },

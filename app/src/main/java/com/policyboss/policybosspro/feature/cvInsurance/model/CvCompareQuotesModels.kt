@@ -154,7 +154,7 @@ object CvCompareQuotesMapper {
         val todayStr = LocalDate.now().format(DateTimeFormatter.ofPattern("dd MMM, yyyy", Locale.ENGLISH))
         val vehicleInfo = ComparePdfVehicleInfo(
             makeModel = listOf(uiState.displayMake, uiState.displayModel).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "N/A" },
-            fuel = uiState.displayFuel.ifBlank { "DIESEL" },
+            fuel = uiState.displayFuel.ifBlank { "N/A" },
             variant = uiState.vehicleDropdownLabel.takeIf { it != "Select Variant" } ?: "N/A",
             rto = uiState.rtoDisplay.ifBlank { "N/A" },
             regDate = uiState.registrationDate.ifBlank { "N/A" },

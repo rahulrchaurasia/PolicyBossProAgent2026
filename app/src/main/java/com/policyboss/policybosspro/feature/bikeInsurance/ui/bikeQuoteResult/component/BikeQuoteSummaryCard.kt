@@ -333,7 +333,7 @@ fun BikeQuoteSummaryBodyCard(
         QuoteVehicleVariantCard(
             make = uiState.make,
             model = uiState.model,
-            fuel = uiState.fuel.ifBlank { "PETROL" },
+            fuel = uiState.fuel,
             variantText = uiState.quoteVariantDisplayText.ifBlank { uiState.variant },
             onEditClick = onOpenVariantSheet
         )

@@ -287,7 +287,7 @@ fun CvQuoteSummaryBodyCard(
         QuoteVehicleVariantCard(
             make = uiState.displayMake,
             model = uiState.displayModel,
-            fuel = uiState.displayFuel.ifBlank { "DIESEL" },
+            fuel = uiState.displayFuel,
             variantText = uiState.vehicleDropdownLabel,
             onEditClick = onOpenVariantSheet
         )
