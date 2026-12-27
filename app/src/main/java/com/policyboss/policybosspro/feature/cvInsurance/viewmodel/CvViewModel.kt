@@ -84,7 +84,7 @@ class CvViewModel @Inject constructor(
     private var vehicleLookupJob: Job? = null
     private var latestApiQuotes: List<CvQuote> = emptyList()
     private var pendingCvNumber: String? = null
-    private var initialized = false
+    private var initializedMode: CvEntryMode? = null
     private var noticeSeq = 0L
     private var pospInfo = ComparePdfPospInfo()
     private var preEditSnapshot: CvUiState? = null
@@ -105,8 +105,9 @@ class CvViewModel @Inject constructor(
 
     fun initForMode(entryMode: CvEntryMode, cvNumber: String?) {
         val cleanNumber = cvNumber?.trim()?.takeIf { it.isNotBlank() }
-        if (initialized && pendingCvNumber == cleanNumber && _uiState.value.entryMode == entryMode) return
-        initialized = true
+        // Compared with the mode asked for, so "Continue without vehicle number" isn't undone on return
+        if (initializedMode == entryMode && pendingCvNumber == cleanNumber) return
+        initializedMode = entryMode
         pendingCvNumber = cleanNumber
 
         _uiState.update {
@@ -149,6 +150,17 @@ class CvViewModel @Inject constructor(
                 vehicleLookupJob?.cancel()
                 _uiState.update { it.copy(vehicleLookupState = VehicleLookupState.Idle) }
                 sendUiEvent(CvUiEvent.NavigateBack)
+            }
+            CvAction.ContinueWithoutVehicleInfo -> {
+                vehicleLookupJob?.cancel()
+                _uiState.update {
+                    it.copy(
+                        entryMode = CvEntryMode.WITHOUT_CV_NUMBER,
+                        cvNumber = "",
+                        vehicleInfo = null,
+                        vehicleLookupState = VehicleLookupState.Idle
+                    )
+                }
             }
 
             // Form inputs

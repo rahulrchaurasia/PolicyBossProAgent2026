@@ -356,7 +356,7 @@ fun BikeQuoteSummaryBodyCard(
 
         BikeQuoteControlsCard(
             crnNumber = uiState.crnNumber,
-            registrationNumber = uiState.registrationNumber,
+            registrationNumber = uiState.registrationOrRto,
             isNewBike = uiState.isNewBike,
             isZextraTheme = uiState.isZextraActive,
             bikeValueLabel = bikeValueLabel,
@@ -685,7 +685,7 @@ private fun BikeQuoteControlsCard(
                     )
                 }
 
-                val displayRegNumber = if (isNewBike) "NEW BIKE" else registrationNumber.ifBlank { "BIKE" }
+                val displayRegNumber = if (isNewBike) "NEW BIKE" else registrationNumber
                 Text(
                     text = displayRegNumber,
                     fontSize = 13.5.sp,

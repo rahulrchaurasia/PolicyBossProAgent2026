@@ -36,6 +36,7 @@ import com.policyboss.policybosspro.feature.cvInsurance.model.CvRenewPremiumInpu
 import com.policyboss.policybosspro.feature.cvInsurance.model.CvVariant
 import com.policyboss.policybosspro.feature.cvInsurance.model.CvVariantCatalog
 import com.policyboss.policybosspro.feature.cvInsurance.model.CvVehicleClassDefaults
+import com.policyboss.policybosspro.feature.cvInsurance.model.CvVehicleInfoLookupResult
 import com.policyboss.policybosspro.feature.cvInsurance.model.NewCvPremiumInput
 import com.policyboss.policybosspro.feature.cvInsurance.model.onlyOffered
 import com.policyboss.policybosspro.feature.cvInsurance.viewmodel.CvViewModel
@@ -93,6 +94,7 @@ class CvInsuranceTest {
         var saveAddonError: Resource.Error? = null
         var feedbackWorks = true
         var insurerId = 18
+        var lookups = 0
 
         private fun initiated(): Resource<PremiumInitiateResult> =
             initiateError ?: Resource.Success(PremiumInitiateResult(crn = "9001", requestUniqueId = "SRN-CV_77"))
@@ -102,6 +104,8 @@ class CvInsuranceTest {
         override suspend fun getPreviousInsurers(): Resource<List<DropdownOption<String>>> = Resource.Error("down")
         override suspend fun getRtoList(forceRefresh: Boolean): Resource<List<RtoItem>> = Resource.Error("down")
         override suspend fun getFuelVariantsAdv(modelName: String, makeName: String): Resource<CvVariantCatalog> = Resource.Error("down")
+        override suspend fun getVehicleInfo(registrationNumber: String): Resource<CvVehicleInfoLookupResult> =
+            Resource.Error("Session Expired").also { lookups++ }
         override suspend fun premiumInitiateRenew(input: CvRenewPremiumInput): Resource<PremiumInitiateResult> {
             renewCalls += input
             return initiated()
@@ -281,6 +285,22 @@ class CvInsuranceTest {
         assertEquals(501, call.variantId)
         assertEquals("gcv_public_otthw", call.vehicleSubClass)
         assertNull(call.mudguard)
+    }
+
+    @Test
+    fun `after a failed lookup the agent can continue without a number`() {
+        val repo = Repo()
+        val vm = CvViewModel(repo, testAppDataManager())
+        vm.act(CvAction.Initialize(CvEntryMode.WITH_CV_NUMBER, "MH01AB1234"))
+        assertTrue(vm.uiState.value.isVehicleLookupInProgress)
+        vm.act(CvAction.ContinueWithoutVehicleInfo)
+        assertFalse(vm.uiState.value.isVehicleLookupInProgress)
+        assertEquals(CvEntryMode.WITHOUT_CV_NUMBER, vm.uiState.value.entryMode)
+        assertEquals("", vm.uiState.value.cvNumber)
+        // Coming back to the form must not look the number up again
+        vm.act(CvAction.Initialize(CvEntryMode.WITH_CV_NUMBER, "MH01AB1234"))
+        assertEquals(1, repo.lookups)
+        assertEquals(CvEntryMode.WITHOUT_CV_NUMBER, vm.uiState.value.entryMode)
     }
 
     @Test
