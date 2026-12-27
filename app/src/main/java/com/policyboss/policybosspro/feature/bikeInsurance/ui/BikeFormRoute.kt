@@ -87,6 +87,7 @@ fun BikeFormRoute(
                 onCloseToHome()
             },
             onRetryClick = { viewModel.onAction(BikeAction.OnRetryVehicleLookup) },
+            onSecondaryClick = { viewModel.onAction(BikeAction.OnContinueWithoutVehicleInfo) },
             modifier = modifier
         )
         return

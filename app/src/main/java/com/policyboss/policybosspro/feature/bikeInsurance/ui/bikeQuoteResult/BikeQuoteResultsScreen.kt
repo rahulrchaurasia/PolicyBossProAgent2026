@@ -458,11 +458,7 @@ fun BikeQuoteResultsScreen(
                             }
 
                             QuoteValidityBanner(
-                                validUptoText = if (uiState.quoteValidUpto.isNotBlank()) {
-                                    "Valid upto ${uiState.quoteValidUpto}"
-                                } else {
-                                    ""
-                                },
+                                validUptoText = uiState.quoteValidUpto,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
                             )
                         }

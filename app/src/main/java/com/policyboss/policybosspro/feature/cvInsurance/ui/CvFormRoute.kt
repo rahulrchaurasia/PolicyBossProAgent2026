@@ -74,6 +74,7 @@ fun CvFormRoute(
             progressDescription = "Fetching your commercial vehicle details from Vahan",
             onCloseClick = { viewModel.onAction(CvAction.CancelVehicleLookup) },
             onRetryClick = { viewModel.onAction(CvAction.RetryVehicleLookup) },
+            onSecondaryClick = { viewModel.onAction(CvAction.ContinueWithoutVehicleInfo) },
             modifier = modifier
         )
         return

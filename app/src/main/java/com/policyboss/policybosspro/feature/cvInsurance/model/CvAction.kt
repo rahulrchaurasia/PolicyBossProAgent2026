@@ -9,6 +9,8 @@ sealed interface CvAction {
     data class Initialize(val entryMode: CvEntryMode, val cvNumber: String?) : CvAction
     data object RetryVehicleLookup : CvAction
     data object CancelVehicleLookup : CvAction
+    /** Lookup failed: open the empty "without number" renewal form. */
+    data object ContinueWithoutVehicleInfo : CvAction
 
     // Form actions
     data class CustomerNameChanged(val value: String) : CvAction

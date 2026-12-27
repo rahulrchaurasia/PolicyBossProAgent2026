@@ -95,8 +95,6 @@ import com.policyboss.policybosspro.ui.theme.labelMediumSemiBold
 import com.policyboss.policybosspro.ui.theme.quoteMetricValue
 import com.policyboss.policybosspro.ui.theme.quotePremiumValue
 
-private const val DEFAULT_BIKE_ZEXTRA_DISPLAY_DISCOUNT = 500
-
 @Composable
 fun BikeInsurerQuoteCard(
     quote: BikeQuote,
@@ -522,17 +520,9 @@ private fun BikeQuotePremiumCard(
     modifier: Modifier = Modifier
 ) {
     val displayPremium = quote.effectivePremium(isZextraBundleEnabled)
-    val discountAmount = if (isZextraBundleEnabled) {
-        quote.zextraDiscountAmount?.takeIf { it > 0 } ?: DEFAULT_BIKE_ZEXTRA_DISPLAY_DISCOUNT
-    } else {
-        null
-    }
-    val strikeThroughPremium = if (isZextraBundleEnabled && discountAmount != null) {
-        quote.originalPremium?.takeIf { it > displayPremium }
-            ?: (displayPremium + discountAmount)
-    } else {
-        null
-    }
+    // Only a real saving is shown; without one there is no old price and no "Reduced by" line
+    val discountAmount = quote.zextraDiscountAmount?.takeIf { isZextraBundleEnabled && it > 0 }
+    val strikeThroughPremium = discountAmount?.let { displayPremium + it }
 
     Column(
         modifier = modifier
@@ -575,7 +565,7 @@ private fun BikeQuotePremiumCard(
             }
         }
 
-        if (isZextraBundleEnabled && discountAmount != null && discountAmount > 0) {
+        if (discountAmount != null) {
             Spacer(modifier = Modifier.height(10.dp))
             Box(
                 modifier = Modifier

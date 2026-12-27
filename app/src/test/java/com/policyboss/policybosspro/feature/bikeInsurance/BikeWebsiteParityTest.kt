@@ -73,13 +73,14 @@ class BikeWebsiteParityTest {
         )
     )
 
-    private class Repo(private val vehicle: VehicleInfoDomain) : BikeInsuranceRepository(
+    private class Repo(private val vehicle: VehicleInfoDomain?) : BikeInsuranceRepository(
         bikeInsuranceApi = BikeInsuranceTest.ThrowingBikeApi(),
         appDataManager = testAppDataManager(),
         json = testJson,
         vehicleInfoSessionProvider = VehicleInfoSessionProvider()
     ) {
-        override suspend fun getVehicleInfo(registrationNumber: String): Resource<VehicleInfoDomain> = Resource.Success(vehicle)
+        override suspend fun getVehicleInfo(registrationNumber: String): Resource<VehicleInfoDomain> =
+            vehicle?.let { Resource.Success(it) } ?: Resource.Error("Session Expired")
         override suspend fun getModelList(forceRefresh: Boolean): Resource<List<VehicleModel>> = Resource.Error("down")
         override suspend fun getPreferredMakeModels(): Resource<List<VehicleModel>> = Resource.Error("down")
         override suspend fun getFuelVariants(modelId: String, makeName: String, ccMin: Int?, ccMax: Int?): Resource<FuelVariantCatalog> =
@@ -155,6 +156,28 @@ class BikeWebsiteParityTest {
 
         vm.onAction(BikeAction.OnPickQuoteVariant(CarVariantItem("3", "160", "PETROL", cubicCapacity = "160")))
         assertTrue(vm.uiState.value.showVariantConfirmDialog)
+    }
+
+    @Test
+    fun `after a failed lookup the agent can continue without a number`() {
+        val vm = BikeViewModel(Repo(vehicle = null), testAppDataManager())
+        vm.initForMode(BikeEntryMode.WITH_BIKE_NUMBER, "MH05FN6435")
+        dispatcher.scheduler.advanceUntilIdle()
+        assertTrue(vm.uiState.value.isVehicleLookupInProgress)
+        vm.onAction(BikeAction.OnContinueWithoutVehicleInfo)
+        dispatcher.scheduler.advanceUntilIdle()
+        // Coming back to the form must not look the number up again
+        vm.initForMode(BikeEntryMode.WITH_BIKE_NUMBER, "MH05FN6435")
+        dispatcher.scheduler.advanceUntilIdle()
+        assertFalse(vm.uiState.value.isVehicleLookupInProgress)
+        assertEquals(BikeEntryMode.WITHOUT_BIKE_NUMBER, vm.uiState.value.entryMode)
+    }
+
+    @Test
+    fun `summary shows the bike number, else the RTO`() {
+        val state = BikeUiState(selectedRtoItem = RtoItem(583, "MH05", "Kalyan"))
+        assertEquals("MH05", state.registrationOrRto)
+        assertEquals("MH-05-FN-6435", state.copy(registrationNumber = "MH-05-FN-6435").registrationOrRto)
     }
 
     @Test
