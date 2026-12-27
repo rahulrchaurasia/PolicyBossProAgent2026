@@ -75,6 +75,21 @@ fun withDocVersion(docUrl: String, version: Long): String = when {
     else -> "$docUrl?v=$version"
 }
 
+/**
+ * After the final submit the application is with the reviewers, so what they are checking can only be
+ * viewed and downloaded. As on the website, a rejected document is the exception.
+ */
+enum class PospDocsLock(val notice: PospNotice?) {
+    /** Not submitted yet: everything can change. */
+    NONE(null),
+    IN_REVIEW(PospNotice("Document verification is pending", "Your application is submitted. You can view your documents but not change them.", isError = false)),
+    VERIFIED(PospNotice("Document approval is pending", "Your documents are verified. You can view them but not change them.", isError = false)),
+    APPROVED(PospNotice("Your documents are approved", "You can view them but not change them.", isError = false)),
+
+    /** The server didn't tell. Never let a user remove a document that may be under review. */
+    UNKNOWN(PospNotice("This can't be changed right now", "We couldn't check your application. Go back to the list and try again.", isError = false)),
+}
+
 @Immutable
 data class PospDocListState(
     val items: List<PospDocListItem> = PospDocStep.entries.map { PospDocListItem(it) },
@@ -82,7 +97,21 @@ data class PospDocListState(
     val errorMessage: String? = null,
     /** About the step just sent, e.g. a photo that could not be verified. */
     val notice: PospNotice? = null,
+    val lock: PospDocsLock = PospDocsLock.NONE,
+    /** Something was rejected after the submit: once it is sent again, the application is submitted again. */
+    val needsSubmitAgain: Boolean = false,
 ) {
+    /** A rejected step, or one the server has nothing for, stays open. */
+    fun isViewOnly(step: PospDocStep): Boolean =
+        lock != PospDocsLock.NONE && items.any { it.step == step && it.status.isSubmitted }
+
+    /** Why [step] can only be viewed, or null when it can change. */
+    fun lockNotice(step: PospDocStep): PospNotice? = lock.notice.takeIf { isViewOnly(step) }
+
+    /** Submitted, and nothing left to do but wait for the reviewers. */
+    val isWaitingForReview: Boolean
+        get() = lock != PospDocsLock.NONE && lock != PospDocsLock.UNKNOWN && isAllSubmitted && !needsSubmitAgain
+
     /**
      * Where Start / Continue leads; null when all are done. An INVALID document is uploaded already,
      * so the steps with nothing accepted come first.

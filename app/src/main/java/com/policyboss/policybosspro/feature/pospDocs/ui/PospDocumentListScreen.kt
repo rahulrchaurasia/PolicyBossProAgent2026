@@ -1,5 +1,6 @@
 package com.policyboss.policybosspro.feature.pospDocs.ui
 
+import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsLock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -63,6 +64,7 @@ fun PospDocumentListScreen(
         subtitle = "Just a few quick uploads to get you verified",
         primaryText = when {
             hasError -> "Try again"
+            state.isWaitingForReview -> "Done"
             state.isStarted -> "Continue"
             else -> "Start with face verification"
         },
@@ -72,7 +74,8 @@ fun PospDocumentListScreen(
         onBackClick = { onAction(PospDocsAction.OnBackClick) },
         modifier = modifier,
         isLoading = state.isLoading,
-        belowCard = (state.errorMessage?.let { PospNotice("Couldn't load your documents", it) } ?: state.notice)
+        belowCard = (state.errorMessage?.let { PospNotice("Couldn't load your documents", it) } ?: state.notice
+            ?: state.lock.notice.takeIf { state.isWaitingForReview })
             ?.let { notice -> { PospNoticeBanner(notice) } }
     ) {
         state.items.forEachIndexed { index, item ->
@@ -218,4 +221,13 @@ private fun PospListLoadingPreview() {
 @Composable
 private fun PospListErrorPreview() {
     PolicyBossTheme { PospDocumentListScreen(PospDocListState(errorMessage = "Check your connection and try again."), {}) }
+}
+
+@Preview(name = "Submitted", widthDp = 375, heightDp = 1100)
+@Composable
+private fun PospListSubmittedPreview() {
+    PolicyBossTheme {
+        val items = PospDocStep.entries.map { PospDocListItem(it, PospDocStatus.VERIFICATION_PENDING) }
+        PospDocumentListScreen(PospDocListState(items, lock = PospDocsLock.IN_REVIEW), {})
+    }
 }

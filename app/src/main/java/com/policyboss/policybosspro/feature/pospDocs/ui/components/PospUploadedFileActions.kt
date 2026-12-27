@@ -37,7 +37,8 @@ import com.policyboss.policybosspro.ui.theme.labelMediumSemiBold
 fun PospUploadedFileActions(
     fileName: String,
     onDownload: () -> Unit,
-    onRemove: () -> Unit,
+    /** Null when the document can only be viewed and downloaded. */
+    onRemove: (() -> Unit)?,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     removeTitle: String = "Remove document",
@@ -60,7 +61,7 @@ fun PospUploadedFileActions(
                 enabled = enabled,
                 onClick = onDownload,
             )
-            DocAction(
+            if (onRemove != null) DocAction(
                 label = "Remove",
                 icon = Icons.Outlined.DeleteOutline,
                 tint = AppColors.ErrorRed,
@@ -70,7 +71,7 @@ fun PospUploadedFileActions(
         }
     }
 
-    if (confirmRemove) {
+    if (confirmRemove && onRemove != null) {
         PospConfirmDialog(
             title = removeTitle,
             message = removeMessage,

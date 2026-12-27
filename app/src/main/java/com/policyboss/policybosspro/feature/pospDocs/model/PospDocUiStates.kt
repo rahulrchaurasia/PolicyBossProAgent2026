@@ -231,6 +231,9 @@ data class PospOtherDetailsState(
     val isLoading: Boolean = false,
     val errors: PospErrors = emptyMap(),
     val notice: PospNotice? = null,
+    /** The GST certificate on the server, "" when none. */
+    val docUrl: String = "",
+    val previewUrl: String = "",
 ) {
     val needsGstDetails: Boolean get() = isGstAsked && isGstRegistered == true
 

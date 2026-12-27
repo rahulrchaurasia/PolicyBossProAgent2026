@@ -1,5 +1,6 @@
 package com.policyboss.policybosspro.feature.pospDocs.ui
 
+import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsLock
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,6 +51,7 @@ fun PospPanScreen(
     state: PospPanState,
     onAction: (PospDocsAction) -> Unit,
     modifier: Modifier = Modifier,
+    lockNotice: PospNotice? = null,
 ) {
     val step = PospDocStep.PAN
     val isVerified = state.stage == PospVerifyStage.VERIFIED && !state.isSaved
@@ -80,6 +82,7 @@ fun PospPanScreen(
         isPrimaryEnabled = state.fileUri != null || state.isSaved,
         isLoading = state.isLoading,
         docUrl = state.previewUrl,
+        lockNotice = lockNotice,
         isLocked = state.isSaved,
         onDownloadDoc = { onAction(PospDocsAction.OnDownloadDocClick) },
         onRemoveDoc = { onAction(PospDocsAction.OnRemoveDocClick) },
@@ -270,5 +273,13 @@ private fun PospPanDuplicatePreview() {
     PolicyBossTheme { 
         val errors = mapOf(PospField.PAN_NUMBER to PospDocsMessages.PAN_ALREADY_REGISTERED)
         PospPanScreen(previewRead.copy(showManualEntry = true, manualTitle = PospDocsMessages.PAN_NOT_READ.title, errors = errors), {})
+    }
+}
+
+@Preview(name = "View only", widthDp = 375, heightDp = 1000)
+@Composable
+private fun PospPanViewOnlyPreview() {
+    PolicyBossTheme {
+        PospPanScreen(PospPanState(pan = "ABCPX1234Z", docUrl = "https://example.com/preview.jpg", previewUrl = "https://example.com/preview.jpg", isSaved = true), {}, lockNotice = PospDocsLock.IN_REVIEW.notice)
     }
 }

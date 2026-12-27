@@ -222,6 +222,7 @@ fun PospYesNoField(
     onSelected: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     error: String? = null,
+    enabled: Boolean = true,
 ) {
     Column(modifier = modifier) {
         FormLabel(label)
@@ -236,6 +237,7 @@ fun PospYesNoField(
                     selected = value == option,
                     label = text,
                     onClick = { onSelected(option) },
+                    enabled = enabled,
                     modifier = Modifier.heightIn(min = 48.dp)
                 )
             }

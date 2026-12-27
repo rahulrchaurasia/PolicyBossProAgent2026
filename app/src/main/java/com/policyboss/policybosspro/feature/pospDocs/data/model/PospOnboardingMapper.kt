@@ -1,6 +1,8 @@
 package com.policyboss.policybosspro.feature.pospDocs.data.model
 
+import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsLock
 import com.policyboss.policybosspro.core.network.NetworkConstants
+import com.policyboss.policybosspro.feature.pospDocs.model.PospNomineeRelation
 import com.policyboss.policybosspro.feature.pospDocs.model.PospAddressProof
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStatus
 import com.policyboss.policybosspro.feature.pospDocs.model.PospMaritalStatus
@@ -155,6 +157,28 @@ object PospOnboardingMapper {
                 PospAddressProof.entries.firstOrNull { it.code.toString() == type || it.apiName == type }
             },
             hasAppointmentLetter = user.text("Is_Appointment_Letter_Generated") == "Yes",
+            nominee = savedNominee(user),
+            lock = when {
+                user.text("Is_Doc_Approved") == "Yes" -> PospDocsLock.APPROVED
+                user.text("Is_Doc_Verified") == "Yes" -> PospDocsLock.VERIFIED
+                // Despite its name, "Yes" only after the final submit, not after the uploads
+                user.text("Is_Document_Uploaded") == "Yes" -> PospDocsLock.IN_REVIEW
+                else -> PospDocsLock.NONE
+            },
+            isDocumentRejected = user.text("Is_Document_Rejected") == "Yes",
+        )
+    }
+
+    /** Sent as one `Nominee_Name`; the server returns it in parts, which the website joins again. */
+    private fun savedNominee(user: JsonElement): PospSavedNominee? {
+        val relation = PospNomineeRelation.entries
+            .firstOrNull { it.label.equals(user.text("Nominee_Relationship"), ignoreCase = true) } ?: return null
+        if (relation == PospNomineeRelation.SELF) return PospSavedNominee(relation)
+        return PospSavedNominee(
+            relation = relation,
+            name = listOf("Nominee_First_Name", "Nominee_Middle_Name", "Nominee_Last_Name")
+                .map { user.known(it) }.filter { it.isNotEmpty() }.joinToString(" "),
+            dob = toUiDate(user.text("Nominee_DOB_On_Pan")),
         )
     }
 

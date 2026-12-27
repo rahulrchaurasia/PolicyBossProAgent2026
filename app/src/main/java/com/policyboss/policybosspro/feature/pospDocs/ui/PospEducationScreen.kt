@@ -1,5 +1,7 @@
 package com.policyboss.policybosspro.feature.pospDocs.ui
 
+import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsLock
+import com.policyboss.policybosspro.feature.pospDocs.model.PospNotice
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
@@ -22,6 +24,7 @@ fun PospEducationScreen(
     state: PospEducationState,
     onAction: (PospDocsAction) -> Unit,
     modifier: Modifier = Modifier,
+    lockNotice: PospNotice? = null,
 ) {
     val step = PospDocStep.EDUCATION
     PospSingleDocumentUploadScreen(
@@ -44,6 +47,7 @@ fun PospEducationScreen(
         notice = state.notice,
         isLoading = state.isLoading,
         docUrl = state.previewUrl,
+        lockNotice = lockNotice,
         isLocked = state.isSaved,
         note = "POSP must be at least 10th pass.",
         onDownloadDoc = { onAction(PospDocsAction.OnDownloadDocClick) },
@@ -100,5 +104,13 @@ private fun PospEducationSavedPreview() {
 private fun PospEducationErrorPreview() {
     PolicyBossTheme { 
         PospEducationState().let { PospEducationScreen(it.copy(errors = PospDocValidator.education(it)), {}) }
+    }
+}
+
+@Preview(name = "View only", widthDp = 375, heightDp = 1000)
+@Composable
+private fun PospEducationViewOnlyPreview() {
+    PolicyBossTheme {
+        PospEducationScreen(PospEducationState(qualification = PospQualification.TENTH, docUrl = "https://example.com/preview.jpg", previewUrl = "https://example.com/preview.jpg", isSaved = true), {}, lockNotice = PospDocsLock.IN_REVIEW.notice)
     }
 }

@@ -1,5 +1,6 @@
 package com.policyboss.policybosspro.feature.pospDocs.ui
 
+import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsLock
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +27,7 @@ fun PospSelfPhotoScreen(
     state: PospSelfPhotoState,
     onAction: (PospDocsAction) -> Unit,
     modifier: Modifier = Modifier,
+    lockNotice: PospNotice? = null,
 ) {
     val step = PospDocStep.SELF_PHOTO
     val pickPhoto = { onAction(PospDocsAction.OnPickFileClick(PospField.PHOTO)) }
@@ -60,6 +62,7 @@ fun PospSelfPhotoScreen(
         notice = state.notice,
         isLoading = state.isLoading,
         docUrl = state.previewUrl,
+        lockNotice = lockNotice,
         onDownloadDoc = { onAction(PospDocsAction.OnDownloadDocClick) },
         onRemoveDoc = { onAction(PospDocsAction.OnRemoveDocClick) },
     ) {
@@ -108,5 +111,13 @@ private fun PospSelfPhotoErrorPreview() {
             ),
             {}
         )
+    }
+}
+
+@Preview(name = "View only", widthDp = 375, heightDp = 1000)
+@Composable
+private fun PospSelfPhotoViewOnlyPreview() {
+    PolicyBossTheme {
+        PospSelfPhotoScreen(PospSelfPhotoState(docUrl = "https://example.com/preview.jpg", previewUrl = "https://example.com/preview.jpg"), {}, lockNotice = PospDocsLock.IN_REVIEW.notice)
     }
 }

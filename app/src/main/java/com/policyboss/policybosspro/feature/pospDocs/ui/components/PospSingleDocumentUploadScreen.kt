@@ -47,6 +47,8 @@ fun PospSingleDocumentUploadScreen(
     docUrl: String = "",
     /** The saved document can't be replaced or edited until it is removed. */
     isLocked: Boolean = false,
+    /** Set after the final submit: why this can only be viewed and downloaded. */
+    lockNotice: PospNotice? = null,
     /** A requirement that always stays on screen. */
     note: String? = null,
     onDownloadDoc: () -> Unit = {},
@@ -57,14 +59,14 @@ fun PospSingleDocumentUploadScreen(
         title = title,
         subtitle = subtitle,
         stepLabel = stepLabel,
-        primaryText = primaryText,
+        primaryText = if (lockNotice != null) VIEW_ONLY_BUTTON else primaryText,
         onPrimaryClick = onPrimaryClick,
         onBackClick = onBackClick,
         modifier = modifier,
-        isPrimaryEnabled = isPrimaryEnabled,
+        isPrimaryEnabled = isPrimaryEnabled || lockNotice != null,
         isLoading = isLoading,
-        onPreviousClick = onPreviousClick,
-        belowCard = notice?.let { { PospNoticeBanner(it) } }
+        onPreviousClick = onPreviousClick.takeIf { lockNotice == null },
+        belowCard = (lockNotice ?: notice)?.let { { PospNoticeBanner(it) } }
     ) {
         if (note != null) {
             Text(
@@ -86,7 +88,7 @@ fun PospSingleDocumentUploadScreen(
             isPortrait = isPortrait,
             error = fileError,
             existingDocUrl = docUrl,
-            isLocked = isLocked,
+            isLocked = isLocked || lockNotice != null,
         )
         // Show Download / Remove only for the document already on the server, not a just-picked file.
         if (docUrl.isNotBlank() && fileUri == null) {
@@ -94,10 +96,10 @@ fun PospSingleDocumentUploadScreen(
             PospUploadedFileActions(
                 fileName = title,
                 onDownload = onDownloadDoc,
-                onRemove = onRemoveDoc,
+                onRemove = onRemoveDoc.takeIf { lockNotice == null },
                 enabled = !isLoading,
             )
-            if (isLocked) {
+            if (isLocked && lockNotice == null) {
                 Text(
                     text = "To change this, remove it first.",
                     style = MaterialTheme.typography.bodyMediumNormal,

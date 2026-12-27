@@ -1,5 +1,8 @@
 package com.policyboss.policybosspro.feature.pospDocs.ui
 
+import com.policyboss.policybosspro.feature.pospDocs.ui.components.VIEW_ONLY_BUTTON
+import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsLock
+import com.policyboss.policybosspro.feature.pospDocs.model.PospNotice
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,23 +37,24 @@ fun PospAddressScreen(
     state: PospAddressState,
     onAction: (PospDocsAction) -> Unit,
     modifier: Modifier = Modifier,
+    lockNotice: PospNotice? = null,
 ) {
     val step = PospDocStep.ADDRESS
     PospStepScaffold(
         stepLabel = step.label,
         title = step.title,
         subtitle = step.subtitle,
-        primaryText = if (state.isSaved) "Continue" else "Submit",
+        primaryText = if (lockNotice != null) VIEW_ONLY_BUTTON else if (state.isSaved) "Continue" else "Submit",
         onPrimaryClick = { onAction(PospDocsAction.OnPrimaryClick) },
         onBackClick = { onAction(PospDocsAction.OnBackClick) },
-        onPreviousClick = { onAction(PospDocsAction.OnPreviousClick) },
+        onPreviousClick = { onAction(PospDocsAction.OnPreviousClick) }.takeIf { lockNotice == null },
         modifier = modifier,
         isPrimaryEnabled = state.isSaved || state.hasRequiredFiles,
         isLoading = state.isLoading,
-        belowCard = state.notice?.let { { PospNoticeBanner(it) } }
+        belowCard = (lockNotice ?: state.notice)?.let { { PospNoticeBanner(it) } }
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            AddressProofSection(state, onAction)
+            AddressProofSection(state, onAction, isViewOnly = lockNotice != null)
             AddressLine("Address line 1", PospField.ADDRESS_1, state.line1, state, onAction)
             AddressLine("Address line 2 (optional)", PospField.ADDRESS_2, state.line2, state, onAction)
             AddressLine("Address line 3 (optional)", PospField.ADDRESS_3, state.line3, state, onAction)
@@ -78,7 +82,7 @@ fun PospAddressScreen(
 }
 
 @Composable
-private fun AddressProofSection(state: PospAddressState, onAction: (PospDocsAction) -> Unit) {
+private fun AddressProofSection(state: PospAddressState, onAction: (PospDocsAction) -> Unit, isViewOnly: Boolean) {
     PospDropdown(
         label = "Address proof",
         options = PospAddressProof.entries,
@@ -92,7 +96,7 @@ private fun AddressProofSection(state: PospAddressState, onAction: (PospDocsActi
         optionSupportingText = { it.note },
     )
     if (state.isSaved) {
-        SavedAddressProof(state, onAction)
+        SavedAddressProof(state, onAction, isViewOnly)
         return
     }
     val proof = state.proof ?: return
@@ -137,7 +141,7 @@ private fun AddressProofSection(state: PospAddressState, onAction: (PospDocsActi
 
 /** The proof on the server. It can't be replaced until it is removed. */
 @Composable
-private fun SavedAddressProof(state: PospAddressState, onAction: (PospDocsAction) -> Unit) {
+private fun SavedAddressProof(state: PospAddressState, onAction: (PospDocsAction) -> Unit, isViewOnly: Boolean) {
     val title = state.proof?.label ?: "Address proof"
     if (state.backPreviewUrl.isNotBlank()) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -159,13 +163,13 @@ private fun SavedAddressProof(state: PospAddressState, onAction: (PospDocsAction
     PospUploadedFileActions(
         fileName = title,
         onDownload = { onAction(PospDocsAction.OnDownloadDocClick) },
-        onRemove = { onAction(PospDocsAction.OnRemoveDocClick) },
+        onRemove = { onAction(PospDocsAction.OnRemoveDocClick) }.takeIf { !isViewOnly },
         enabled = !state.isLoading,
         removeTitle = "Remove address proof",
         removeMessage = "Only the proof will be removed. Your address will stay. " +
             "You'll need to upload a proof again before you can submit.",
     )
-    Text(
+    if (!isViewOnly) Text(
         text = "To change this, remove it first.",
         style = MaterialTheme.typography.bodyMediumNormal,
         color = AppColors.TextSecondary
@@ -284,5 +288,20 @@ private fun PospAddressErrorPreview() {
         PospAddressState(proof = PospAddressProof.VOTER_ID, pincode = "012345").let {
             PospAddressScreen(it.copy(errors = PospDocValidator.address(it)), {})
         }
+    }
+}
+
+@Preview(name = "View only", widthDp = 375, heightDp = 1200)
+@Composable
+private fun PospAddressViewOnlyPreview() {
+    PolicyBossTheme {
+        PospAddressScreen(
+            PospAddressState(
+                proof = PospAddressProof.UTILITY_BILL, line1 = "1 SAMPLE STREET", pincode = "400001",
+                city = "MUMBAI", state = "MAHARASHTRA", docUrl = "https://example.com/preview.jpg", previewUrl = "https://example.com/preview.jpg", isSaved = true
+            ),
+            {},
+            lockNotice = PospDocsLock.IN_REVIEW.notice
+        )
     }
 }

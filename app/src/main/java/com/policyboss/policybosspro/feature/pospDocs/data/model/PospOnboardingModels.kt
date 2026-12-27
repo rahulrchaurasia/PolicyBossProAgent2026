@@ -1,5 +1,6 @@
 package com.policyboss.policybosspro.feature.pospDocs.data.model
 
+import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsLock
 import com.policyboss.policybosspro.core.network.AppError
 import com.policyboss.policybosspro.feature.pospDocs.model.PospAddressProof
 import com.policyboss.policybosspro.feature.pospDocs.model.PospMaritalStatus
@@ -185,10 +186,19 @@ class PospSavedDetails(
     val city: String = "",
     val state: String = "",
     val addressProof: PospAddressProof? = null,
+    /** Null when there is none, or its relation is not one the app offers. */
+    val nominee: PospSavedNominee? = null,
+    /** How far the submitted application is; NONE before the final submit. */
+    val lock: PospDocsLock = PospDocsLock.NONE,
+    /** A reviewer turned something down, so the application has to be submitted again. */
+    val isDocumentRejected: Boolean = false,
 ) {
     /** Steps 6 and 7 reached the server. */
     val isComplete: Boolean get() = hasNominee && maritalStatus != null && hasSalesExperience != null
 }
+
+/** For [PospNomineeRelation.SELF] the name and date are "". [dob] is dd/MM/yyyy. */
+data class PospSavedNominee(val relation: PospNomineeRelation, val name: String = "", val dob: String = "")
 
 class PospSavedBank(
     val accountNumber: String = "",

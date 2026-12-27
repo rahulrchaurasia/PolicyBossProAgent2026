@@ -36,6 +36,9 @@ import com.policyboss.policybosspro.ui.theme.labelMediumSemiBold
 
 private val CardOverlap = 100.dp
 
+/** The button of a step that can only be viewed: it leads back to the list. */
+const val VIEW_ONLY_BUTTON = "Back to documents"
+
 /**
  * The layout shared by every POSP document step: blue header, a white card over its curved edge,
  * a light page, and the buttons fixed at the bottom.

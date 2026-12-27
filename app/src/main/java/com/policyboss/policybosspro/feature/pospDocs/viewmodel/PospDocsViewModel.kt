@@ -1,5 +1,7 @@
 package com.policyboss.policybosspro.feature.pospDocs.viewmodel
 
+import com.policyboss.policybosspro.core.repository.posp.PospDocSteps
+import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsLock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.policyboss.policybosspro.core.datastore.AppDataManager
@@ -19,6 +21,7 @@ import com.policyboss.policybosspro.feature.pospDocs.data.model.PospRejection
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospResult
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospSavedBank
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospSavedDetails
+import com.policyboss.policybosspro.feature.pospDocs.data.model.PospSavedNominee
 import com.policyboss.policybosspro.feature.pospDocs.model.PospQualification
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospVerifiedByApi
 import com.policyboss.policybosspro.feature.pospDocs.model.PospBankState
@@ -27,6 +30,7 @@ import com.policyboss.policybosspro.feature.pospDocs.data.model.PospProfileDetai
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospCity
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospAddressDetails
 import com.policyboss.policybosspro.feature.pospDocs.model.PospOtherDetailsState
+import com.policyboss.policybosspro.feature.pospDocs.model.PospNomineeRelation
 import com.policyboss.policybosspro.feature.pospDocs.model.PospNomineeState
 import com.policyboss.policybosspro.feature.pospDocs.model.PospAddressState
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocListItem
@@ -126,13 +130,10 @@ class PospDocsViewModel @Inject constructor(
     private var sentPan: String? = null
     private var sentBank: PospSavedBank? = null
     private var sentAddress: PospAddressDetails? = null
+    private var sentNominee: PospSavedNominee? = null
 
-    /**
-     * Once the whole documentation is finalised (verified/approved on the server), a submitted
-     * document can no longer be viewed, downloaded or removed from its step.
-     * TODO(KYC): set from the server's overall approval flag once that call lands; false means editable.
-     */
-    private val isLocked = false
+    /** The final submit just went through; the saved details may still say otherwise. */
+    private var isSubmittedNow = false
 
     /** The one submit in progress; going back cancels it. */
     private var submitJob: Job? = null
@@ -188,17 +189,32 @@ class PospDocsViewModel @Inject constructor(
             val version = ++docVersion
             _list.update { state ->
                 if (result is PospResult.Success) state.copy(isLoading = false, items = result.data.items.map { it.withFreshPreview(version) })
+                    .withLock(result.data)
                 else state.copy(isLoading = false, errorMessage = PospDocsMessages.notice(result).message)
             }
         }
+    }
+
+    private fun PospDocListState.withLock(steps: PospDocSteps): PospDocListState {
+        // Turned down since: from here on the server's own answer counts
+        if (items.any { it.status == PospDocStatus.REJECTED } || steps.isKycRejected) isSubmittedNow = false
+        // A failed check doesn't undo what the server said before
+        val known = if (steps.lock == PospDocsLock.UNKNOWN && lock != PospDocsLock.NONE) lock else steps.lock
+        return copy(
+            lock = if (isSubmittedNow && known in NOT_KNOWN_AS_SUBMITTED) PospDocsLock.IN_REVIEW else known,
+            needsSubmitAgain = !isSubmittedNow && (steps.isKycRejected || steps.saved?.isDocumentRejected ?: needsSubmitAgain),
+        )
     }
 
     fun onListAction(action: PospDocsAction) {
         when (action) {
             PospDocsAction.OnBackClick -> send(PospDocsEvent.Close)
             PospDocsAction.OnRetryClick -> loadStatuses()
-            PospDocsAction.OnPrimaryClick -> if (_list.value.isAllSubmitted) send(PospDocsEvent.OpenUploaded)
-            else _list.value.nextStep?.let(::openStep)
+            PospDocsAction.OnPrimaryClick -> when {
+                _list.value.isWaitingForReview -> send(PospDocsEvent.Close)
+                _list.value.isAllSubmitted -> send(PospDocsEvent.OpenUploaded)
+                else -> _list.value.nextStep?.let(::openStep)
+            }
             is PospDocsAction.OnStepClick -> openStep(action.step)
             else -> Unit
         }
@@ -207,9 +223,11 @@ class PospDocsViewModel @Inject constructor(
     private fun openStep(step: PospDocStep) {
         _list.update { it.copy(notice = null) }
         when {
-            // Once the whole set is finalised the documents lock; until then a done step reopens
-            // so the user can view, download or remove it (see manage mode on the step screen).
-            isDone(step) && isLocked -> send(PospDocsEvent.ShowMessage(PospDocsMessages.ALREADY_SUBMITTED))
+            // Only looked at: nothing has to be filled in first
+            isViewOnly(step) -> {
+                prepare(step)
+                send(PospDocsEvent.OpenStep(step))
+            }
             // Both are saved together, so the nominee has to be filled in first
             step == PospDocStep.OTHER_DETAILS && !isNomineeReady() -> {
                 send(PospDocsEvent.ShowMessage(PospDocsMessages.NOMINEE_FIRST))
@@ -234,17 +252,22 @@ class PospDocsViewModel @Inject constructor(
         val item = _list.value.items.first { it.step == step }
         val notice = item.takeIf { it.status == PospDocStatus.REJECTED }?.let { PospDocsMessages.sendAgain(it.remark) }
         when (step) {
-            PospDocStep.SELF_PHOTO -> _photo.update { it.copy(notice = notice, docUrl = item.docUrl, previewUrl = item.previewUrl) }
+            PospDocStep.SELF_PHOTO -> _photo.update {
+                if (isViewOnly(step)) it.photoUri?.let(files::deleteIfCameraPhoto)
+                (if (isViewOnly(step)) PospSelfPhotoState() else it).copy(notice = notice, docUrl = item.docUrl, previewUrl = item.previewUrl)
+            }
             PospDocStep.EDUCATION -> prepareEducation(item, notice)
             PospDocStep.PAN -> preparePan(item, notice)
             PospDocStep.ADDRESS -> prepareAddress(item, notice)
             PospDocStep.BANK -> prepareBank(item, notice)
-            PospDocStep.NOMINEE -> Unit
+            PospDocStep.NOMINEE -> prepareNominee()
             PospDocStep.OTHER_DETAILS -> _other.update { state ->
                 val details = saved
-                val next = state.copy(notice = notice)
+                val next = (if (isViewOnly(step)) PospOtherDetailsState(isGstAsked = state.isGstAsked) else state)
+                    .copy(notice = notice, docUrl = item.docUrl, previewUrl = item.previewUrl)
                 // Only an untouched form is filled in
-                if (details == null || state.maritalStatus != null || state.hasSalesExperience != null || state.isGstRegistered != null) next
+                if (details == null) next
+                else if (!isViewOnly(step) && (state.maritalStatus != null || state.hasSalesExperience != null || state.isGstRegistered != null)) next
                 else next.copy(
                     maritalStatus = details.maritalStatus,
                     hasSalesExperience = details.hasSalesExperience,
@@ -257,14 +280,15 @@ class PospDocsViewModel @Inject constructor(
 
     /** Accepted or waiting for a person. Rejected and invalid ones stay open, to be sent again. */
     private val PospDocListItem.isSaved: Boolean
-        get() = docUrl.isNotBlank() && (status == PospDocStatus.VERIFIED || status == PospDocStatus.VERIFICATION_PENDING)
+        get() = docUrl.isNotBlank() &&
+            (status == PospDocStatus.VERIFIED || status == PospDocStatus.VERIFICATION_PENDING || isViewOnly(step))
 
     // A saved step shows what the server has; an unsent file picked earlier is dropped.
 
     private fun prepareEducation(item: PospDocListItem, notice: PospNotice?) {
         val qualification = sentQualification ?: saved?.qualification
         // The server has the file but not the qualification, and takes it only together with a file
-        val isSaved = item.isSaved && (qualification != null || saved == null)
+        val isSaved = item.isSaved && (qualification != null || saved == null || isViewOnly(item.step))
         _education.update { old ->
             if (isSaved) old.fileUri?.let(files::deleteIfCameraPhoto)
             val base = if (isSaved || old.isSaved) PospEducationState() else old
@@ -331,6 +355,22 @@ class PospDocsViewModel @Inject constructor(
         )
     }
 
+    /** Only an untouched form is filled in, so edits stay while moving between the steps. */
+    private fun prepareNominee() = _nominee.update { state ->
+        val nominee = savedNominee
+        if (nominee == null || (state.relation != null && !isViewOnly(PospDocStep.NOMINEE))) state
+        else PospNomineeState(relation = nominee.relation, name = nominee.name, dob = nominee.dob, userDob = userDob)
+    }
+
+    private fun isViewOnly(step: PospDocStep) = _list.value.isViewOnly(step)
+
+    /** True when [step] can only be viewed: then only leaving it and downloading go through. */
+    private fun isBlocked(step: PospDocStep, action: PospDocsAction): Boolean {
+        if (!isViewOnly(step) || action == PospDocsAction.OnBackClick || action == PospDocsAction.OnDownloadDocClick) return false
+        if (action == PospDocsAction.OnPrimaryClick) send(PospDocsEvent.OpenList)
+        return true
+    }
+
     private fun isDone(step: PospDocStep) = _list.value.items.any { it.step == step && it.status.isDone }
 
     /** The step before, or the list when that one is already sent. */
@@ -355,6 +395,7 @@ class PospDocsViewModel @Inject constructor(
         val next = list.items.firstOrNull { it.step > step && !it.status.isSubmitted }?.step
         when {
             notice != null || !hasStatuses || wasRejected -> send(PospDocsEvent.OpenList)
+            list.isWaitingForReview -> send(PospDocsEvent.OpenList)
             list.isAllSubmitted -> send(PospDocsEvent.OpenUploaded)
             next != null -> openStep(next)
             else -> send(PospDocsEvent.OpenList)
@@ -443,12 +484,13 @@ class PospDocsViewModel @Inject constructor(
     // ---- 1 self photo ------------------------------------------------------------------------
 
     fun onPhotoPicked(uri: String) {
-        if (isSubmitting()) return
+        if (isSubmitting() || isViewOnly(PospDocStep.SELF_PHOTO)) return
         _photo.value.photoUri?.takeIf { it != uri }?.let(files::deleteIfCameraPhoto)
         _photo.value = PospSelfPhotoState(photoUri = uri)
     }
 
     fun onPhotoAction(action: PospDocsAction) {
+        if (isBlocked(PospDocStep.SELF_PHOTO, action)) return
         when (action) {
             PospDocsAction.OnBackClick -> leaveStep { _photo.update { it.copy(isLoading = false) } }
             PospDocsAction.OnPrimaryClick -> submitPhoto()
@@ -500,12 +542,13 @@ class PospDocsViewModel @Inject constructor(
     // ---- 2 education -------------------------------------------------------------------------
 
     fun onEducationFilePicked(uri: String) {
-        if (isSubmitting() || _education.value.isSaved) return
+        if (isSubmitting() || isViewOnly(PospDocStep.EDUCATION) || _education.value.isSaved) return
         _education.value.fileUri?.takeIf { it != uri }?.let(files::deleteIfCameraPhoto)
         _education.update { it.copy(fileUri = uri, errors = it.errors - PospField.EDUCATION_FILE, notice = null) }
     }
 
     fun onEducationAction(action: PospDocsAction) {
+        if (isBlocked(PospDocStep.EDUCATION, action)) return
         when (action) {
             PospDocsAction.OnBackClick -> leaveStep { _education.update { it.copy(isLoading = false) } }
             PospDocsAction.OnPreviousClick -> {
@@ -576,6 +619,7 @@ class PospDocsViewModel @Inject constructor(
     }
 
     fun onPanAction(action: PospDocsAction) {
+        if (isBlocked(PospDocStep.PAN, action)) return
         when (action) {
             PospDocsAction.OnBackClick -> leaveStep { _pan.update { it.copy(isLoading = false) } }
             PospDocsAction.OnPreviousClick -> {
@@ -840,6 +884,7 @@ class PospDocsViewModel @Inject constructor(
     }
 
     fun onAddressAction(action: PospDocsAction) {
+        if (isBlocked(PospDocStep.ADDRESS, action)) return
         when (action) {
             PospDocsAction.OnBackClick -> leaveStep { _address.update { it.copy(isLoading = false) } }
             PospDocsAction.OnPreviousClick -> {
@@ -976,6 +1021,7 @@ class PospDocsViewModel @Inject constructor(
     }
 
     fun onBankAction(action: PospDocsAction) {
+        if (isBlocked(PospDocStep.BANK, action)) return
         when (action) {
             PospDocsAction.OnBackClick -> leaveStep { _bank.update { it.copy(isLoading = false) } }
             PospDocsAction.OnPreviousClick -> {
@@ -1113,11 +1159,12 @@ class PospDocsViewModel @Inject constructor(
     // ---- 6 nominee: kept here until step 7 saves both ----------------------------------------------
 
     fun onNomineeAction(action: PospDocsAction) {
+        if (isBlocked(PospDocStep.NOMINEE, action)) return
         when (action) {
             PospDocsAction.OnBackClick -> send(PospDocsEvent.OpenList)
             PospDocsAction.OnPreviousClick -> openPrevious(PospDocStep.NOMINEE)
             PospDocsAction.OnPrimaryClick -> {
-                val errors = PospDocValidator.nominee(_nominee.value, userDob)
+                val errors = if (isNomineeUnchanged()) emptyMap() else PospDocValidator.nominee(_nominee.value, userDob)
                 _nominee.update { it.copy(errors = errors) }
                 if (errors.isEmpty()) openStep(PospDocStep.OTHER_DETAILS)
             }
@@ -1139,19 +1186,31 @@ class PospDocsViewModel @Inject constructor(
     }
 
     /** Filled in now, or on the server already (then only other details are sent again). */
-    private fun isNomineeReady() = isDone(PospDocStep.NOMINEE) || isNomineeFilled()
+    private fun isNomineeReady() = when {
+        _nominee.value.relation == null -> isDone(PospDocStep.NOMINEE)
+        else -> isNomineeUnchanged() || PospDocValidator.nominee(_nominee.value, userDob).isEmpty()
+    }
 
-    private fun isNomineeFilled() = PospDocValidator.nominee(_nominee.value, userDob).isEmpty()
+    private val savedNominee: PospSavedNominee? get() = sentNominee ?: saved?.nominee
+
+    /** On the server just as it is here. One saved without its name or date still has to be completed. */
+    private fun isNomineeUnchanged(): Boolean {
+        val state = _nominee.value
+        val nominee = savedNominee ?: return false
+        val isComplete = nominee.relation == PospNomineeRelation.SELF || (nominee.name.isNotEmpty() && nominee.dob.isNotEmpty())
+        return isComplete && nominee == PospSavedNominee(state.relation ?: return false, state.name.trim(), state.dob)
+    }
 
     // ---- 7 other details, and the final save -----------------------------------------------------
 
     fun onGstFilePicked(uri: String) {
-        if (isSubmitting()) return
+        if (isSubmitting() || isViewOnly(PospDocStep.OTHER_DETAILS)) return
         _other.value.gstFileUri?.takeIf { it != uri }?.let(files::deleteIfCameraPhoto)
         _other.update { it.copy(gstFileUri = uri, errors = it.errors - PospField.GST_FILE, notice = null) }
     }
 
     fun onOtherDetailsAction(action: PospDocsAction) {
+        if (isBlocked(PospDocStep.OTHER_DETAILS, action)) return
         when (action) {
             PospDocsAction.OnBackClick -> leaveStep { _other.update { it.copy(isLoading = false) } }
             PospDocsAction.OnPreviousClick -> {
@@ -1159,6 +1218,7 @@ class PospDocsViewModel @Inject constructor(
                 openPrevious(PospDocStep.OTHER_DETAILS)
             }
             PospDocsAction.OnPrimaryClick -> submitOtherDetails()
+            PospDocsAction.OnDownloadDocClick -> downloadDoc(PospDocStep.OTHER_DETAILS, _other.value.docUrl)
             else -> if (!isSubmitting()) editOtherDetails(action)
         }
     }
@@ -1186,7 +1246,7 @@ class PospDocsViewModel @Inject constructor(
         val state = _other.value
         val errors = PospDocValidator.otherDetails(state)
         val nominee = _nominee.value
-        val relation = nominee.relation
+        val relation = nominee.relation.takeUnless { isNomineeUnchanged() }
         val maritalStatus = state.maritalStatus
         val hasSalesExperience = state.hasSalesExperience
         if (errors.isNotEmpty() || maritalStatus == null || hasSalesExperience == null) {
@@ -1214,6 +1274,7 @@ class PospDocsViewModel @Inject constructor(
             }
             gstFile?.let(files::deleteIfCameraPhoto)
             uploadedGst = null
+            if (relation != null) sentNominee = PospSavedNominee(relation, nominee.name.trim(), nominee.dob)
             _nominee.value = PospNomineeState()
             _other.update { PospOtherDetailsState(isGstAsked = it.isGstAsked) }
             // Keeps both steps done after a restart, even if the server doesn't send them back
@@ -1341,6 +1402,8 @@ class PospDocsViewModel @Inject constructor(
         when (val result = repository.submitRegistration(otp)) {
             is PospResult.Success -> {
                 finalResendTimerJob?.cancel()
+                isSubmittedNow = true
+                _list.update { it.copy(lock = PospDocsLock.IN_REVIEW, needsSubmitAgain = false) }
                 _finalSubmit.update { it.copy(isLoading = false, phase = PospFinalPhase.DONE, otp = "", otpError = null, notice = null) }
             }
             else -> _finalSubmit.update { it.copy(isLoading = false, otpError = PospDocsMessages.notice(result).message) }
@@ -1536,6 +1599,7 @@ class PospDocsViewModel @Inject constructor(
     }
 
     private companion object {
+        private val NOT_KNOWN_AS_SUBMITTED = setOf(PospDocsLock.NONE, PospDocsLock.UNKNOWN)
         val NETWORK_ERRORS = setOf(ErrorKind.NO_INTERNET, ErrorKind.TIMEOUT)
         const val OTP_LENGTH = 4
         const val PINCODE_LENGTH = 6

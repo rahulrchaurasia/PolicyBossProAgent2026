@@ -497,11 +497,12 @@ class PospDocsViewModelTest {
     private fun saved(
         nominee: Boolean = true, partner: Boolean = false, dob: String = "", pincode: String = "",
         marital: PospMaritalStatus? = PospMaritalStatus.MARRIED, qualification: PospQualification? = PospQualification.TENTH,
-        proof: PospAddressProof = PospAddressProof.UTILITY_BILL,
+        proof: PospAddressProof = PospAddressProof.UTILITY_BILL, savedNominee: PospSavedNominee? = null,
+        lock: PospDocsLock = PospDocsLock.NONE, isDocumentRejected: Boolean = false,
     ) = PospSavedDetails(
         dob, nominee, marital, true, true, "27ABCPX1234Z1Z5", partner, "1 OLD STREET", "", "", pincode,
         qualification, "ABCPX1234Z", PospSavedBank("12345", "ABCD0123456", "Saved Bank", "Saved Branch"),
-        city = "MUMBAI", state = "MAHARASHTRA", addressProof = proof,
+        city = "MUMBAI", state = "MAHARASHTRA", addressProof = proof, nominee = savedNominee, lock = lock, isDocumentRejected = isDocumentRejected,
     )
 
     private fun rejected(type: String, remark: String) =
@@ -579,6 +580,127 @@ class PospDocsViewModelTest {
         assertEquals(listOf("log GST_CERTIFICATE NA", "upload GST_CERTIFICATE", "saveProfile"), repository.calls)
         assertNull(repository.lastProfile!!.nomineeRelation)
         assertEquals(PospDocsEvent.OpenList, events.last())
+    }
+
+    private val mother = PospSavedNominee(PospNomineeRelation.MOTHER, "Asha Test", "05/06/1960")
+    private fun TestScope.openNominee(vm: PospDocsViewModel, nominee: PospSavedNominee = mother) {
+        repository.saved = PospResult.Success(saved(savedNominee = nominee)); repository.statuses = PospResult.Success(allSent)
+        vm.loadStatuses(); runCurrent(); repository.calls.clear()
+        vm.onListAction(PospDocsAction.OnStepClick(PospDocStep.NOMINEE)); runCurrent()
+    }
+    private fun TestScope.saveOther(vm: PospDocsViewModel) { fillOther(vm, gst = false); vm.onOtherDetailsAction(PospDocsAction.OnPrimaryClick); runCurrent() }
+
+    @Test fun `the saved nominee is shown, and not sent again when nothing changed`() = flowTest { vm ->
+        openNominee(vm)
+        assertEquals(mother, vm.nominee.value.run { PospSavedNominee(relation!!, name, dob) })
+        vm.onNomineeAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertTrue(vm.nominee.value.errors.isEmpty()); assertEquals(PospDocsEvent.OpenStep(PospDocStep.OTHER_DETAILS), events.last())
+        saveOther(vm)
+        assertNull(repository.lastProfile!!.nomineeRelation)
+    }
+
+    @Test fun `a changed nominee is sent, and shown the next time`() = flowTest { vm ->
+        openNominee(vm)
+        vm.onNomineeAction(text(PospField.NOMINEE_NAME, "New Name"))
+        vm.onListAction(PospDocsAction.OnStepClick(PospDocStep.NOMINEE)); runCurrent()
+        assertEquals("an edit is not overwritten", "New Name", vm.nominee.value.name)
+        saveOther(vm)
+        assertEquals(listOf(PospNomineeRelation.MOTHER, "New Name", "05/06/1960"), repository.lastProfile!!.run { listOf(nomineeRelation, nomineeName, nomineeDob) })
+        vm.onListAction(PospDocsAction.OnStepClick(PospDocStep.NOMINEE)); runCurrent()
+        assertEquals("New Name", vm.nominee.value.name)
+    }
+
+    @Test fun `a half changed or half saved nominee must be completed before saving`() = flowTest { vm ->
+        openNominee(vm)
+        vm.onNomineeAction(PospDocsAction.OnNomineeRelationSelected(PospNomineeRelation.FATHER))
+        vm.onListAction(PospDocsAction.OnStepClick(PospDocStep.OTHER_DETAILS)); runCurrent()
+        assertEquals(PospDocsEvent.OpenStep(PospDocStep.NOMINEE), events.last())
+        val other = PospDocsViewModel(repository, files, data, connectivity); runCurrent()
+        openNominee(other, mother.copy(dob = ""))
+        other.onNomineeAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(setOf(PospField.NOMINEE_DOB), other.nominee.value.errors.keys)
+    }
+
+    private fun TestScope.submitted(vm: PospDocsViewModel, records: List<PospDocumentRecord> = allSent, rejected: Boolean = false) {
+        repository.saved = PospResult.Success(saved(savedNominee = mother, lock = PospDocsLock.IN_REVIEW, isDocumentRejected = rejected))
+        repository.statuses = PospResult.Success(records)
+        vm.loadStatuses(); runCurrent(); repository.calls.clear(); events.clear()
+    }
+
+    @Test fun `after the final submit every step opens, but nothing can be changed`() = flowTest { vm ->
+        submitted(vm)
+        val screens = listOf<Pair<PospDocStep, (PospDocsAction) -> Unit>>(
+            PospDocStep.SELF_PHOTO to vm::onPhotoAction, PospDocStep.EDUCATION to vm::onEducationAction, PospDocStep.PAN to vm::onPanAction,
+            PospDocStep.ADDRESS to vm::onAddressAction, PospDocStep.BANK to vm::onBankAction,
+            PospDocStep.NOMINEE to vm::onNomineeAction, PospDocStep.OTHER_DETAILS to vm::onOtherDetailsAction,
+        )
+        assertEquals(PospDocStep.entries, screens.map { it.first })
+        screens.forEach { (step, act) ->
+            vm.onListAction(PospDocsAction.OnStepClick(step)); runCurrent()
+            assertEquals(PospDocsEvent.OpenStep(step), events.last())
+            assertEquals(PospDocsLock.IN_REVIEW.notice, vm.list.value.lockNotice(step))
+            act(PospDocsAction.OnRemoveDocClick); act(text(PospField.NOMINEE_NAME, "Other")); act(PospDocsAction.OnMaritalStatusSelected(PospMaritalStatus.SINGLE))
+            act(PospDocsAction.OnPrimaryClick); runCurrent()
+            assertEquals(PospDocsEvent.OpenList, events.last())
+        }
+        vm.onPhotoPicked("p"); vm.onEducationFilePicked("e"); vm.onPanFilePicked("n"); vm.onAddressFilePicked(PospField.PROOF_FRONT, "a"); vm.onChequePicked("c"); vm.onGstFilePicked("g")
+        assertEquals(List(6) { null }, listOf(vm.photo.value.photoUri, vm.education.value.fileUri, vm.pan.value.fileUri, vm.address.value.frontUri, vm.bank.value.fileUri, vm.other.value.gstFileUri))
+        assertEquals("Asha Test", vm.nominee.value.name); assertEquals(PospMaritalStatus.MARRIED, vm.other.value.maritalStatus)
+        assertEquals("nothing reaches the server", emptyList<String>(), repository.calls)
+        vm.onPanAction(PospDocsAction.OnDownloadDocClick); runCurrent()
+        assertTrue(events.last() is PospDocsEvent.DownloadUrl)
+        vm.onListAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals("not submitted twice", PospDocsEvent.Close, events.last())
+    }
+
+    @Test fun `a document the check could not verify is locked too`() = flowTest { vm ->
+        submitted(vm, allSent.drop(1) + record("PROFILE", "No"))
+        vm.onListAction(PospDocsAction.OnStepClick(PospDocStep.SELF_PHOTO)); runCurrent()
+        vm.onPhotoAction(PospDocsAction.OnRemoveDocClick); vm.onPhotoPicked("p"); runCurrent()
+        assertNull(vm.photo.value.photoUri); assertEquals(emptyList<String>(), repository.calls)
+    }
+
+    @Test fun `only the rejected document opens, then the application is submitted again`() = flowTest { vm ->
+        submitted(vm, allSent.drop(1) + rejected("PROFILE", "Face is dark"), rejected = true)
+        assertEquals(listOf(PospDocStep.SELF_PHOTO), PospDocStep.entries.filterNot(vm.list.value::isViewOnly))
+        assertFalse(vm.list.value.isWaitingForReview)
+        vm.onListAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(PospDocsEvent.OpenStep(PospDocStep.SELF_PHOTO), events.last())
+        vm.onPhotoPicked("p"); vm.onPhotoAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertTrue("upload PROFILE" in repository.calls)
+        vm.onListAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals(PospDocsEvent.OpenUploaded, events.last())
+    }
+
+    @Test fun `before the final submit a document can still be removed`() = flowTest { vm ->
+        repository.saved = PospResult.Success(saved()); repository.statuses = PospResult.Success(allSent)
+        vm.loadStatuses(); runCurrent()
+        vm.onListAction(PospDocsAction.OnStepClick(PospDocStep.PAN)); runCurrent()
+        assertNull(vm.list.value.lockNotice(PospDocStep.PAN))
+        vm.onPanAction(PospDocsAction.OnRemoveDocClick); runCurrent()
+        assertTrue("remove PAN" in repository.calls)
+    }
+
+    @Test fun `when the server doesn't tell, uploaded documents are not removed`() = flowTest { vm ->
+        repository.saved = failed; repository.statuses = PospResult.Success(allSent.take(2))
+        vm.loadStatuses(); runCurrent(); repository.calls.clear()
+        vm.onListAction(PospDocsAction.OnStepClick(PospDocStep.SELF_PHOTO)); runCurrent()
+        vm.onPhotoAction(PospDocsAction.OnRemoveDocClick); runCurrent()
+        assertEquals(emptyList<String>(), repository.calls)
+        assertFalse(vm.list.value.isViewOnly(PospDocStep.PAN))
+        submitted(vm); repository.saved = failed; vm.loadStatuses(); runCurrent()
+        assertEquals("a failed reload keeps the known answer", PospDocsLock.IN_REVIEW, vm.list.value.lock)
+    }
+
+    @Test fun `the final submit locks at once, even when the server still gives the old answer`() = flowTest { vm ->
+        repository.saved = PospResult.Success(saved()); repository.statuses = PospResult.Success(allSent)
+        vm.loadStatuses(); runCurrent()
+        vm.loadFinal(); runCurrent()
+        vm.onFinalAction(PospDocsAction.OnConsentChange(true)); vm.onFinalAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        vm.onFinalAction(PospDocsAction.OnOtpChange("1111")); runCurrent()
+        assertEquals(PospFinalPhase.DONE, vm.finalSubmit.value.phase)
+        vm.loadStatuses(); runCurrent()
+        assertTrue(vm.list.value.isWaitingForReview)
     }
 
     @Test fun `a young user is told at once that a child can't be the nominee`() = flowTest { vm ->
