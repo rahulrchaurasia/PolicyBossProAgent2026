@@ -152,7 +152,8 @@ fun DateConstraint.getInitialDisplayedMonthMillis(): Long? {
             calendar.timeInMillis
         }
         is DateConstraint.Between -> {
-            endDateMillis
+            // Today's month when it can be picked, else the nearest month that can.
+            calendar.timeInMillis.coerceAtMost(endDateMillis).coerceAtLeast(startDateMillis)
         }
         else -> null // Null means it will just open to the current month/year
     }
