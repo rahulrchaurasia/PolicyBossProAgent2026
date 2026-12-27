@@ -107,7 +107,9 @@ data class PolicyBreakupDetails(
             quote: MotorQuote?,
             uiState: NewCarUiState?
         ): PolicyBreakupDetails {
-            val snapshot = quote?.breakupSnapshot ?: return createSample(quote = quote, uiState = uiState)
+            // Without a server breakup only the known premium is shown, the parts stay 0 or N/A
+            val snapshot = quote?.breakupSnapshot
+                ?: PolicyBreakupSnapshot(finalPremium = quote?.finalPremium ?: 0)
             val isTpOnly = uiState?.isTpOnlyFilter == true
 
             val carModelText = listOfNotNull(
@@ -119,16 +121,16 @@ data class PolicyBreakupDetails(
 
             val vehicleInfo = PolicyVehicleInfo(
                 carModel = carModelText,
-                idv = if (isTpOnly) null else quote.idvValue,
+                idv = if (isTpOnly) null else quote?.idvValue,
                 crn = uiState?.crnNumber.orEmpty(),
                 regDate = uiState?.registrationDate.orEmpty(),
                 newNcb = if (isTpOnly) null else uiState?.newNcbText,
-                planName = quote.planName?.takeIf { it.isNotBlank() } ?: if (isTpOnly) "TP" else "Basic"
+                planName = quote?.planName?.takeIf { it.isNotBlank() } ?: if (isTpOnly) "TP" else "Basic"
             )
 
             val selectedFilterAddOnIds = uiState?.appliedQuoteFilter?.selectedAddOnIds.orEmpty()
-            val buffet = quote.buffetSelection
-            val addonItems = if (!isTpOnly && selectedFilterAddOnIds.isNotEmpty()) {
+            val buffet = quote?.buffetSelection
+            val addonItems = if (quote != null && !isTpOnly && selectedFilterAddOnIds.isNotEmpty()) {
                 val selectedItems = buildAddonBreakupItems(
                     selectedFilterAddOnIds = selectedFilterAddOnIds,
                     addonPrices = buildAddonPriceMap(quote = quote, snapshot = snapshot),
@@ -344,10 +346,10 @@ data class PolicyBreakupDetails(
                 uiState.cpaCoverageOption == CpaCoverageOption.NO_CPA && snapshot.tpOwnerDriverPa <= 0
 
             return PolicyBreakupDetails(
-                insurerName = quote.insurerName,
-                insurerLogoType = quote.insurerLogoType,
-                insurerLogoUrl = quote.insurerLogoUrl,
-                insurerLogoBackupUrl = quote.insurerLogoBackupUrl,
+                insurerName = quote?.insurerName.orEmpty(),
+                insurerLogoType = quote?.insurerLogoType.orEmpty(),
+                insurerLogoUrl = quote?.insurerLogoUrl,
+                insurerLogoBackupUrl = quote?.insurerLogoBackupUrl,
                 vehicleInfo = vehicleInfo,
                 baseCoverGroup = baseCoverGroup,
                 thirdPartyGroup = thirdPartyGroup,
@@ -368,6 +370,8 @@ data class PolicyBreakupDetails(
                 addOnTotal = if (isTpOnly) 0 else addonTotal
             )
         }
+
+        /** Sample values for previews and tests only; live screens use [fromQuote]. */
         fun createSample(
             quote: MotorQuote? = null,
             uiState: NewCarUiState? = null

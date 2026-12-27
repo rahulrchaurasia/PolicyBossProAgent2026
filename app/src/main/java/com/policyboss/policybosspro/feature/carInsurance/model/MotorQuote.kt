@@ -26,7 +26,7 @@ data class MotorQuote(
     val finalPremium: Int,
     val originalPremium: Int? = null,
     val zextraDiscountAmount: Int? = null,
-    val totalEarnings: Int = 1403,
+    val totalEarnings: Int = 0,
     val earningsBreakdown: EarningsBreakdown = EarningsBreakdown(),
     val addOns: List<MotorAddOn> = emptyList(),
     /** Raw `Addon_List` map from `premium_list_db` keyed by `addon_standalone` key. */
@@ -130,11 +130,11 @@ data class MotorAddOn(
 @Immutable
 @Serializable
 data class EarningsBreakdown(
-    val standardBrokerage: Int = 1000,
-    val specialDealTitle: String = "Special Deal By HDFC",
-    val specialDealAmount: Int = 103,
-    val extraSyncEarnings: Int = 200,
-    val extraZextraEarnings: Int = 100
+    val standardBrokerage: Int = 0,
+    val specialDealTitle: String = "",
+    val specialDealAmount: Int = 0,
+    val extraSyncEarnings: Int = 0,
+    val extraZextraEarnings: Int = 0
 ) {
     val total: Int
         get() = standardBrokerage + specialDealAmount + extraSyncEarnings + extraZextraEarnings

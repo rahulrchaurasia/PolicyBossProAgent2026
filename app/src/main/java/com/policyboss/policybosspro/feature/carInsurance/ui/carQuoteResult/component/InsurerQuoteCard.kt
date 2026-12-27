@@ -609,7 +609,7 @@ private fun QuoteEarningsCard(
 ) {
     val totalEarnings = quote.totalEarnings.coerceAtLeast(0)
     val standardBrokerage = quote.earningsBreakdown.standardBrokerage.coerceAtLeast(0)
-    val specialDealTitle = quote.earningsBreakdown.specialDealTitle.ifBlank { "Special Deal By HDFC" }
+    val specialDealTitle = quote.earningsBreakdown.specialDealTitle.ifBlank { "Special Deal" }
     val specialDealAmount = quote.earningsBreakdown.specialDealAmount.coerceAtLeast(0)
     val extraSyncEarnings = quote.earningsBreakdown.extraSyncEarnings.coerceAtLeast(0)
     val extraZextraEarnings = quote.earningsBreakdown.extraZextraEarnings.coerceAtLeast(0)

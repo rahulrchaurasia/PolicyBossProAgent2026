@@ -88,7 +88,7 @@ data class BikeUiState(
     val makeId: String = "",
     val model: String = "",
     val modelId: String = "",
-    val fuel: String = "PETROL",
+    val fuel: String = "",
     val fuelId: String = "1",
     val variant: String = "",
     val variantId: String = "",

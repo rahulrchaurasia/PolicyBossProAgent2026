@@ -176,7 +176,7 @@ fun PolicyDetailHeader(
                         .padding(top = 2.dp)
                 ) {
                     Text(
-                        text = insurerName.ifBlank { "Tata AIG" },
+                        text = insurerName,
                         style = MaterialTheme.typography.insurerTitle,
                         color = AppColors.TextPrimary,
                         maxLines = 1,
