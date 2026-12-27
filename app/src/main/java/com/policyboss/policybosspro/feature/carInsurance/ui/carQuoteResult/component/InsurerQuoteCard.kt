@@ -529,9 +529,6 @@ private fun CompareFooterStrip(
     }
 }
 
-/** Temporary Zextra reduction shown when API response does not provide a discount value. */
-private const val DEFAULT_ZEXTRA_DISPLAY_DISCOUNT = 500
-
 @Composable
 private fun QuotePremiumCard(
     quote: MotorQuote,
@@ -539,17 +536,9 @@ private fun QuotePremiumCard(
     modifier: Modifier = Modifier
 ) {
     val displayPremium = quote.effectivePremium(isZextraBundleEnabled)
-    val discountAmount = if (isZextraBundleEnabled) {
-        quote.zextraDiscountAmount?.takeIf { it > 0 } ?: DEFAULT_ZEXTRA_DISPLAY_DISCOUNT
-    } else {
-        null
-    }
-    val strikeThroughPremium = if (isZextraBundleEnabled && discountAmount != null) {
-        quote.originalPremium?.takeIf { it > displayPremium }
-            ?: (displayPremium + discountAmount)
-    } else {
-        null
-    }
+    // Only a real saving is shown; without one there is no old price and no "Reduced by" line
+    val discountAmount = quote.zextraDiscountAmount?.takeIf { isZextraBundleEnabled && it > 0 }
+    val strikeThroughPremium = discountAmount?.let { displayPremium + it }
 
     Column(
         modifier = modifier
@@ -592,7 +581,7 @@ private fun QuotePremiumCard(
             }
         }
 
-        if (isZextraBundleEnabled && discountAmount != null && discountAmount > 0) {
+        if (discountAmount != null) {
             Spacer(modifier = Modifier.height(10.dp))
             Box(
                 modifier = Modifier

@@ -15,6 +15,7 @@ import com.policyboss.policybosspro.feature.carInsurance.data.model.SaveUserData
 import com.policyboss.policybosspro.feature.carInsurance.data.model.SaveUserDataResponseDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.VehicleInfoRequest
 import com.policyboss.policybosspro.feature.carInsurance.data.model.VehicleInfoResponseDto
+import com.policyboss.policybosspro.feature.carInsurance.data.repository.InsurerCpaRates
 import kotlinx.serialization.json.JsonElement
 import retrofit2.Response
 import retrofit2.http.Body
@@ -110,6 +111,10 @@ interface CarInsuranceApi {
     suspend fun premiumList(
         @Body request: PremiumSearchRequest
     ): Response<PremiumListResponseDto>
+
+    /** GET https://origin-cdnh.policyboss.com/website/UI22/json/car-insurance/motor_pb_rates.json */
+    @GET(InsurerCpaRates.URL)
+    suspend fun getMotorPbRates(): Response<JsonElement>
 
     /**
      * Saves user-selected standalone add-ons before re-initiating quotes.

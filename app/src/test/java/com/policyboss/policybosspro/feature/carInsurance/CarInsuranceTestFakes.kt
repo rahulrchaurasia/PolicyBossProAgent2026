@@ -74,6 +74,9 @@ open class ThrowingCarInsuranceApi : CarInsuranceApi {
     override suspend fun getModelList(productId: Int): Response<JsonElement> =
         error("Fake repository overrides getModelList")
 
+    /** Not loaded, so quotes show no Zextra saving unless a test provides rates. */
+    override suspend fun getMotorPbRates(): Response<JsonElement> = error("rates not available")
+
     override suspend fun getPreferredMakeModels(ssId: Int, productId: Int): Response<List<PreferredMakeModelDto>> =
         error("Fake repository overrides getPreferredMakeModels")
 

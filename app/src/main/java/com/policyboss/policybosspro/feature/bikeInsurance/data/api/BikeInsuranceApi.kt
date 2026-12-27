@@ -16,6 +16,7 @@ import com.policyboss.policybosspro.feature.carInsurance.data.model.QuoteFeedbac
 import com.policyboss.policybosspro.feature.carInsurance.data.model.SaveUserDataResponseDto
 import com.policyboss.policybosspro.feature.carInsurance.data.model.VehicleInfoRequest
 import com.policyboss.policybosspro.feature.carInsurance.data.model.VehicleInfoResponseDto
+import com.policyboss.policybosspro.feature.carInsurance.data.repository.InsurerCpaRates
 import kotlinx.serialization.json.JsonElement
 import retrofit2.Response
 import retrofit2.http.Body
@@ -100,7 +101,7 @@ interface BikeInsuranceApi {
         @Query("crn") crn: Long
     ): Response<JsonElement>
 
-    @GET(MOTOR_PB_RATES_URL)
+    @GET(InsurerCpaRates.URL)
     suspend fun getMotorPbRates(): Response<JsonElement>
 
     /** POST https://api.policyboss.com:5443/postservicecall/pb_feedbacks/save */
@@ -130,6 +131,5 @@ interface BikeInsuranceApi {
         const val PREMIUM_LIST_URL = "${NetworkConstants.QUOTE_API_BASE_URL}quote/premium_list_db"
         const val SAVE_USER_DATA_URL = "${NetworkConstants.QUOTE_API_BASE_URL}quote/save_user_data"
         const val BUNDLE_PAYMENT_DETAILS_URL = "${NetworkConstants.QUOTE_API_BASE_URL}postservicecall/get_bundle_payment_details"
-        const val MOTOR_PB_RATES_URL = "https://origin-cdnh.policyboss.com/website/UI22/json/car-insurance/motor_pb_rates.json"
     }
 }
