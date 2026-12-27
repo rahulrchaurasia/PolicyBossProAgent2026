@@ -196,7 +196,7 @@ fun QuoteControlsCard(
                 val displayRegNumber = if (isNewCar) {
                     "NEW CAR"
                 } else {
-                    registrationNumber.ifBlank { "RJ 14 CV 0002" }
+                    registrationNumber
                 }
                 Text(
                     text = displayRegNumber,

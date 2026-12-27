@@ -946,14 +946,12 @@ data class NewCarUiState(
 
     val vehicleSummaryText: String
         get() {
-            val modelName = selectedModel?.label ?: "Kia Seltos"
-            val fuelName = selectedFuel?.label ?: "Diesel"
-            val variantName = selectedVariant?.label ?: "Plus 1.5 GTX AT (1493CC)"
+            val vehicle = listOfNotNull(selectedModel?.label, selectedFuel?.label, selectedVariant?.label)
             val policyName = if (selectedPolicyType.isNotBlank()) selectedPolicyType else "Comprehensive"
             // NCB does not apply to a third-party-only policy
-            if (isTpOnlyFilter) return "$modelName • $fuelName • $variantName • $policyName"
+            if (isTpOnlyFilter) return (vehicle + policyName).joinToString(" • ")
             val ncbText = selectedNcb?.label ?: "0%"
-            return "$modelName • $fuelName • $variantName • $policyName • NCB status: $ncbText"
+            return (vehicle + policyName + "NCB status: $ncbText").joinToString(" • ")
         }
 
     val formattedVehicleTitle: String
@@ -974,7 +972,7 @@ data class NewCarUiState(
                 if (parts.size >= 2) return "${parts[0].trim()} ${parts[1].trim()}"
                 return parts.first().trim()
             }
-            return "Honda Amaze"
+            return ""
         }
 
     val formattedVehicleSubtitle: String
@@ -989,14 +987,16 @@ data class NewCarUiState(
                     return split.drop(2).map { it.trim() }.filter { it.isNotBlank() }.joinToString(" • ")
                 }
             }
-            return "Petrol • 1.2 S CVT (1198CC)"
+            return ""
         }
 
     val formattedRegistrationNumber: String
         get() {
             if (entryMode == CarEntryMode.NEW_CAR || registrationNumber.isBlank()) {
-                return if (selectedRto != null && selectedRto.value.isNotBlank() && entryMode == CarEntryMode.WITHOUT_CAR_NUMBER) {
-                    "RTO: ${selectedRto.value}"
+                return if (selectedRto != null && entryMode == CarEntryMode.WITHOUT_CAR_NUMBER) {
+                    // The option's value is the server's internal RTO id; agents know the code ("MH01")
+                    val code = selectedRtoItem?.vehicleCityRtoCode ?: selectedRto.label.substringBefore(" ")
+                    "RTO: $code"
                 } else {
                     "NEW CAR"
                 }
@@ -1043,7 +1043,7 @@ data class NewCarUiState(
             if (carDetailsSummary.isNotBlank()) return carDetailsSummary
             val parts = listOf(make, model, variant, fuel).filter { it.isNotBlank() }
             if (parts.isNotEmpty()) return parts.joinToString(", ").uppercase()
-            return "KIA INDIA PRIVATE LIMITED, SELTOS D1.5 6AT GTX PLUS, DIESEL, 1493CC"
+            return ""
         }
 }
 
