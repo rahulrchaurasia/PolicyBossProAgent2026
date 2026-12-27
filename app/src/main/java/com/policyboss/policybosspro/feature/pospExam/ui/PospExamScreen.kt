@@ -49,7 +49,7 @@ import com.policyboss.policybosspro.ui.theme.PolicyBossTheme
 import kotlinx.coroutines.launch
 
 @Composable
-fun PospExamRoute(viewModel: PospExamViewModel, onClose: () -> Unit, onOpenDocuments: () -> Unit) {
+fun PospExamRoute(viewModel: PospExamViewModel, onClose: () -> Unit, onOpenDocuments: () -> Unit, onOpenTraining: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = LocalAppSnackbar.current
     val scope = rememberCoroutineScope()
@@ -59,6 +59,7 @@ fun PospExamRoute(viewModel: PospExamViewModel, onClose: () -> Unit, onOpenDocum
         when (event) {
             PospExamEvent.Close -> onClose()
             PospExamEvent.OpenDocuments -> onOpenDocuments()
+            PospExamEvent.OpenTraining -> onOpenTraining()
             is PospExamEvent.DownloadUrl -> download(event.url, event.fileName)
             is PospExamEvent.ShowMessage -> scope.launch {
                 snackbar.currentSnackbarData?.dismiss()
@@ -139,6 +140,7 @@ private fun NotReady(state: PospExamState, onPrimary: () -> Unit, onBack: () -> 
         },
         buttonText = when {
             !isClosed -> "Try again"
+            state.gate == PospExamGate.TRAINING_LEFT -> "Go to training"
             state.gate.isFixedInDocuments -> "Go to documents"
             else -> "Back to Home"
         },

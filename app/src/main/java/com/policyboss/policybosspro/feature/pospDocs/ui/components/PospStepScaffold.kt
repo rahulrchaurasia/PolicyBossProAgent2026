@@ -150,7 +150,7 @@ fun PospStepScaffold(
 }
 
 /** Moves this up over the element above it, and takes that much less height. */
-private fun Modifier.overlapPrevious(overlap: Dp): Modifier = layout { measurable, constraints ->
+internal fun Modifier.overlapPrevious(overlap: Dp): Modifier = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints)
     val shift = overlap.roundToPx()
     layout(placeable.width, (placeable.height - shift).coerceAtLeast(0)) { placeable.place(0, -shift) }

@@ -71,10 +71,14 @@ class PospExamViewModel @Inject constructor(
     private fun onPrimary() {
         when (_state.value.phase) {
             // A closed exam is fixed elsewhere; a failed check can be tried again
-            PospExamPhase.NOT_READY -> when (_state.value.gate?.isFixedInDocuments) {
-                null -> check()
-                true -> viewModelScope.launch { _events.send(PospExamEvent.OpenDocuments) }
-                false -> close()
+            PospExamPhase.NOT_READY -> {
+                val gate = _state.value.gate
+                when {
+                    gate == null -> check()
+                    gate == PospExamGate.TRAINING_LEFT -> viewModelScope.launch { _events.send(PospExamEvent.OpenTraining) }
+                    gate.isFixedInDocuments -> viewModelScope.launch { _events.send(PospExamEvent.OpenDocuments) }
+                    else -> close()
+                }
             }
             PospExamPhase.READY, PospExamPhase.FAILED -> startExam()
             PospExamPhase.QUESTIONS -> submitAnswer()

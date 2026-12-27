@@ -122,6 +122,9 @@ sealed interface PospExamEvent {
 
     /** The documents list, in place of the exam. */
     data object OpenDocuments : PospExamEvent
+
+    /** The training, in place of the exam. */
+    data object OpenTraining : PospExamEvent
     data class DownloadUrl(val url: String, val fileName: String) : PospExamEvent
     data class ShowMessage(val text: String) : PospExamEvent
 }

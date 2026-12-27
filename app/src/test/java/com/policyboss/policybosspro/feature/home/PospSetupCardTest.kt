@@ -204,6 +204,16 @@ class PospSetupCardTest {
     }
 
     @Test
+    fun `training step opens the app's own screens in debug builds`() = runTest(testDispatcher) {
+        val viewModel = createViewModel(createAppDataManager())
+        advanceUntilIdle()
+
+        viewModel.onAction(HomeAction.OnPospSetupStepClick(PospSetupStepType.TRAINING_EXAM))
+
+        assertEquals(HomeUiEvent.NavigateToPospTraining, viewModel.uiEvent.first())
+    }
+
+    @Test
     fun `home shows the card when the registered mobile logs in`() = runTest(testDispatcher) {
         val data = createAppDataManager()
         data.savePendingPospSetupMobile("9876543210")

@@ -70,7 +70,7 @@ object PospSetupConfig {
     const val DOCS_KYC_TITLE = "Documents & KYC"
 
     /**
-     * Debug builds open the app's own document screens; release builds keep the website form.
+     * Debug builds open the app's own document and training screens; release builds keep the website form.
      * TODO(before release): switch on for release once the flow is checked with a test user on the real server.
      */
     val USE_NATIVE_DOCS: Boolean = BuildConfig.DEBUG

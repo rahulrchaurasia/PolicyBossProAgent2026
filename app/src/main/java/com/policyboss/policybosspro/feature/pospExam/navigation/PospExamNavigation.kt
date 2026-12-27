@@ -25,6 +25,12 @@ fun NavGraphBuilder.pospExamScreen(appNavigator: AppNavigator) {
                     popUpTo<Dest.PospExam> { inclusive = true }
                     launchSingleTop = true
                 }
+            },
+            onOpenTraining = {
+                appNavigator.navigateTo(Dest.PospTraining) {
+                    popUpTo<Dest.PospExam> { inclusive = true }
+                    launchSingleTop = true
+                }
             }
         )
     }

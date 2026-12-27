@@ -1,15 +1,15 @@
 package com.policyboss.policybosspro.feature.pospExam.data
 
+import com.policyboss.policybosspro.core.repository.posp.at
+import com.policyboss.policybosspro.core.repository.posp.list
+import com.policyboss.policybosspro.core.repository.posp.text
 import com.policyboss.policybosspro.feature.pospExam.model.PospExamAnswer
 import com.policyboss.policybosspro.feature.pospExam.model.PospExamQuestion
 import com.policyboss.policybosspro.feature.pospExam.model.PospExamSection
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonArray
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import kotlin.random.Random
 
@@ -58,14 +58,9 @@ internal object PospExamMapper {
     }
 
     /** From get_result: "PASS", or anything else for a fail. */
-    fun wasPassed(body: JsonElement): Boolean = ((body as? JsonObject)?.get("data")).text("Result") == "PASS"
+    fun wasPassed(body: JsonElement): Boolean = body.at("data").text("Result") == "PASS"
 
     fun certificateUrl(body: JsonElement): String? = body.text("pdf_url").takeIf { it.startsWith("https://") || it.startsWith("http://") }
 
     private val OPTIONS = listOf("OptionA", "OptionB", "OptionC", "OptionD")
-
-    private fun JsonElement.list(key: String): List<JsonElement> = ((this as? JsonObject)?.get(key) as? JsonArray).orEmpty()
-
-    private fun JsonElement?.text(key: String): String =
-        ((this as? JsonObject)?.get(key) as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
 }

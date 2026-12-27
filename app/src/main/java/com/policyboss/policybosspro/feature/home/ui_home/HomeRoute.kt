@@ -46,6 +46,7 @@ fun HomeRoute(
     onNavigateToSyncContact: () -> Unit = {},
     onNavigateToPospDocs: () -> Unit = {},
     onNavigateToPospExam: () -> Unit = {},
+    onNavigateToPospTraining: () -> Unit = {},
     onNavigateToWebView: (url: String, title: String) -> Unit = { _, _ -> },
     viewModel: HomeViewModel = hiltViewModel()
 ) {
@@ -83,6 +84,8 @@ fun HomeRoute(
                 is HomeUiEvent.NavigateToPospDocs -> onNavigateToPospDocs()
 
                 is HomeUiEvent.NavigateToPospExam -> onNavigateToPospExam()
+
+                is HomeUiEvent.NavigateToPospTraining -> onNavigateToPospTraining()
 
                 is HomeUiEvent.ShowSnackbar -> {
                     snackbarHostState.showSnackbar(event.message)

@@ -303,6 +303,10 @@ class HomeViewModel @Inject constructor(
             sendEvent(HomeUiEvent.NavigateToPospExam)
             return
         }
+        if (step == PospSetupStepType.TRAINING_EXAM && PospSetupConfig.USE_NATIVE_DOCS) {
+            sendEvent(HomeUiEvent.NavigateToPospTraining)
+            return
+        }
         viewModelScope.launch {
             val url = if (step == PospSetupStepType.DOCS_KYC) {
                 PospSetupLinks.docsKycUrl(

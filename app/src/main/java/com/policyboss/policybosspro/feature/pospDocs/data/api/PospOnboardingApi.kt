@@ -13,6 +13,7 @@ import retrofit2.http.POST
 import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.QueryMap
 
 /**
  * The website's POSP onboarding APIs, up to "Proceed to KYC".
@@ -143,7 +144,9 @@ interface PospOnboardingApi {
 
     /**
      * POST https://api.policyboss.com:5443/onboarding/training-schedule
-     * (Mobile_Number, User_Id, Exam_Status, Onboarding_Status, and Exam_Start_Date at the start)
+     * Exam: Mobile_Number, User_Id, Exam_Status, Onboarding_Status, and Exam_Start_Date at the start.
+     * Training, read the total: User_Id, Training_Id, Section_Id, Section_Name.
+     * Training, REPLACE the total: the same and Mobile_Number, completed_hours, remaining_hours, training_timing.
      */
     @FormUrlEncoded
     @POST("${ONBOARDING}training-schedule")
@@ -176,6 +179,36 @@ interface PospOnboardingApi {
     /** GET https://api.policyboss.com:5443/onboarding/generateCertificate_New/{ssid} */
     @GET("${ONBOARDING}generateCertificate_New/{ssid}")
     suspend fun generateCertificateNew(@Path("ssid") ssId: String): Response<JsonElement>
+
+    // ---- training ----------------------------------------------------------------------------
+
+    /** The sections. GET https://api.policyboss.com:5443/onboarding/get_module_details?Training_Id={trainingId} */
+    @GET("${ONBOARDING}get_module_details")
+    suspend fun getTrainingModules(@Query("Training_Id") trainingId: Int): Response<JsonElement>
+
+    /** Every page of these sections (about 650 KB). GET https://api.policyboss.com:5443/onboarding/get_module_content_details?Module_Ids=3,20 */
+    @GET("${ONBOARDING}get_module_content_details")
+    suspend fun getTrainingPages(@Query("Module_Ids", encoded = true) sectionIds: String): Response<JsonElement>
+
+    /** Time per section. GET https://api.policyboss.com:5443/onboarding/get_section_timer/?User_Id={ssid} */
+    @GET("${ONBOARDING}get_section_timer/")
+    suspend fun getSectionTimer(@Query("User_Id") ssId: String): Response<JsonElement>
+
+    /**
+     * Start or end of reading. POST https://api.policyboss.com:5443/onboarding/save_training_history
+     * (Training_Slot = Start/End, Mobile_Number, User_Id, timer, Training_Id, Section_Id, Section_Name,
+     * Training_Timing, Session_Id)
+     */
+    @FormUrlEncoded
+    @POST("${ONBOARDING}save_training_history")
+    suspend fun saveTrainingHistory(@FieldMap fields: Map<String, String>): Response<JsonElement>
+
+    /**
+     * The page being read. GET https://api.policyboss.com:5443/onboarding/update_content_status
+     * ?mobileno=&User_Id=&Module_Id=&Content_Id={chapter}&Module_Name=&Page_Id=
+     */
+    @GET("${ONBOARDING}update_content_status")
+    suspend fun saveTrainingPlace(@QueryMap fields: Map<String, String>): Response<JsonElement>
 
     private companion object {
         const val HOST = NetworkConstants.QUOTE_API_BASE_URL

@@ -188,6 +188,10 @@ class PospExamViewModelTest {
     }
 
     @Test fun `closed while training is left`() { documents.training = PospResult.Success(PospTraining(true)); opens(PospExamPhase.NOT_READY, PospExamGate.TRAINING_LEFT) }
+    @Test fun `training left leads to the training`() {
+        documents.training = PospResult.Success(PospTraining(true))
+        examTest { vm -> tap(vm); assertEquals(listOf<PospExamEvent>(PospExamEvent.OpenTraining), events) }
+    }
     @Test fun `closed without documents`() { documents.statuses = PospResult.Success(emptyList()); opens(PospExamPhase.NOT_READY, PospExamGate.DOCUMENTS_LEFT) }
     @Test fun `closed before the pan is approved`() { documents.training = PospResult.Success(PospTraining(true, true, 30)); opens(PospExamPhase.NOT_READY, PospExamGate.APPROVAL_PENDING) }
     private fun record(type: String, status: String) = PospDocumentRecord(type, status, "Yes", "", "https://files.example/$type.jpg")
