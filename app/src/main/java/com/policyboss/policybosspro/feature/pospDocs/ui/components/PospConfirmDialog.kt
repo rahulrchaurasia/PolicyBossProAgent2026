@@ -1,5 +1,6 @@
 package com.policyboss.policybosspro.feature.pospDocs.ui.components
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,6 +19,9 @@ fun PospConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     dismissText: String = "Cancel",
+    /** When the button does more than close the dialog; tapping outside always only closes it. */
+    onDismissClick: () -> Unit = onDismiss,
+    confirmColor: Color = AppColors.ErrorRed,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -25,11 +29,11 @@ fun PospConfirmDialog(
         text = { Text(text = message, style = MaterialTheme.typography.bodyMediumNormal, color = AppColors.TextSecondary) },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text(text = confirmText, style = MaterialTheme.typography.titleMediumBold, color = AppColors.ErrorRed)
+                Text(text = confirmText, style = MaterialTheme.typography.titleMediumBold, color = confirmColor)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismissClick) {
                 Text(text = dismissText, style = MaterialTheme.typography.titleMediumBold, color = AppColors.TextSecondary)
             }
         },

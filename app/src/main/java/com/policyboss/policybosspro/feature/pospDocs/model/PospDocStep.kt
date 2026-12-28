@@ -76,12 +76,15 @@ fun withDocVersion(docUrl: String, version: Long): String = when {
 }
 
 /**
- * After the final submit the application is with the reviewers, so what they are checking can only be
- * viewed and downloaded. As on the website, a rejected document is the exception.
+ * Once KYC is completed, the documents it was checked against can only be viewed and downloaded. After
+ * the final submit the reviewers check them. As on the website, a rejected document is the exception.
  */
 enum class PospDocsLock(val notice: PospNotice?) {
-    /** Not submitted yet: everything can change. */
+    /** KYC is not completed yet: everything can change. */
     NONE(null),
+
+    /** Not submitted yet: the agreement comes next. */
+    KYC_DONE(PospNotice("Your KYC is completed", "You can view your documents but not change them.", isError = false)),
     IN_REVIEW(PospNotice("Document verification is pending", "Your application is submitted. You can view your documents but not change them.", isError = false)),
     VERIFIED(PospNotice("Document approval is pending", "Your documents are verified. You can view them but not change them.", isError = false)),
     APPROVED(PospNotice("Your documents are approved", "You can view them but not change them.", isError = false)),
@@ -89,6 +92,8 @@ enum class PospDocsLock(val notice: PospNotice?) {
     /** The server didn't tell. Never let a user remove a document that may be under review. */
     UNKNOWN(PospNotice("This can't be changed right now", "We couldn't check your application. Go back to the list and try again.", isError = false)),
 }
+
+private val SUBMITTED = setOf(PospDocsLock.IN_REVIEW, PospDocsLock.VERIFIED, PospDocsLock.APPROVED)
 
 @Immutable
 data class PospDocListState(
@@ -108,9 +113,11 @@ data class PospDocListState(
     /** Why [step] can only be viewed, or null when it can change. */
     fun lockNotice(step: PospDocStep): PospNotice? = lock.notice.takeIf { isViewOnly(step) }
 
+    val canChangeDocuments: Boolean get() = lock == PospDocsLock.NONE || lock == PospDocsLock.UNKNOWN
+
     /** Submitted, and nothing left to do but wait for the reviewers. */
     val isWaitingForReview: Boolean
-        get() = lock != PospDocsLock.NONE && lock != PospDocsLock.UNKNOWN && isAllSubmitted && !needsSubmitAgain
+        get() = lock in SUBMITTED && isAllSubmitted && !needsSubmitAgain
 
     /**
      * Where Start / Continue leads; null when all are done. An INVALID document is uploaded already,

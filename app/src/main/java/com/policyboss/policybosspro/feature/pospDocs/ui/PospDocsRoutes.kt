@@ -210,7 +210,12 @@ fun PospDocumentsUploadedRoute(viewModel: PospDocsViewModel, onEvent: (PospDocsE
     val state by viewModel.kyc.collectAsStateWithLifecycle()
     // Runs again on every return from the KYC page
     LaunchedEffect(viewModel) { viewModel.loadKyc() }
-    PospDocumentsUploadedScreen(state = state, onAction = viewModel::onUploadedAction)
+    val list by viewModel.list.collectAsStateWithLifecycle()
+    PospDocumentsUploadedScreen(
+        state = state,
+        onAction = viewModel::onUploadedAction,
+        canChangeDocuments = list.canChangeDocuments
+    )
 }
 
 @Composable

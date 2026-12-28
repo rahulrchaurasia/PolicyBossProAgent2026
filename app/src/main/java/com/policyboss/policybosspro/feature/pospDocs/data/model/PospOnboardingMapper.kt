@@ -163,6 +163,8 @@ object PospOnboardingMapper {
                 user.text("Is_Doc_Verified") == "Yes" -> PospDocsLock.VERIFIED
                 // Despite its name, "Yes" only after the final submit, not after the uploads
                 user.text("Is_Document_Uploaded") == "Yes" -> PospDocsLock.IN_REVIEW
+                user.text("KYC_Status").equals("SUCCESS", ignoreCase = true) && !user.text("Is_KYC_Rejected").equals("Yes", ignoreCase = true) ->
+                    PospDocsLock.KYC_DONE
                 else -> PospDocsLock.NONE
             },
             isDocumentRejected = user.text("Is_Document_Rejected") == "Yes",

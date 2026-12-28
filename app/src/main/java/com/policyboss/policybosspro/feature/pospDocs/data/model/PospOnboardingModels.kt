@@ -188,7 +188,7 @@ class PospSavedDetails(
     val addressProof: PospAddressProof? = null,
     /** Null when there is none, or its relation is not one the app offers. */
     val nominee: PospSavedNominee? = null,
-    /** How far the submitted application is; NONE before the final submit. */
+    /** How far the submitted application is; NONE until KYC is completed. */
     val lock: PospDocsLock = PospDocsLock.NONE,
     /** A reviewer turned something down, so the application has to be submitted again. */
     val isDocumentRejected: Boolean = false,

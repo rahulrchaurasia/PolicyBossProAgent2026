@@ -1,5 +1,10 @@
 package com.policyboss.policybosspro.feature.pospDocs.ui
 
+import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospConfirmDialog
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -50,8 +55,24 @@ fun PospDocumentsUploadedScreen(
     state: PospKycState,
     onAction: (PospDocsAction) -> Unit,
     modifier: Modifier = Modifier,
+    /** False when the documents are locked already: then there is nothing to warn about. */
+    canChangeDocuments: Boolean = true,
 ) {
     val content = contentFor(state)
+    var showKycWarning by rememberSaveable { mutableStateOf(false) }
+    if (showKycWarning) {
+        KycWarningDialog(
+            onStartKyc = {
+                showKycWarning = false
+                onAction(PospDocsAction.OnProceedToKycClick)
+            },
+            onCheckDocuments = {
+                showKycWarning = false
+                onAction(PospDocsAction.OnBackClick)
+            },
+            onDismiss = { showKycWarning = false }
+        )
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -125,7 +146,7 @@ fun PospDocumentsUploadedScreen(
                 Spacer(modifier = Modifier.height(24.dp))
                 PrimaryCTAButton(
                     text = if (state.isLoading) "Please wait" else content.button,
-                    onClick = { onAction(content.action) },
+                    onClick = { if (content.canStart && canChangeDocuments) showKycWarning = true else onAction(content.action) },
                     enabled = !state.isLoading,
                     textStyle = MaterialTheme.typography.labelMediumSemiBold,
                     containerColor = AppColors.PrimaryBlue,
@@ -136,6 +157,21 @@ fun PospDocumentsUploadedScreen(
             }
         }
     }
+}
+
+/** The last chance to correct something: the documents lock when KYC is completed. */
+@Composable
+private fun KycWarningDialog(onStartKyc: () -> Unit, onCheckDocuments: () -> Unit, onDismiss: () -> Unit) {
+    PospConfirmDialog(
+        title = "Check your documents first",
+        message = "After your KYC is completed, you can't change your documents, nominee or other details.",
+        confirmText = "Start KYC",
+        confirmColor = AppColors.PrimaryBlue,
+        onConfirm = onStartKyc,
+        dismissText = "Check documents",
+        onDismissClick = onCheckDocuments,
+        onDismiss = onDismiss,
+    )
 }
 
 /** The reasons KYC fails most easily: the page's session ends after 5 minutes, and a photo of a screen is refused. */
@@ -234,3 +270,9 @@ private fun DonePreview() = PreviewScreen(PospKycState(PospKycStatus.DONE))
 @Composable
 private fun NoConnectionPreview() =
     PreviewScreen(PospKycState(notice = PospNotice("No internet connection", "Check your connection and try again.")))
+
+@Preview(name = "Warning before KYC", widthDp = 375, heightDp = 812)
+@Composable
+private fun KycWarningPreview() {
+    PolicyBossTheme { KycWarningDialog({}, {}, {}) }
+}

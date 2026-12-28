@@ -201,7 +201,14 @@ class PospDocsViewModel @Inject constructor(
         // A failed check doesn't undo what the server said before
         val known = if (steps.lock == PospDocsLock.UNKNOWN && lock != PospDocsLock.NONE) lock else steps.lock
         return copy(
-            lock = if (isSubmittedNow && known in NOT_KNOWN_AS_SUBMITTED) PospDocsLock.IN_REVIEW else known,
+            lock = when {
+                known !in NOT_KNOWN_AS_SUBMITTED -> known
+                isSubmittedNow -> PospDocsLock.IN_REVIEW
+                // The KYC has to be done again, so its documents can still change
+                steps.isKycRejected -> if (known == PospDocsLock.KYC_DONE) PospDocsLock.NONE else known
+                _kyc.value.status == PospKycStatus.DONE -> PospDocsLock.KYC_DONE
+                else -> known
+            },
             needsSubmitAgain = !isSubmittedNow && (steps.isKycRejected || steps.saved?.isDocumentRejected ?: needsSubmitAgain),
         )
     }
@@ -1445,6 +1452,10 @@ class PospDocsViewModel @Inject constructor(
             _kyc.value = if (result is PospResult.Success) PospKycState(result.data)
             // An old status could be wrong now
             else PospKycState(notice = PospDocsMessages.notice(result))
+            // At once, so nothing changes between the KYC and the next reload of the list
+            if (_kyc.value.status == PospKycStatus.DONE) {
+                _list.update { if (it.lock in NOT_KNOWN_AS_SUBMITTED) it.copy(lock = PospDocsLock.KYC_DONE) else it }
+            }
         }
     }
 
@@ -1599,7 +1610,7 @@ class PospDocsViewModel @Inject constructor(
     }
 
     private companion object {
-        private val NOT_KNOWN_AS_SUBMITTED = setOf(PospDocsLock.NONE, PospDocsLock.UNKNOWN)
+        private val NOT_KNOWN_AS_SUBMITTED = setOf(PospDocsLock.NONE, PospDocsLock.UNKNOWN, PospDocsLock.KYC_DONE)
         val NETWORK_ERRORS = setOf(ErrorKind.NO_INTERNET, ErrorKind.TIMEOUT)
         const val OTP_LENGTH = 4
         const val PINCODE_LENGTH = 6

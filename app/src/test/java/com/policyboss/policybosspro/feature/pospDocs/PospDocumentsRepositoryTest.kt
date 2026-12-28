@@ -260,6 +260,10 @@ class PospDocumentsRepositoryTest {
         assertEquals(PospDocsLock.IN_REVIEW, details(""""Is_Document_Uploaded":"Yes","Is_Doc_Verified":"No"""").lock)
         assertEquals(PospDocsLock.VERIFIED, details(""""Is_Document_Uploaded":"Yes","Is_Doc_Verified":"Yes","Is_Doc_Approved":"No"""").lock)
         assertEquals(PospDocsLock.APPROVED, details(""""Is_Doc_Verified":"Yes","Is_Doc_Approved":"Yes"""").lock)
+        assertEquals(PospDocsLock.KYC_DONE, details(""""KYC_Status":"SUCCESS","Is_KYC_Rejected":"No","Is_Document_Uploaded":"No"""").lock)
+        assertEquals(PospDocsLock.NONE, details(""""KYC_Status":"SUCCESS","Is_KYC_Rejected":"Yes"""").lock)
+        assertEquals(PospDocsLock.NONE, details(""""KYC_Status":"Pending"""").lock)
+        assertEquals(PospDocsLock.IN_REVIEW, details(""""KYC_Status":"SUCCESS","Is_Document_Uploaded":"Yes"""").lock)
         assertEquals(true, details(""""Is_Document_Rejected":"Yes"""").isDocumentRejected)
     }
 

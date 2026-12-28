@@ -653,6 +653,33 @@ class PospDocsViewModelTest {
         assertEquals("not submitted twice", PospDocsEvent.Close, events.last())
     }
 
+    @Test fun `completed kyc locks the documents, and the application can still be submitted`() = flowTest { vm ->
+        repository.saved = PospResult.Success(saved(savedNominee = mother)); repository.statuses = PospResult.Success(allSent)
+        vm.loadStatuses(); runCurrent()
+        assertTrue(vm.list.value.canChangeDocuments)
+        listOf(PospKycStatus.FAILED, PospKycStatus.IN_REVIEW, PospKycStatus.REJECTED).forEach {
+            repository.kyc = PospResult.Success(it); vm.loadKyc(); runCurrent()
+            assertEquals(it.name, PospDocsLock.NONE, vm.list.value.lock)
+        }
+        repository.kyc = PospResult.Success(PospKycStatus.DONE); vm.loadKyc(); runCurrent()
+        assertTrue("locked before the next reload", PospDocStep.entries.all(vm.list.value::isViewOnly))
+        vm.loadStatuses(); runCurrent(); repository.calls.clear()
+        assertEquals("the saved details may be older", PospDocsLock.KYC_DONE, vm.list.value.lock)
+        vm.onListAction(PospDocsAction.OnStepClick(PospDocStep.PAN)); runCurrent()
+        vm.onPanAction(PospDocsAction.OnRemoveDocClick); vm.onPanFilePicked("n"); runCurrent()
+        assertEquals(emptyList<String>(), repository.calls)
+        vm.onListAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals("still has to be submitted", PospDocsEvent.OpenUploaded, events.last())
+    }
+
+    @Test fun `after a restart completed kyc still locks, a rejected one opens again`() = flowTest { vm ->
+        repository.saved = PospResult.Success(saved(lock = PospDocsLock.KYC_DONE)); repository.statuses = PospResult.Success(allSent)
+        vm.loadStatuses(); runCurrent()
+        assertFalse(vm.list.value.canChangeDocuments); assertTrue(vm.list.value.isViewOnly(PospDocStep.NOMINEE))
+        repository.statuses = PospResult.Success(allSent + rejected("KYC", "Not clear")); vm.loadStatuses(); runCurrent()
+        assertEquals(PospDocsLock.NONE, vm.list.value.lock)
+    }
+
     @Test fun `a document the check could not verify is locked too`() = flowTest { vm ->
         submitted(vm, allSent.drop(1) + record("PROFILE", "No"))
         vm.onListAction(PospDocsAction.OnStepClick(PospDocStep.SELF_PHOTO)); runCurrent()
