@@ -46,6 +46,7 @@ fun HomeRoute(
     onNavigateToPospDocs: () -> Unit = {},
     onNavigateToPospExam: () -> Unit = {},
     onNavigateToPospTraining: () -> Unit = {},
+    onNavigateToPospPayment: () -> Unit = {},
     onNavigateToBenefitsVideo: (videoId: String) -> Unit = {},
     onNavigateToWebView: (url: String, title: String) -> Unit = { _, _ -> },
     viewModel: HomeViewModel = hiltViewModel()
@@ -86,6 +87,8 @@ fun HomeRoute(
                 is HomeUiEvent.NavigateToPospExam -> onNavigateToPospExam()
 
                 is HomeUiEvent.NavigateToPospTraining -> onNavigateToPospTraining()
+
+                is HomeUiEvent.NavigateToPospPayment -> onNavigateToPospPayment()
 
                 is HomeUiEvent.NavigateToBenefitsVideo -> onNavigateToBenefitsVideo(event.videoId)
 

@@ -94,6 +94,7 @@ object PospDocsMessages {
         PospRejection.TRAINING_NOT_AVAILABLE -> "We couldn't load the training. Please try again, or contact support."
         PospRejection.EXAM_NOT_AVAILABLE -> "We couldn't load the exam questions. Please try again, or contact support."
         PospRejection.CERTIFICATE_NOT_READY -> "Your certificate isn't ready yet. Please try again later."
+        PospRejection.POSP_NOT_FOUND -> "We couldn't find your POSP details. Please try again later, or contact support."
         PospRejection.NOT_SIGNED_IN -> "We couldn't find your account details. Log in again."
     }
 }

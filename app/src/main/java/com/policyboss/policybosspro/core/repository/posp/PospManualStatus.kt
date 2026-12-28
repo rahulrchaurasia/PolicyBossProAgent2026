@@ -14,7 +14,7 @@ import com.policyboss.policybosspro.feature.home.model.pospSetup.PospSetupStepSt
  *    KYC_DONE        -> training + documents/KYC done, payment left
  *    COMPLETED       -> no card: the usual Home screen
  *
- *  The training, documents and KYC parts are real: they are read from the server on top of the stage.
+ *  The training, documents, KYC and payment parts are real: they are read from the server on top of the stage.
  *  All numbers below are placeholders until the real journey is confirmed. Edit them freely.
  */
 object PospManualStatus {
@@ -34,6 +34,9 @@ object PospManualStatus {
 
     /** Placeholder: what the 30 training hours add (20 -> 50 between the stages below). */
     const val TRAINING_SHARE = 30
+
+    /** Placeholder: what the payment adds (80 -> 100). */
+    const val PAYMENT_SHARE = 20
 }
 
 enum class PospStage(val status: PospStatus) {

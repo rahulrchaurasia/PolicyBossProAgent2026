@@ -1,5 +1,6 @@
 package com.policyboss.policybosspro.core.repository.posp
 
+import com.policyboss.policybosspro.feature.pospPayment.model.PospPaymentStatus
 import com.policyboss.policybosspro.feature.home.model.pospSetup.PospSetupStepStatus
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocListItem
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStatus
@@ -71,6 +72,19 @@ data class PospStatus(
         val hours = if (real.isCompleted) PospTraining.TOTAL_HOURS else real.completedHours
         val gained = PospManualStatus.TRAINING_SHARE * hours / PospTraining.TOTAL_HOURS
         return copy(training = step, progressPercent = progressPercent?.plus(gained))
+    }
+
+    /** This status with the real payment. Unknown changes nothing. */
+    fun withPayment(real: PospPaymentStatus): PospStatus {
+        if (journey == PospJourney.COMPLETED || payment.status == PospSetupStepStatus.DONE) return this
+        val step = when (real) {
+            PospPaymentStatus.PAID -> PospStepState(PospSetupStepStatus.DONE)
+            PospPaymentStatus.WAIVED -> PospStepState(PospSetupStepStatus.DONE, note = "Waived")
+            PospPaymentStatus.PLAN_NEEDED -> PospStepState(PospSetupStepStatus.NOT_STARTED, note = "Choose a plan")
+            PospPaymentStatus.DUE, PospPaymentStatus.UNKNOWN -> return this
+        }
+        val gained = if (step.status == PospSetupStepStatus.DONE) PospManualStatus.PAYMENT_SHARE else 0
+        return copy(payment = step, progressPercent = progressPercent?.plus(gained))
     }
 
     private fun examNote(gate: PospExamGate) = when (gate) {

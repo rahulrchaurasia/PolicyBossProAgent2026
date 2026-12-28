@@ -29,6 +29,8 @@ import com.policyboss.policybosspro.core.repository.syncContact.SyncContactRepos
 import dagger.Binds
 import com.policyboss.policybosspro.feature.pospExam.data.PospExamRepository
 import com.policyboss.policybosspro.feature.pospExam.data.PospExamRepositoryImpl
+import com.policyboss.policybosspro.feature.pospPayment.data.PospPaymentRepository
+import com.policyboss.policybosspro.feature.pospPayment.data.PospPaymentRepositoryImpl
 import com.policyboss.policybosspro.feature.pospTraining.data.PospTrainingRepository
 import com.policyboss.policybosspro.feature.pospTraining.data.PospTrainingRepositoryImpl
 import dagger.Module
@@ -60,6 +62,10 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindPospTrainingRepository(impl: PospTrainingRepositoryImpl): PospTrainingRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindPospPaymentRepository(impl: PospPaymentRepositoryImpl): PospPaymentRepository
 
     @Binds
     abstract fun bindPospFileReader(reader: AndroidPospFileReader): PospFileReader

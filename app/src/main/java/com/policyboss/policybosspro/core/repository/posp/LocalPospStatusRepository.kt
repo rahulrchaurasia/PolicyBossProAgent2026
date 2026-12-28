@@ -6,6 +6,7 @@ import com.policyboss.policybosspro.feature.pospDocs.data.model.PospResult
 import com.policyboss.policybosspro.feature.pospDocs.model.PospKycStatus
 import com.policyboss.policybosspro.feature.pospExam.data.PospExamRepository
 import com.policyboss.policybosspro.feature.pospExam.model.PospExamGate
+import com.policyboss.policybosspro.feature.pospPayment.model.PospPaymentStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -14,7 +15,7 @@ import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 
 /**
- * The training, exam, documents and KYC are real (from the server).
+ * The training, exam, documents, KYC and payment are real (from the server).
  * TODO(before release): the rest is temporary: the hand-set [PospManualStatus] instead of the server.
  */
 class LocalPospStatusRepository internal constructor(
@@ -48,6 +49,7 @@ class LocalPospStatusRepository internal constructor(
             isAppRegisteredUser = PospSetupVisibility.shouldShow(loggedIn, registered),
         ).withDocuments(steps, real?.kyc, saved?.hasAppointmentLetter == true)
             .withTraining(saved?.training, steps, real?.kyc, real?.hasFailedExam == true)
+            .withPayment(saved?.payment ?: PospPaymentStatus.UNKNOWN)
     }.distinctUntilChanged()
 
     override suspend fun refresh() {

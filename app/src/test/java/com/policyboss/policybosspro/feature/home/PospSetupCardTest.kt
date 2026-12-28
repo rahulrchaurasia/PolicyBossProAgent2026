@@ -1,5 +1,6 @@
 package com.policyboss.policybosspro.feature.home
 
+import com.policyboss.policybosspro.feature.pospPayment.model.PospPaymentStatus
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStep
 import com.policyboss.policybosspro.feature.pospDocs.model.PospTraining
 import com.policyboss.policybosspro.feature.pospDocs.model.PospKycStatus
@@ -252,6 +253,16 @@ class PospSetupCardTest {
     }
 
     @Test
+    fun `pay step opens the app's own screen in debug builds`() = runTest(testDispatcher) {
+        val viewModel = createViewModel(createAppDataManager())
+        advanceUntilIdle()
+
+        viewModel.onAction(HomeAction.OnPospSetupStepClick(PospSetupStepType.PAYMENT))
+
+        assertEquals(HomeUiEvent.NavigateToPospPayment, viewModel.uiEvent.first())
+    }
+
+    @Test
     fun `home shows the card when the registered mobile logs in`() = runTest(testDispatcher) {
         val data = createAppDataManager()
         data.savePendingPospSetupMobile("9876543210")
@@ -304,6 +315,19 @@ class PospSetupCardTest {
         assertEquals(PospSetupStepStatus.IN_PROGRESS to "2 of 7 sent", docsChip(steps(PospDocStatus.VERIFIED, PospDocStatus.INVALID)))
         assertEquals(PospSetupStepStatus.IN_PROGRESS to "Requested re-upload", docsChip(steps(PospDocStatus.VERIFIED, PospDocStatus.REJECTED)))
         assertEquals(PospSetupStepStatus.IN_PROGRESS to "Documents sent", docsChip(steps(*sent)))
+    }
+
+    @Test
+    fun `payment row follows the server, and unknown changes nothing`() {
+        fun row(real: PospPaymentStatus) =
+            PospStage.JUST_REGISTERED.status.withPayment(real).let { Triple(it.payment.status, it.payment.note, it.progressPercent) }
+        assertEquals(Triple(PospSetupStepStatus.NOT_STARTED, null, 20), row(PospPaymentStatus.UNKNOWN))
+        assertEquals(Triple(PospSetupStepStatus.NOT_STARTED, null, 20), row(PospPaymentStatus.DUE))
+        assertEquals(Triple(PospSetupStepStatus.NOT_STARTED, "Choose a plan", 20), row(PospPaymentStatus.PLAN_NEEDED))
+        assertEquals(Triple(PospSetupStepStatus.DONE, null, 40), row(PospPaymentStatus.PAID))
+        assertEquals(Triple(PospSetupStepStatus.DONE, "Waived", 40), row(PospPaymentStatus.WAIVED))
+        assertEquals(100, PospStage.KYC_DONE.status.withPayment(PospPaymentStatus.PAID).progressPercent)
+        assertEquals(PospStatus.Completed, PospStatus.Completed.withPayment(PospPaymentStatus.PAID))
     }
 
     @Test

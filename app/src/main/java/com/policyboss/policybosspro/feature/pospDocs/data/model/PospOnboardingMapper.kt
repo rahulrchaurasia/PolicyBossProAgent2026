@@ -1,5 +1,6 @@
 package com.policyboss.policybosspro.feature.pospDocs.data.model
 
+import com.policyboss.policybosspro.feature.pospPayment.data.PospPaymentMapper
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsLock
 import com.policyboss.policybosspro.core.network.NetworkConstants
 import com.policyboss.policybosspro.feature.pospDocs.model.PospNomineeRelation
@@ -150,6 +151,7 @@ object PospOnboardingMapper {
                 branch = user.known("Bank_Branch"),
             ),
             training = training(user),
+            payment = PospPaymentMapper.status(user),
             city = user.known("Present_City"),
             state = user.known("Present_State"),
             // The server keeps the code; the name is what the address save sends

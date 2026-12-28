@@ -318,6 +318,10 @@ class HomeViewModel @Inject constructor(
             sendEvent(HomeUiEvent.NavigateToPospTraining)
             return
         }
+        if (step == PospSetupStepType.PAYMENT && PospSetupConfig.USE_NATIVE_DOCS) {
+            sendEvent(HomeUiEvent.NavigateToPospPayment)
+            return
+        }
         viewModelScope.launch {
             val url = if (step == PospSetupStepType.DOCS_KYC) {
                 PospSetupLinks.docsKycUrl(
@@ -330,7 +334,7 @@ class HomeViewModel @Inject constructor(
             if (url != null) {
                 _uiEvent.send(HomeUiEvent.NavigateToWebView(url, PospSetupLinks.titleFor(step)))
             } else if (step == PospSetupStepType.PAYMENT) {
-                // Payment has no destination yet; the row is still tappable, so say so
+                // Release builds do not take the payment yet; the row is still tappable, so say so
                 _uiEvent.send(HomeUiEvent.ShowSnackbar("Payment is coming soon."))
             }
         }

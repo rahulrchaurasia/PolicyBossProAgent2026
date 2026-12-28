@@ -1,5 +1,6 @@
 package com.policyboss.policybosspro.feature.pospDocs.data.model
 
+import com.policyboss.policybosspro.feature.pospPayment.model.PospPaymentStatus
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsLock
 import com.policyboss.policybosspro.core.network.AppError
 import com.policyboss.policybosspro.feature.pospDocs.model.PospAddressProof
@@ -46,6 +47,8 @@ enum class PospRejection {
     /** The server sent no exam sections or questions. */
     EXAM_NOT_AVAILABLE,
     CERTIFICATE_NOT_READY,
+    /** The server has no POSP record for this user. */
+    POSP_NOT_FOUND,
     /** No SSID or mobile saved: nothing was sent. */
     NOT_SIGNED_IN,
 }
@@ -181,6 +184,7 @@ class PospSavedDetails(
     val pan: String = "",
     val bank: PospSavedBank = PospSavedBank(),
     val training: PospTraining = PospTraining(),
+    val payment: PospPaymentStatus = PospPaymentStatus.UNKNOWN,
     /** The end of the documents part: comes after the agreement and its OTP. */
     val hasAppointmentLetter: Boolean = false,
     val city: String = "",

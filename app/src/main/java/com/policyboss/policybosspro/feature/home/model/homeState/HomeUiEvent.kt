@@ -72,6 +72,7 @@ sealed interface HomeUiEvent {
     data object NavigateToPospDocs : HomeUiEvent
     data object NavigateToPospExam : HomeUiEvent
     data object NavigateToPospTraining : HomeUiEvent
+    data object NavigateToPospPayment : HomeUiEvent
     data class NavigateToBenefitsVideo(val videoId: String) : HomeUiEvent
 
 //    data object ShowPolicyBottomSheet : HomeUiEvent
