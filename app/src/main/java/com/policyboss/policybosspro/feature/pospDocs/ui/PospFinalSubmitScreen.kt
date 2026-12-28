@@ -1,6 +1,7 @@
 package com.policyboss.policybosspro.feature.pospDocs.ui
 
 import android.webkit.WebView
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,16 +21,21 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -42,6 +48,7 @@ import com.policyboss.policybosspro.feature.pospDocs.model.PospFinalState
 import com.policyboss.policybosspro.feature.pospDocs.model.PospNotice
 import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospDocumentTopBar
 import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospNoticeBanner
+import com.policyboss.policybosspro.ui.components.animation.AppLottieAnimation
 import com.policyboss.policybosspro.ui.components.button.PrimaryCTAButton
 import com.policyboss.policybosspro.ui.components.otpVerify.OTPVerifyAccountContent
 import com.policyboss.policybosspro.ui.theme.AppColors
@@ -219,13 +226,29 @@ private fun OtpPhase(state: PospFinalState, onAction: (PospDocsAction) -> Unit) 
 
 @Composable
 private fun DonePhase(onAction: (PospDocsAction) -> Unit) {
+    // The confetti file ends with a few pieces still on screen, so it fades out when it finishes
+    var isConfettiDone by rememberSaveable { mutableStateOf(false) }
+    val confettiAlpha by animateFloatAsState(if (isConfettiDone) 0f else 1f, label = "confettiAlpha")
     Column(
         modifier = Modifier.fillMaxSize().background(AppColors.Surface).navigationBarsPadding(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            // Played once, the same confetti as after a contact sync. The text below says it all, so no description.
+            AppLottieAnimation(
+                rawResId = R.raw.success,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize().graphicsLayer { alpha = confettiAlpha },
+                onAnimationEnd = { isConfettiDone = true }
+            )
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
-                PhaseIcon(Icons.Outlined.CheckCircle)
+                // The tick of the Register success screen
+                Box(
+                    modifier = Modifier.size(130.dp).background(AppColors.SuccessContainerLight, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AppLottieAnimation(rawResId = R.raw.registration_success, modifier = Modifier.size(110.dp))
+                }
                 Spacer(modifier = Modifier.height(24.dp))
                 Text(
                     text = "You're all set!",
@@ -235,7 +258,7 @@ private fun DonePhase(onAction: (PospDocsAction) -> Unit) {
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Your POSP registration is submitted. The appointment letter has been emailed to you.",
+                    text = "Your POSP registration is submitted. We'll email your appointment letter to you. Your documents are now being verified.",
                     style = MaterialTheme.typography.bodyMediumNormal,
                     color = AppColors.TextSecondary,
                     textAlign = TextAlign.Center

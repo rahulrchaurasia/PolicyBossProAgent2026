@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -34,14 +35,17 @@ import com.policyboss.policybosspro.ui.components.textfield.AppOutlinedTextField
 import com.policyboss.policybosspro.ui.components.textfield.PanTextField
 import com.policyboss.policybosspro.ui.theme.AppColors
 import com.policyboss.policybosspro.ui.theme.PolicyBossTheme
-import com.policyboss.policybosspro.ui.theme.bodyMediumNormal
 import com.policyboss.policybosspro.ui.theme.labelSmallSemiBold
 import java.time.ZoneOffset
 
 // The project's own fields in one size and style, each with its label and error.
 
 private val FieldShape = RoundedCornerShape(12.dp)
-private val FieldHeight = 52.dp
+private val FieldHeight = 56.dp
+
+/** What is typed or picked, the same on every POSP form and as on Register: 16 sp Medium. */
+private val fieldTextStyle: TextStyle
+    @Composable get() = MaterialTheme.typography.bodyLarge
 
 /** Green "Valid" chip. Show it only after the verification API succeeded. */
 @Composable
@@ -94,7 +98,7 @@ fun PospTextField(
             containerColor = if (readOnly) AppColors.Gray50 else AppColors.Surface,
             shape = FieldShape,
             minHeight = FieldHeight,
-            textStyle = MaterialTheme.typography.bodyMediumNormal,
+            textStyle = fieldTextStyle,
             keyboardOptions = KeyboardOptions(
                 capitalization = capitalization,
                 keyboardType = keyboardType,
@@ -125,7 +129,7 @@ fun PospPanField(
             trailingContent = if (isValid) ({ PospValidChip() }) else null,
             shape = FieldShape,
             minHeight = FieldHeight,
-            textStyle = MaterialTheme.typography.bodyMediumNormal
+            textStyle = fieldTextStyle
         )
     }
 }
@@ -159,6 +163,9 @@ fun <T> PospDropdown(
             iconRes = R.drawable.ic_chevron_down,
             enabled = enabled,
             isError = error != null,
+            textStyle = fieldTextStyle,
+            placeholderStyle = fieldTextStyle,
+            fieldHeight = FieldHeight,
         )
         PospFieldError(error)
     }
@@ -197,7 +204,10 @@ fun PospDateField(
             onClick = { isPickerOpen = true },
             contentDescription = label,
             enabled = enabled,
-            isError = error != null
+            isError = error != null,
+            textStyle = fieldTextStyle,
+            placeholderStyle = fieldTextStyle,
+            fieldHeight = FieldHeight,
         )
         PospFieldError(error)
     }
@@ -238,6 +248,7 @@ fun PospYesNoField(
                     label = text,
                     onClick = { onSelected(option) },
                     enabled = enabled,
+                    labelStyle = fieldTextStyle,
                     modifier = Modifier.heightIn(min = 48.dp)
                 )
             }

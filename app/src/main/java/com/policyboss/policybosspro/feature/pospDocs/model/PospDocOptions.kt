@@ -12,7 +12,7 @@ enum class PospQualification(val code: Int, val label: String) {
  * (`address_proof_type`) and must stay exactly as on the website.
  */
 enum class PospAddressProof(val code: Int, val label: String, val apiName: String, val note: String? = null) {
-    PASSPORT(1, "Passport", "Copy Of Passport(page where name and passport no appears & address page)", "Include the page with your name and the address page"),
+    PASSPORT(1, "Passport", "Copy Of Passport(page where name and passport no appears & address page)", "Include the name page and the address page"),
     PUBLIC_AUTHORITY_LETTER(2, "Letter from a public authority", "Letter from a recognized public authority or public servent verifying the address of POSP", "It must confirm your address"),
     DRIVING_LICENCE(3, "Driving licence", "Driving License(with Address)", "It must show your address"),
     UTILITY_BILL(4, "Utility bill", "Utility Bills(Electricity,Water,Gas,Telephone - Must be not older than 2 months)", "Not older than 2 months"),
