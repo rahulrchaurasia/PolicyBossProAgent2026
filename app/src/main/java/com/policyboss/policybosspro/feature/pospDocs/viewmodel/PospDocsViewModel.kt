@@ -1366,6 +1366,8 @@ class PospDocsViewModel @Inject constructor(
                     finalResendTimerJob?.cancel()
                     _finalSubmit.update { it.copy(phase = PospFinalPhase.TERMS, otp = "", otpError = null, resendMessage = null) }
                 }
+                // Submitted: nothing is left in the documents, so Back leads Home like Done
+                PospFinalPhase.DONE -> send(PospDocsEvent.Close)
                 else -> send(PospDocsEvent.OpenList)
             }
             is PospDocsAction.OnConsentChange -> _finalSubmit.update { it.copy(consent = action.value, notice = null) }

@@ -778,6 +778,21 @@ class PospDocsViewModelTest {
         assertTrue(vm.list.value.isWaitingForReview)
     }
 
+    @Test fun `back leads to the list before the submit, and Home after it like Done`() = flowTest { vm ->
+        repository.saved = PospResult.Success(saved()); repository.statuses = PospResult.Success(allSent)
+        vm.loadStatuses(); runCurrent()
+        vm.loadFinal(); runCurrent()
+        vm.onFinalAction(PospDocsAction.OnBackClick); runCurrent()
+        assertEquals(PospDocsEvent.OpenList, events.last())
+        vm.onFinalAction(PospDocsAction.OnConsentChange(true)); vm.onFinalAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        vm.onFinalAction(PospDocsAction.OnOtpChange("1111")); runCurrent()
+        assertEquals(PospFinalPhase.DONE, vm.finalSubmit.value.phase)
+        listOf(PospDocsAction.OnBackClick, PospDocsAction.OnPrimaryClick).forEach { action ->
+            events.clear(); vm.onFinalAction(action); runCurrent()
+            assertEquals(listOf<PospDocsEvent>(PospDocsEvent.Close), events)
+        }
+    }
+
     @Test fun `a young user is told at once that a child can't be the nominee`() = flowTest { vm ->
         repository.saved = PospResult.Success(saved(nominee = false, dob = "01/02/2004")); vm.loadStatuses(); runCurrent()
         vm.onNomineeAction(PospDocsAction.OnNomineeRelationSelected(PospNomineeRelation.SON))
