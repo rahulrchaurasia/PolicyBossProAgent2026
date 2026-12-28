@@ -55,6 +55,7 @@ fun PospDocumentListScreen(
         subtitle = "Just a few quick uploads to get you verified",
         primaryText = when {
             hasError -> "Try again"
+            state.lock == PospDocsLock.RECORD_MISSING -> "Check again"
             state.isWaitingForReview -> "Done"
             state.isStarted -> "Continue"
             else -> "Start with face verification"
@@ -66,7 +67,7 @@ fun PospDocumentListScreen(
         modifier = modifier,
         isLoading = state.isLoading,
         belowCard = (state.errorMessage?.let { PospNotice("Couldn't load your documents", it) } ?: state.notice
-            ?: state.lock.notice.takeIf { state.isWaitingForReview || state.lock == PospDocsLock.KYC_DONE })
+            ?: state.lock.notice.takeIf { state.isWaitingForReview || state.lock == PospDocsLock.KYC_DONE || state.lock == PospDocsLock.RECORD_MISSING })
             ?.let { notice -> { PospNoticeBanner(notice) } }
     ) {
         state.items.forEachIndexed { index, item ->
@@ -189,6 +190,12 @@ private fun PospListLoadingPreview() {
 @Composable
 private fun PospListErrorPreview() {
     PolicyBossTheme { PospDocumentListScreen(PospDocListState(errorMessage = "Check your connection and try again."), {}) }
+}
+
+@Preview(name = "POSP details missing", widthDp = 375, heightDp = 1100)
+@Composable
+private fun PospListRecordMissingPreview() {
+    PolicyBossTheme { PospDocumentListScreen(previewProgress.copy(lock = PospDocsLock.RECORD_MISSING), {}) }
 }
 
 @Preview(name = "Submitted", widthDp = 375, heightDp = 1100)

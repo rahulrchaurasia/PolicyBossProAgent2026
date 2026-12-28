@@ -64,7 +64,7 @@ private fun PospDocStep.art(): StepArt = when (this) {
     PospDocStep.SELF_PHOTO -> StepArt(painterResource(R.drawable.ic_self_photo), size = 28.dp)
     PospDocStep.EDUCATION -> StepArt(painterResource(R.drawable.ic_education), hasShield = true)
     PospDocStep.PAN -> StepArt(painterResource(R.drawable.ic_pan_card))
-    PospDocStep.ADDRESS -> StepArt(painterResource(R.drawable.ic_home), size = 28.dp, tint = AppColors.PrimaryBlue)
+    PospDocStep.ADDRESS -> StepArt(painterResource(R.drawable.ic_address))
     PospDocStep.BANK -> StepArt(painterResource(R.drawable.ic_bank_detail), hasShield = true)
     PospDocStep.NOMINEE -> StepArt(painterResource(R.drawable.ic_nominn_details), size = 26.dp)
     PospDocStep.OTHER_DETAILS ->

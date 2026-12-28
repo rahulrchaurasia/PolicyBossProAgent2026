@@ -245,6 +245,24 @@ class PospDocsViewModelTest {
         assertEquals("upload ADDRESS_PROOF", repository.calls.last { it.startsWith("upload") })
     }
 
+    @Test fun `the remove popup says what really goes`() = flowTest { vm ->
+        reopen(vm, PospDocStep.ADDRESS, details = PospResult.Success(saved(pincode = "400022")))
+        assertEquals(
+            "Your uploaded address proof will be removed. Your address will stay. You'll need to choose and upload a proof again before you can submit.",
+            vm.address.value.removeMessage
+        )
+        val both = allSent + record("ADDRESS_PROOF_BACK", "NA")
+        reopen(vm, PospDocStep.ADDRESS, both, PospResult.Success(saved(proof = PospAddressProof.VOTER_ID)))
+        assertTrue(vm.address.value.removeMessage.startsWith("Both sides of your ${PospAddressProof.VOTER_ID.label} will be removed."))
+    }
+
+    @Test fun `the remove popup promises no address when the server sent none`() = flowTest { vm ->
+        reopen(vm, PospDocStep.ADDRESS, details = PospResult.Success(null))
+        assertTrue(vm.address.value.isSaved)
+        assertFalse("will stay" in vm.address.value.removeMessage)
+        assertTrue("enter your address" in vm.address.value.removeMessage)
+    }
+
     @Test fun `a saved voter id shows, downloads and removes both sides`() = flowTest { vm ->
         val records = allSent + record("ADDRESS_PROOF_BACK", "NA")
         reopen(vm, PospDocStep.ADDRESS, records, PospResult.Success(saved(proof = PospAddressProof.VOTER_ID)))
@@ -678,6 +696,36 @@ class PospDocsViewModelTest {
         assertFalse(vm.list.value.canChangeDocuments); assertTrue(vm.list.value.isViewOnly(PospDocStep.NOMINEE))
         repository.statuses = PospResult.Success(allSent + rejected("KYC", "Not clear")); vm.loadStatuses(); runCurrent()
         assertEquals(PospDocsLock.NONE, vm.list.value.lock)
+    }
+
+    @Test fun `after kyc, lost posp details lock every step until they are back`() = flowTest { vm ->
+        val left = allSent.filter { it.docType != "PAN" } + record("KYC", "NA")
+        repository.saved = PospResult.Success(null); repository.statuses = PospResult.Success(left)
+        vm.loadStatuses(); runCurrent(); repository.calls.clear(); events.clear()
+        assertEquals(PospDocsLock.RECORD_MISSING, vm.list.value.lock)
+        assertTrue(PospDocStep.entries.all(vm.list.value::isViewOnly))
+        // A sent document opens to look at, and is not removed or replaced
+        vm.onListAction(PospDocsAction.OnStepClick(PospDocStep.SELF_PHOTO)); runCurrent()
+        assertEquals(PospDocsEvent.OpenStep(PospDocStep.SELF_PHOTO), events.last())
+        vm.onPhotoAction(PospDocsAction.OnRemoveDocClick); vm.onPhotoPicked("p"); runCurrent()
+        assertNull(vm.photo.value.photoUri)
+        // An empty step only says why
+        listOf(PospDocStep.PAN, PospDocStep.NOMINEE, PospDocStep.OTHER_DETAILS).forEach {
+            vm.onListAction(PospDocsAction.OnStepClick(it)); runCurrent()
+            assertTrue("$it", events.last() is PospDocsEvent.ShowMessage)
+        }
+        assertEquals(emptyList<String>(), repository.calls)
+        repository.saved = PospResult.Success(saved())
+        vm.onListAction(PospDocsAction.OnPrimaryClick); runCurrent()
+        assertEquals("Check again reads the server", PospDocsLock.NONE, vm.list.value.lock)
+    }
+
+    @Test fun `without kyc, or with a rejected one, missing details lock nothing`() = flowTest { vm ->
+        repository.saved = PospResult.Success(null)
+        listOf(emptyList(), allSent, allSent + rejected("KYC", "Not clear"), allSent + record("KYC", "NA").copy(docUrl = "")).forEach {
+            repository.statuses = PospResult.Success(it); vm.loadStatuses(); runCurrent()
+            assertEquals(PospDocsLock.NONE, vm.list.value.lock)
+        }
     }
 
     @Test fun `a document the check could not verify is locked too`() = flowTest { vm ->

@@ -45,6 +45,7 @@ import com.policyboss.policybosspro.feature.syncContact.ui.components.BossCoinRe
 import com.policyboss.policybosspro.feature.syncContact.ui.components.EarningHighlightCard
 import com.policyboss.policybosspro.feature.syncContact.ui.components.PillCtaButton
 import com.policyboss.policybosspro.feature.syncContact.ui.components.RadarRingsGraphic
+import com.policyboss.policybosspro.feature.syncContact.ui.dashboard.SYNC_CONTACT_DASHBOARD_TITLE
 import com.policyboss.policybosspro.ui.components.animation.AppLottieAnimation
 import com.policyboss.policybosspro.ui.theme.AppColors
 import com.policyboss.policybosspro.ui.theme.PolicyBossTheme
@@ -329,7 +330,7 @@ private fun ContactsFetchedSuccessContent(
                     Spacer(modifier = Modifier.height(22.dp))
 
                     PillCtaButton(
-                        text = "Discover Policy Boss",
+                        text = SYNC_CONTACT_DASHBOARD_TITLE,
                         onClick = onDiscoverClick,
                         modifier = Modifier.testTag("DiscoverPolicyBossButton")
                     )

@@ -218,6 +218,7 @@ class PospDocsViewModel @Inject constructor(
             PospDocsAction.OnBackClick -> send(PospDocsEvent.Close)
             PospDocsAction.OnRetryClick -> loadStatuses()
             PospDocsAction.OnPrimaryClick -> when {
+                _list.value.lock == PospDocsLock.RECORD_MISSING -> loadStatuses()
                 _list.value.isWaitingForReview -> send(PospDocsEvent.Close)
                 _list.value.isAllSubmitted -> send(PospDocsEvent.OpenUploaded)
                 else -> _list.value.nextStep?.let(::openStep)
@@ -230,6 +231,9 @@ class PospDocsViewModel @Inject constructor(
     private fun openStep(step: PospDocStep) {
         _list.update { it.copy(notice = null) }
         when {
+            // Nothing to look at, and nothing may be added
+            _list.value.lock == PospDocsLock.RECORD_MISSING && _list.value.items.none { it.step == step && it.docUrl.isNotBlank() } ->
+                PospDocsLock.RECORD_MISSING.notice?.let { send(PospDocsEvent.ShowMessage(it.title)) }
             // Only looked at: nothing has to be filled in first
             isViewOnly(step) -> {
                 prepare(step)

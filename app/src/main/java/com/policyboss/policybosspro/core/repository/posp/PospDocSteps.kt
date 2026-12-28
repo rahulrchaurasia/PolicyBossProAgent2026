@@ -34,7 +34,13 @@ class PospDocStepsLoader(
                 // Only helps to continue, so a failure here doesn't block the list
                 val details = savedCall.await()
                 val saved = (details as? PospResult.Success)?.data
-                val lock = if (details is PospResult.Success) saved?.lock ?: PospDocsLock.NONE else PospDocsLock.UNKNOWN
+                val lock = when {
+                    details !is PospResult.Success -> PospDocsLock.UNKNOWN
+                    saved != null -> saved.lock
+                    // A new user has no details yet, but no KYC either
+                    PospOnboardingMapper.hasKyc(statuses.data) -> PospDocsLock.RECORD_MISSING
+                    else -> PospDocsLock.NONE
+                }
                 // The server's answer, or this phone's own note that the final save succeeded
                 val isSaved = saved?.isComplete == true || appDataManager.isPospDetailsSaved()
                 PospResult.Success(PospDocSteps(items(statuses.data, isSaved), saved, PospOnboardingMapper.isKycRejected(statuses.data), lock))

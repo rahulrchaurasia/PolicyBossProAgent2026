@@ -91,6 +91,9 @@ enum class PospDocsLock(val notice: PospNotice?) {
 
     /** The server didn't tell. Never let a user remove a document that may be under review. */
     UNKNOWN(PospNotice("This can't be changed right now", "We couldn't check your application. Go back to the list and try again.", isError = false)),
+
+    /** KYC was started, but the server has lost the POSP details that tell how far it is. Nothing can change until they are back. */
+    RECORD_MISSING(PospNotice("Your documents can't be changed right now", "We couldn't find your POSP details on the server. Please check again later or contact support.", isError = false)),
 }
 
 private val SUBMITTED = setOf(PospDocsLock.IN_REVIEW, PospDocsLock.VERIFIED, PospDocsLock.APPROVED)
@@ -106,9 +109,9 @@ data class PospDocListState(
     /** Something was rejected after the submit: once it is sent again, the application is submitted again. */
     val needsSubmitAgain: Boolean = false,
 ) {
-    /** A rejected step, or one the server has nothing for, stays open. */
+    /** A rejected step, or one the server has nothing for, stays open, unless the POSP details are missing. */
     fun isViewOnly(step: PospDocStep): Boolean =
-        lock != PospDocsLock.NONE && items.any { it.step == step && it.status.isSubmitted }
+        lock == PospDocsLock.RECORD_MISSING || lock != PospDocsLock.NONE && items.any { it.step == step && it.status.isSubmitted }
 
     /** Why [step] can only be viewed, or null when it can change. */
     fun lockNotice(step: PospDocStep): PospNotice? = lock.notice.takeIf { isViewOnly(step) }

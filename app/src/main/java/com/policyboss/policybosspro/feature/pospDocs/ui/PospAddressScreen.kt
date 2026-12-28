@@ -166,8 +166,7 @@ private fun SavedAddressProof(state: PospAddressState, onAction: (PospDocsAction
         onRemove = { onAction(PospDocsAction.OnRemoveDocClick) }.takeIf { !isViewOnly },
         enabled = !state.isLoading,
         removeTitle = "Remove address proof",
-        removeMessage = "Only the proof will be removed. Your address will stay. " +
-            "You'll need to upload a proof again before you can submit.",
+        removeMessage = state.removeMessage,
     )
     if (!isViewOnly) Text(
         text = "To change this, remove it first.",

@@ -253,6 +253,10 @@ object PospOnboardingMapper {
     fun isKycRejected(records: List<PospDocumentRecord>): Boolean =
         records.lastOrNull { it.docType == "KYC" }?.let(::status) == PospDocStatus.REJECTED
 
+    /** KYC was done or started, and nobody rejected it. */
+    fun hasKyc(records: List<PospDocumentRecord>): Boolean =
+        records.lastOrNull { it.docType == "KYC" }?.hasFile == true && !isKycRejected(records)
+
     /** The document a step uploads, or null for a step with no document (nominee). Shared by status, remove and download. */
     fun docTypeFor(step: PospDocStep): PospDocType? = when (step) {
         PospDocStep.SELF_PHOTO -> PospDocType.PROFILE
