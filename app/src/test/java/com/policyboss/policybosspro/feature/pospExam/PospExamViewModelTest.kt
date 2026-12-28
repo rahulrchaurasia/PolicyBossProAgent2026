@@ -139,6 +139,22 @@ class PospExamViewModelTest {
         assertEquals("no", vm.now.selectedOption); assertEquals(1, vm.now.reachedIndex)
     }
 
+    @Test fun `after a fail the user can go home`() {
+        exam.past = PospResult.Success(false)
+        examTest { vm -> vm.onAction(PospExamAction.OnBackClick); runCurrent(); assertEquals(listOf<PospExamEvent>(PospExamEvent.Close), events) }
+    }
+
+    @Test fun `previous keeps the answers and stays inside the section`() = examTest { vm ->
+        tap(vm); assertFalse(vm.now.hasPreviousQuestion)
+        answer(vm, "no"); assertTrue(vm.now.hasPreviousQuestion)
+        vm.onAction(PospExamAction.OnQuestionNumberClick(vm.now.questionIndex - 1))
+        assertEquals("no", vm.now.selectedOption); assertFalse(vm.now.hasPreviousQuestion)
+        answer(vm, "yes"); assertEquals(1, vm.now.questionIndex)
+        answer(vm)
+        assertEquals("yes", exam.lastAnswers.first().selected)
+        assertEquals(1, vm.now.sectionIndex); assertFalse("the saved section stays closed", vm.now.hasPreviousQuestion)
+    }
+
     @Test fun `a section that is not saved stays open and can be sent again`() = examTest { vm ->
         exam.save = failed
         tap(vm); answer(vm); answer(vm)

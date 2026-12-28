@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -17,6 +18,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -99,13 +103,20 @@ fun PospExamScreen(state: PospExamState, onAction: (PospExamAction) -> Unit) {
         PospExamPhase.CLEARED -> PospExamHero(
             image = R.drawable.ic_posp_exam_cleared, title = "You have successfully cleared!",
             message = "Congratulations, here's your certificate of 'Training' completion",
-            buttonText = "Start selling", onButtonClick = onPrimary, onBackClick = onBack,
-            extra = { CertificateRow(state.isLoading) { onAction(PospExamAction.OnDownloadCertificateClick) } }
+            buttonText = "Back to Home", onButtonClick = onPrimary, onBackClick = onBack,
+            extra = {
+                state.notice?.let {
+                    PospNoticeBanner(it)
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
+                CertificateRow(state.isLoading) { onAction(PospExamAction.OnDownloadCertificateClick) }
+            }
         )
         PospExamPhase.FAILED -> PospExamHero(
             image = R.drawable.ic_posp_exam_cross, title = "You didn't pass the exam this time.",
             message = "Unfortunately, you couldn't make it through. You can continue to re-attempt.",
             buttonText = "Try again", onButtonClick = onPrimary, onBackClick = onBack, isError = true,
+            secondaryText = "Back to Home", onSecondaryClick = onBack,
             isLoading = state.isLoading, extra = state.notice?.let { { PospNoticeBanner(it) } }
         )
     }
@@ -205,7 +216,7 @@ private val previewState = PospExamState(
     phase = PospExamPhase.QUESTIONS,
     sections = listOf(
         PospExamSection(1, "General Insurance", List(15) {
-            PospExamQuestion(it, 1, "What is the No Claim Bonus (NCB) in motor insurance?", listOf("Europe", "Discount for no claim", "Asia", "North America"))
+            PospExamQuestion(it, 1, "Question ${it + 1}: What is the No Claim Bonus (NCB) in motor insurance?", listOf("Europe", "Discount for no claim", "Asia", "North America"))
         })
     ),
     questionIndex = 1,
@@ -231,9 +242,35 @@ private fun KycRejectedPreview() = PreviewOf(PospExamState(phase = PospExamPhase
 @Composable
 private fun DocumentRejectedPreview() = PreviewOf(PospExamState(phase = PospExamPhase.NOT_READY, gate = PospExamGate.DOCUMENT_REJECTED))
 
+@Preview(name = "Question 1, no Previous", widthDp = 375, heightDp = 812)
+@Composable
+private fun FirstQuestionPreview() = PreviewOf(previewState.copy(questionIndex = 0))
+
+@Preview(name = "Question, large text", widthDp = 375, heightDp = 812, fontScale = 1.8f)
+@Composable
+private fun LargeTextPreview() = PreviewOf(previewState)
+
 @Preview(name = "Question", widthDp = 375, heightDp = 812)
 @Composable
 private fun QuestionPreview() = PreviewOf(previewState)
+
+/** Can be tapped, to try the options and the slide without a real exam. */
+@Preview(name = "Question, try the options", widthDp = 375, heightDp = 812)
+@Composable
+private fun TryOptionsPreview() {
+    var state by remember { mutableStateOf(previewState) }
+    PolicyBossTheme {
+        PospExamScreen(state) { action ->
+            val index = state.questionIndex
+            state = when (action) {
+                is PospExamAction.OnOptionClick -> state.copy(answers = state.answers + (index to action.option))
+                is PospExamAction.OnQuestionNumberClick -> state.copy(questionIndex = action.index)
+                PospExamAction.OnPrimaryClick -> state.copy(questionIndex = index + 1, reachedIndex = maxOf(state.reachedIndex, index + 1))
+                else -> state
+            }
+        }
+    }
+}
 
 @Preview(name = "Question, selected", widthDp = 375, heightDp = 812)
 @Composable

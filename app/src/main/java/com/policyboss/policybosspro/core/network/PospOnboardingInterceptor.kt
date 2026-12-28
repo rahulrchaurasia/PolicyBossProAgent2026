@@ -10,7 +10,7 @@ import retrofit2.Invocation
 import java.util.concurrent.TimeUnit
 
 private val POSP_HOST = NetworkConstants.QUOTE_API_BASE_URL.toHttpUrl().host
-private val POSP_PATHS = listOf("/onboarding/", "/generateOTP", "/resendOTP")
+private val POSP_PATHS = listOf("/onboarding/", "/generateOTP", "/resendOTP", "/verifyOTP")
 
 /** True for the POSP onboarding and OTP calls, which share a host with the quote APIs. */
 fun HttpUrl.isPospOnboardingCall(): Boolean =

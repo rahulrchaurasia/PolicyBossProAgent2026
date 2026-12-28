@@ -28,7 +28,6 @@ import com.policyboss.policybosspro.feature.home.component.home.bottomsheet.Sync
 import com.policyboss.policybosspro.feature.home.model.home.RenewalOption
 import com.policyboss.policybosspro.feature.home.model.homeState.HomeAction
 import com.policyboss.policybosspro.feature.home.model.homeState.HomeUiEvent
-import com.policyboss.policybosspro.feature.home.model.pospSetup.PospSetupLinks
 import com.policyboss.policybosspro.feature.home.viemodel.HomeViewModel
 
 @Composable
@@ -47,6 +46,7 @@ fun HomeRoute(
     onNavigateToPospDocs: () -> Unit = {},
     onNavigateToPospExam: () -> Unit = {},
     onNavigateToPospTraining: () -> Unit = {},
+    onNavigateToBenefitsVideo: (videoId: String) -> Unit = {},
     onNavigateToWebView: (url: String, title: String) -> Unit = { _, _ -> },
     viewModel: HomeViewModel = hiltViewModel()
 ) {
@@ -86,6 +86,8 @@ fun HomeRoute(
                 is HomeUiEvent.NavigateToPospExam -> onNavigateToPospExam()
 
                 is HomeUiEvent.NavigateToPospTraining -> onNavigateToPospTraining()
+
+                is HomeUiEvent.NavigateToBenefitsVideo -> onNavigateToBenefitsVideo(event.videoId)
 
                 is HomeUiEvent.ShowSnackbar -> {
                     snackbarHostState.showSnackbar(event.message)
@@ -177,11 +179,6 @@ fun HomeRoute(
                         )
                     } else {
                         withoutNumberNotice = WithoutNumberProduct.CAR
-                    }
-                }
-                is HomeAction.OnPospViewBenefitsClick -> {
-                    PospSetupLinks.benefitsUrl()?.let { url ->
-                        onNavigateToWebView(url, "POSP Benefits")
                     }
                 }
                 else -> viewModel.onAction(action)

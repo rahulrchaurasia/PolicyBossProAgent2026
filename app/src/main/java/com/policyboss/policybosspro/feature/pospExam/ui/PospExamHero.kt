@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -22,6 +23,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +62,9 @@ internal fun PospExamHero(
     isLoading: Boolean = false,
     /** Off for waiting screens, which have nothing to tap. */
     isButtonShown: Boolean = true,
+    /** A second, quieter choice under the button. */
+    secondaryText: String? = null,
+    onSecondaryClick: () -> Unit = {},
     extra: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val colors = if (isError) listOf(AppColors.PospExamFailTop, AppColors.PospExamFailBottom)
@@ -107,6 +112,12 @@ internal fun PospExamHero(
                 Spacer(modifier = Modifier.height(24.dp))
                 if (isButtonShown) {
                     PospExamButton(text = if (isLoading) "Please wait" else buttonText, onClick = onButtonClick, enabled = !isLoading)
+                }
+                if (secondaryText != null) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    TextButton(onClick = onSecondaryClick, enabled = !isLoading, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text(text = secondaryText, style = MaterialTheme.typography.labelMediumSemiBold, color = AppColors.PospExamButton)
+                    }
                 }
             }
         }

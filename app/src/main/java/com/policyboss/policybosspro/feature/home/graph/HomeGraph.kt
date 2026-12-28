@@ -1,5 +1,6 @@
 package com.policyboss.policybosspro.feature.home.graph
 
+import com.policyboss.policybosspro.feature.pospBenefits.navigation.pospBenefitsVideoScreen
 import android.widget.Toast
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
@@ -134,12 +135,16 @@ fun NavGraphBuilder.homeGraph(
                 onNavigateToPospTraining = {
                     appNavigator.navigateTo(Dest.PospTraining) { launchSingleTop = true }
                 },
+                onNavigateToBenefitsVideo = { videoId ->
+                    appNavigator.navigateTo(Dest.PospBenefitsVideo(videoId)) { launchSingleTop = true }
+                },
                 onNavigateToWebView = { url, title ->
                     appNavigator.navigateTo(Dest.CommonWebView(url = url, title = title))
                 }
             )
         }
 
+        pospBenefitsVideoScreen(appNavigator)
         pospDocsGraph(appNavigator)
         pospExamScreen(appNavigator)
         pospTrainingScreen(appNavigator)

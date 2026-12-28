@@ -1,7 +1,13 @@
 package com.policyboss.policybosspro.feature.pospExam.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,18 +26,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +46,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospNoticeBanner
@@ -46,11 +54,14 @@ import com.policyboss.policybosspro.feature.pospExam.model.PospExamAction
 import com.policyboss.policybosspro.feature.pospExam.model.PospExamQuestion
 import com.policyboss.policybosspro.feature.pospExam.model.PospExamState
 import com.policyboss.policybosspro.ui.components.offline.statusBarTopPadding
+import com.policyboss.policybosspro.ui.components.radio.AppRadioButton
 import com.policyboss.policybosspro.ui.theme.AppColors
 import com.policyboss.policybosspro.ui.theme.bodyMediumNormal
 import com.policyboss.policybosspro.ui.theme.labelSmallSemiBold
 
 private val CardShape = RoundedCornerShape(24.dp)
+private const val OPTION_ANIMATION_MS = 180
+private const val SLIDE_MS = 300
 
 @Composable
 internal fun PospExamQuestionScreen(state: PospExamState, onAction: (PospExamAction) -> Unit) {
@@ -63,29 +74,22 @@ internal fun PospExamQuestionScreen(state: PospExamState, onAction: (PospExamAct
             reached = state.reachedIndex,
             onClick = { onAction(PospExamAction.OnQuestionNumberClick(it)) }
         )
-        Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 32.dp, bottom = 24.dp)) {
+        PreviousRow(
+            counter = "${state.questionIndex + 1} of ${section.questions.size}",
+            isPreviousShown = state.hasPreviousQuestion,
+            isEnabled = !state.isLoading,
+            onPreviousClick = { onAction(PospExamAction.OnQuestionNumberClick(state.questionIndex - 1)) }
+        )
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             // The next card peeking out from below
             Surface(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                modifier = Modifier.fillMaxSize().padding(start = 36.dp, end = 36.dp, top = 12.dp, bottom = 24.dp),
                 shape = CardShape,
                 color = AppColors.PospExamCard,
                 border = BorderStroke(1.dp, AppColors.BorderSecondary),
                 content = {}
             )
-            Surface(
-                modifier = Modifier.fillMaxSize().padding(bottom = 14.dp),
-                shape = CardShape,
-                color = AppColors.PospExamCard,
-                border = BorderStroke(1.dp, AppColors.BorderSecondary),
-                shadowElevation = 4.dp
-            ) {
-                QuestionCard(
-                    counter = "${section.name} · ${state.questionIndex + 1}/${section.questions.size}",
-                    question = question,
-                    state = state,
-                    onAction = onAction
-                )
-            }
+            SlidingCard(QuestionPage(state.sectionIndex, state.questionIndex, section.name, question), state, onAction)
         }
         PospExamButton(
             text = if (state.isLoading) "Please wait" else "Submit answer",
@@ -96,12 +100,84 @@ internal fun PospExamQuestionScreen(state: PospExamState, onAction: (PospExamAct
     }
 }
 
+/** What one card shows. The card sliding out keeps its own question. */
+private data class QuestionPage(val section: Int, val index: Int, val sectionName: String, val question: PospExamQuestion)
+
+/** The next question comes in from the right, an earlier one from the left. */
 @Composable
-private fun QuestionCard(counter: String, question: PospExamQuestion, state: PospExamState, onAction: (PospExamAction) -> Unit) {
+private fun SlidingCard(page: QuestionPage, state: PospExamState, onAction: (PospExamAction) -> Unit) {
+    AnimatedContent(
+        targetState = page,
+        modifier = Modifier.fillMaxSize(),
+        contentKey = { it.section to it.index },
+        transitionSpec = {
+            val isNext = compareValuesBy(targetState, initialState, { it.section }, { it.index }) > 0
+            val towards = if (isNext) SlideDirection.Start else SlideDirection.End
+            slideIntoContainer(towards, tween(SLIDE_MS)) togetherWith slideOutOfContainer(towards, tween(SLIDE_MS))
+        },
+        label = "question"
+    ) { shown ->
+        Surface(
+            modifier = Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 38.dp),
+            shape = CardShape,
+            color = AppColors.PospExamCard,
+            border = BorderStroke(1.dp, AppColors.BorderSecondary),
+            shadowElevation = 4.dp
+        ) {
+            QuestionCard(shown.sectionName, shown.question, isCurrent = shown.question.id == page.question.id, state, onAction)
+        }
+    }
+}
+
+/** Below the numbers. The row keeps its height without Previous, so the card doesn't jump after question 1. */
+@Composable
+private fun PreviousRow(counter: String, isPreviousShown: Boolean, isEnabled: Boolean, onPreviousClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 12.dp).heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (isPreviousShown) {
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(enabled = isEnabled, role = Role.Button, onClickLabel = "Open the question before", onClick = onPreviousClick)
+                    .heightIn(min = 48.dp)
+                    .padding(end = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier.size(40.dp).background(AppColors.Surface, CircleShape).border(1.dp, AppColors.BorderPrimary, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = null,
+                        tint = AppColors.PospExamButton,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(text = "Previous", style = MaterialTheme.typography.titleSmall, color = AppColors.TextPrimary, maxLines = 1)
+            }
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        Text(text = counter, style = MaterialTheme.typography.bodyMediumNormal, color = AppColors.TextSecondary, maxLines = 1, softWrap = false)
+    }
+}
+
+/** [isCurrent] is false while the card slides out: it can't be answered any more. */
+@Composable
+private fun QuestionCard(
+    sectionName: String,
+    question: PospExamQuestion,
+    isCurrent: Boolean,
+    state: PospExamState,
+    onAction: (PospExamAction) -> Unit
+) {
     val scroll = rememberScrollState()
-    LaunchedEffect(question.id) { scroll.scrollTo(0) }
-    Column(modifier = Modifier.verticalScroll(scroll).padding(24.dp)) {
-        Text(text = counter, style = MaterialTheme.typography.bodyMediumNormal, color = AppColors.TextSecondary)
+    // With nothing to scroll, a finger that moves a little must still count as a tap
+    Column(modifier = Modifier.verticalScroll(scroll, enabled = scroll.maxValue > 0).padding(24.dp)) {
+        Text(text = sectionName, style = MaterialTheme.typography.bodyMediumNormal, color = AppColors.TextSecondary)
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = question.text,
@@ -112,40 +188,50 @@ private fun QuestionCard(counter: String, question: PospExamQuestion, state: Pos
         Spacer(modifier = Modifier.height(28.dp))
         Column(modifier = Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             question.options.forEach { option ->
-                OptionRow(option, isSelected = option == state.selectedOption, onClick = { onAction(PospExamAction.OnOptionClick(option)) })
+                OptionRow(
+                    text = option,
+                    isSelected = option == state.answers[question.id],
+                    onClick = { if (isCurrent) onAction(PospExamAction.OnOptionClick(option)) }
+                )
             }
         }
-        if (state.isAnswerMissing) {
+        if (isCurrent && state.isAnswerMissing) {
             Spacer(modifier = Modifier.height(12.dp))
             Text(text = "Choose an answer to continue.", style = MaterialTheme.typography.bodyMediumNormal, color = AppColors.ErrorRed)
         }
-        state.notice?.let {
+        state.notice?.takeIf { isCurrent }?.let {
             Spacer(modifier = Modifier.height(16.dp))
             PospNoticeBanner(it)
         }
     }
 }
 
+/** The whole card is one tap target. */
 @Composable
 private fun OptionRow(text: String, isSelected: Boolean, onClick: () -> Unit) {
+    val background by animateColorAsState(
+        targetValue = if (isSelected) AppColors.PospExamOptionSelected else AppColors.Surface,
+        animationSpec = tween(OPTION_ANIMATION_MS),
+        label = "optionBackground"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (isSelected) AppColors.PospExamButton else AppColors.BorderPrimary,
+        animationSpec = tween(OPTION_ANIMATION_MS),
+        label = "optionBorder"
+    )
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        selected = isSelected,
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().semantics { role = Role.RadioButton },
         shape = RoundedCornerShape(12.dp),
-        color = if (isSelected) AppColors.PospExamOptionSelected else AppColors.Surface,
-        border = BorderStroke(1.dp, if (isSelected) AppColors.PospExamButton else AppColors.BorderPrimary)
+        color = background,
+        border = BorderStroke(1.dp, borderColor)
     ) {
         Row(
-            modifier = Modifier
-                .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)
-                .heightIn(min = 56.dp)
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+            modifier = Modifier.heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            RadioButton(
-                selected = isSelected,
-                onClick = null,
-                colors = RadioButtonDefaults.colors(selectedColor = AppColors.PospExamButton, unselectedColor = AppColors.Gray)
-            )
+            AppRadioButton(selected = isSelected, onClick = null, size = 22.dp)
             Spacer(modifier = Modifier.width(16.dp))
             Text(text = text, style = MaterialTheme.typography.titleSmall, color = AppColors.TextPrimary)
         }

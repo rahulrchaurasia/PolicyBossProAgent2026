@@ -95,10 +95,13 @@ class PospSetupCardTest {
         return AppDataManager(store)
     }
 
+    private var pastExam: PospResult<Boolean?> = PospResult.Success(null)
+    private var pastExamCalls = 0
+
     private fun createViewModel(appDataManager: AppDataManager) = HomeViewModel(
         appDataManager = appDataManager,
         homeRepository = fakeHomeRepository,
-        pospStatusRepository = LocalPospStatusRepository(appDataManager, documents),
+        pospStatusRepository = LocalPospStatusRepository(appDataManager, documents) { pastExamCalls++; pastExam },
         connectivityObserver = fakeConnectivityObserver
     )
 
@@ -191,7 +194,42 @@ class PospSetupCardTest {
         }
     }
 
+    @Test
+    fun `the video id is read from any usual YouTube link`() {
+        listOf(
+            "https://www.youtube.com/watch?v=abcDEF_12-3", "https://youtu.be/abcDEF_12-3?si=x", "https://m.youtube.com/watch?app=m&v=abcDEF_12-3&t=5",
+            "https://youtube.com/shorts/abcDEF_12-3", " https://www.youtube.com/embed/abcDEF_12-3 ",
+        ).forEach { assertEquals(it, "abcDEF_12-3", PospSetupLinks.benefitsVideoId(it)) }
+        listOf(null, "", "https://www.youtube.com/user/policyboss", "https://evil.example/watch?v=abcDEF_12-3", "https://youtu.be/abcDEF_12-3extra")
+            .forEach { assertNull(it, PospSetupLinks.benefitsVideoId(it)) }
+    }
+
     // ---- Home ViewModel ----
+
+    @Test
+    fun `view benefits shows the video card, which opens and closes`() = runTest(testDispatcher) {
+        val viewModel = createViewModel(createAppDataManager())
+        advanceUntilIdle()
+
+        viewModel.openBenefits("abcDEF_12-3")
+        assertEquals("abcDEF_12-3", viewModel.uiState.value.benefitsVideoId)
+        viewModel.onAction(HomeAction.OnBenefitsVideoClick)
+        assertEquals(HomeUiEvent.NavigateToBenefitsVideo("abcDEF_12-3"), viewModel.uiEvent.first())
+        assertEquals("the card is still there after the video", "abcDEF_12-3", viewModel.uiState.value.benefitsVideoId)
+        viewModel.onAction(HomeAction.OnBenefitsVideoCloseClick)
+        assertNull(viewModel.uiState.value.benefitsVideoId)
+    }
+
+    @Test
+    fun `view benefits opens the page while there is no video`() = runTest(testDispatcher) {
+        val viewModel = createViewModel(createAppDataManager())
+        advanceUntilIdle()
+
+        viewModel.openBenefits(null)
+
+        assertNull(viewModel.uiState.value.benefitsVideoId)
+        assertEquals(HomeUiEvent.NavigateToWebView("https://www.policyboss.com/posp", "POSP Benefits"), viewModel.uiEvent.first())
+    }
 
     @Test
     fun `documents step opens the app's own screens in debug builds`() = runTest(testDispatcher) {
@@ -370,6 +408,34 @@ class PospSetupCardTest {
         assertEquals("12 of 30 hrs done", note())
         data.saveUserMobile("9123456780"); advanceUntilIdle()
         assertNull(note())
+    }
+
+    @Test
+    fun `home says when the exam was not passed`() = runTest(testDispatcher) {
+        val data = createAppDataManager()
+        data.saveUserMobile("9876543210")
+        documents.statuses = PospResult.Success(
+            listOf("PROFILE", "QUALIFICATION", "PAN", "POSP_ACC_DOC").map { PospDocumentRecord(it, "Approved", "Yes", "", "https://files.example/$it.jpg") }
+        )
+        documents.kyc = PospResult.Success(PospKycStatus.DONE)
+        fun training(isPanAtIib: Boolean) {
+            documents.saved = PospResult.Success(
+                PospSavedDetails("", false, null, null, null, "", false, "", "", "", "", training = PospTraining(true, true, 30, isPanAtIib = isPanAtIib))
+            )
+        }
+        val viewModel = createViewModel(data)
+        fun note() = viewModel.uiState.value.pospSetup!!.steps.first().note
+        fun refresh() { viewModel.refreshPospStatus(); advanceUntilIdle() }
+
+        training(isPanAtIib = false); refresh()
+        assertEquals("Exam pending approval", note()); assertEquals("a closed exam has no result", 0, pastExamCalls)
+        training(isPanAtIib = true); refresh()
+        assertEquals("Start exam", note())
+        pastExam = PospResult.Success(false); refresh()
+        assertEquals("Exam not passed, try again", note())
+        assertTrue(viewModel.uiState.value.pospSetup!!.steps.first().opensExam)
+        pastExam = PospResult.Failed(ErrorMessages.of(ErrorKind.TIMEOUT)); refresh()
+        assertEquals("offline keeps it", "Exam not passed, try again", note())
     }
 
     @Test

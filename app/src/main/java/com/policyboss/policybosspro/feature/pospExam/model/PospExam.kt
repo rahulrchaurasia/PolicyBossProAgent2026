@@ -101,6 +101,8 @@ data class PospExamState(
 ) {
     val section: PospExamSection? get() = sections.getOrNull(sectionIndex)
     val question: PospExamQuestion? get() = section?.questions?.getOrNull(questionIndex)
+    /** Within this section only: the section before is already saved. */
+    val hasPreviousQuestion: Boolean get() = questionIndex > 0
     val selectedOption: String? get() = question?.let { answers[it.id] }
 }
 

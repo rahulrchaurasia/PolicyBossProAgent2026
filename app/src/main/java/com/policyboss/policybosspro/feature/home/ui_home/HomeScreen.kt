@@ -1,5 +1,6 @@
 package com.policyboss.policybosspro.feature.home.ui_home
 
+import com.policyboss.policybosspro.feature.home.component.home.card.BenefitsVideoCard
 import com.policyboss.policybosspro.ui.components.offline.statusBarTopPadding
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -465,6 +466,16 @@ fun HomeScreen(
                 }
             }
         }
+
+        // "View Benefits" video card, above the bottom bar
+        BenefitsVideoCard(
+            videoId = uiState.benefitsVideoId.takeIf { uiState.pospSetup != null },
+            onOpenClick = { onAction(HomeAction.OnBenefitsVideoClick) },
+            onCloseClick = { onAction(HomeAction.OnBenefitsVideoCloseClick) },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 16.dp, bottom = contentPadding.calculateBottomPadding() + 12.dp)
+        )
     }
 }
 

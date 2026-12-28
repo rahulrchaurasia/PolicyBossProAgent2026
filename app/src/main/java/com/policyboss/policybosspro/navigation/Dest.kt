@@ -183,6 +183,10 @@ sealed class Dest {
     @Serializable
     data object PospTraining : Dest()
 
+    /** The "View Benefits" video, opened from the small card on Home. */
+    @Serializable
+    data class PospBenefitsVideo(val videoId: String) : Dest()
+
     @Serializable
     object CashlessGarage : Dest()
 

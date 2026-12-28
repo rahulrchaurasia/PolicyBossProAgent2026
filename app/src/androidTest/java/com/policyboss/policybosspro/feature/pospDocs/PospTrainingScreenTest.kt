@@ -65,7 +65,7 @@ class PospTrainingScreenTest {
         compose.setContent {
             PolicyBossTheme {
                 PospSetupCard(
-                    state = PospSetupUi.from(PospStage.JUST_REGISTERED.status.withDocuments(steps, kyc).withTraining(training, steps))!!,
+                    state = PospSetupUi.from(PospStage.JUST_REGISTERED.status.withDocuments(steps, kyc).withTraining(training, steps, kyc))!!,
                     onStepClick = {}, onViewBenefitsClick = {},
                 )
             }

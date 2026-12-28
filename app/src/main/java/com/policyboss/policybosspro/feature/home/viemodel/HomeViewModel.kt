@@ -293,6 +293,17 @@ class HomeViewModel @Inject constructor(
         pospStatusJob = viewModelScope.launch { pospStatusRepository.refresh() }
     }
 
+    /** Shows the video card, or the benefits page while there is no video. */
+    internal fun openBenefits(videoId: String?) {
+        if (videoId != null) {
+            _uiState.update { it.copy(benefitsVideoId = videoId) }
+        } else {
+            PospSetupLinks.benefitsUrl()?.let {
+                _uiEvent.trySend(HomeUiEvent.NavigateToWebView(it, PospSetupConfig.BENEFITS_TITLE))
+            }
+        }
+    }
+
     /** The documents form needs the user's ssid from the saved session, so the link is built here. */
     private fun openPospStep(step: PospSetupStepType) {
         if (step == PospSetupStepType.DOCS_KYC && PospSetupConfig.USE_NATIVE_DOCS) {
@@ -346,6 +357,14 @@ class HomeViewModel @Inject constructor(
             }
 
             is HomeAction.OnPospSetupStepClick -> openPospStep(action.step)
+
+            is HomeAction.OnPospViewBenefitsClick -> openBenefits(PospSetupLinks.benefitsVideoId())
+
+            is HomeAction.OnBenefitsVideoClick -> _uiState.value.benefitsVideoId?.let {
+                _uiEvent.trySend(HomeUiEvent.NavigateToBenefitsVideo(it))
+            }
+
+            is HomeAction.OnBenefitsVideoCloseClick -> _uiState.update { it.copy(benefitsVideoId = null) }
 
             is HomeAction.OnRegistrationNumberChange -> {
                 val allowBh = VehicleRegistrationValidator.allowsBhSeries(_uiState.value.selectedQuoteTab)

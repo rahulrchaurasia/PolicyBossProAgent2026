@@ -45,9 +45,15 @@ data class PospStatus(
 
     /**
      * This status with the real training. Null = the server has not told yet, or has no POSP record.
+     * [hasFailedExam]: taken and not passed, so it can be taken again.
      * [PospExamGate] tells when the exam opens. What the user must fix is explained on the exam screen.
      */
-    fun withTraining(real: PospTraining?, steps: List<PospDocListItem>, kyc: PospKycStatus?): PospStatus {
+    fun withTraining(
+        real: PospTraining?,
+        steps: List<PospDocListItem>,
+        kyc: PospKycStatus?,
+        hasFailedExam: Boolean = false,
+    ): PospStatus {
         if (journey == PospJourney.COMPLETED || training.status == PospSetupStepStatus.DONE || real == null) return this
         val gate = PospExamGate.of(real, steps, kyc)
         val step = when {
@@ -58,6 +64,8 @@ data class PospStatus(
             )
             gate == PospExamGate.DOCUMENTS_LEFT -> PospStepState(PospSetupStepStatus.IN_PROGRESS, note = "Upload documents to unlock exam")
             gate == PospExamGate.APPROVAL_PENDING -> PospStepState(PospSetupStepStatus.IN_PROGRESS, note = "Exam pending approval")
+            gate == PospExamGate.OPEN && hasFailedExam ->
+                PospStepState(PospSetupStepStatus.IN_PROGRESS, note = "Exam not passed, try again", opensExam = true)
             else -> PospStepState(PospSetupStepStatus.IN_PROGRESS, note = examNote(gate), opensExam = true)
         }
         val hours = if (real.isCompleted) PospTraining.TOTAL_HOURS else real.completedHours
