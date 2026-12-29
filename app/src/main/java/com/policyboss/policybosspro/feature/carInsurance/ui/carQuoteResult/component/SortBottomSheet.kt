@@ -84,8 +84,7 @@ fun SortBottomSheet(
                     AppRadioButton(
                         selected = isSelected,
                         onClick = null,
-                        selectedColor = AppColors.PrimaryBlue,
-                        selectedBorderColor = AppColors.PrimaryDark
+                        selectedColor = AppColors.PrimaryBlue
                     )
                 }
                 HorizontalDivider(color = AppColors.Slate100)
