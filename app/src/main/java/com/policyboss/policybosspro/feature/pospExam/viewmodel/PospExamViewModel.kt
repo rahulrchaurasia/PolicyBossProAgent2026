@@ -9,6 +9,7 @@ import com.policyboss.policybosspro.feature.pospDocs.data.model.PospResult
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsMessages
 import com.policyboss.policybosspro.feature.pospDocs.model.PospKycStatus
 import com.policyboss.policybosspro.feature.pospExam.data.PospExamRepository
+import com.policyboss.policybosspro.feature.pospExam.data.PospExamTestRun
 import com.policyboss.policybosspro.feature.pospExam.model.PospExamAction
 import com.policyboss.policybosspro.feature.pospExam.model.PospExamAnswer
 import com.policyboss.policybosspro.feature.pospExam.model.PospExamEvent
@@ -34,7 +35,7 @@ import javax.inject.Inject
  */
 @HiltViewModel
 class PospExamViewModel @Inject constructor(
-    private val exam: PospExamRepository,
+    private val realExam: PospExamRepository,
     private val documents: PospDocumentsRepository,
     private val appDataManager: AppDataManager,
 ) : ViewModel() {
@@ -46,6 +47,7 @@ class PospExamViewModel @Inject constructor(
     val events = _events.receiveAsFlow()
 
     private val stepsLoader = PospDocStepsLoader(documents, appDataManager)
+    private var exam: PospExamRepository = realExam
     private var trainingId = 0
     private var workJob: Job? = null
     private var resendTimerJob: Job? = null
@@ -104,6 +106,11 @@ class PospExamViewModel @Inject constructor(
 
     private fun check() = work {
         _state.value = PospExamState()
+        if (PospExamTestRun.isFor(appDataManager.getUserSsId())) {
+            exam = PospExamTestRun(realExam)
+            _state.value = PospExamState(phase = PospExamPhase.READY, notice = PospExamTestRun.START_NOTICE)
+            return@work
+        }
         coroutineScope {
             val stepsCall = async { stepsLoader.load() }
             val trainingCall = async { documents.getTraining() }
@@ -253,6 +260,10 @@ class PospExamViewModel @Inject constructor(
 
     /** The code is already checked, so a retry starts here and never asks for a new one. */
     private suspend fun submitExam() {
+        if (exam is PospExamTestRun) {
+            _state.value = PospExamState(phase = PospExamPhase.CLEARED, notice = PospExamTestRun.END_NOTICE)
+            return
+        }
         _state.update { it.copy(isLoading = true, notice = null) }
         val saved = exam.saveAnswers(allAnswers())
         if (saved !is PospResult.Success) return showNotice(saved)

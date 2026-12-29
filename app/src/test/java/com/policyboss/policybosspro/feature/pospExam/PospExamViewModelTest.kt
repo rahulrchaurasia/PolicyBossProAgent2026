@@ -13,6 +13,7 @@ import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStatus
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStep
 import com.policyboss.policybosspro.feature.pospDocs.model.PospKycStatus
 import com.policyboss.policybosspro.feature.pospDocs.model.PospTraining
+import com.policyboss.policybosspro.feature.pospExam.data.PospExamTestRun
 import com.policyboss.policybosspro.feature.pospExam.data.PospExamRepository
 import com.policyboss.policybosspro.feature.pospExam.model.*
 import com.policyboss.policybosspro.feature.pospExam.viewmodel.PospExamViewModel
@@ -78,7 +79,9 @@ class PospExamViewModelTest {
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() { storeJob.cancel(); Dispatchers.resetMain(); storeFile.delete() }
 
-    private fun examTest(body: suspend TestScope.(PospExamViewModel) -> Unit) = runTest(dispatcher) {
+    private fun examTest(body: suspend TestScope.(PospExamViewModel) -> Unit) = runTest(dispatcher) { examTest0(this, body) }
+
+    private suspend fun examTest0(scope: TestScope, body: suspend TestScope.(PospExamViewModel) -> Unit) = with(scope) {
         data.saveUserMobile("9000000000"); data.saveUserEmail("a@b.com")
         val vm = PospExamViewModel(exam, documents, data)
         backgroundScope.launch { vm.events.collect { events += it } }
@@ -209,6 +212,35 @@ class PospExamViewModelTest {
         examTest { vm -> tap(vm); assertEquals(listOf<PospExamEvent>(PospExamEvent.OpenTraining), events) }
     }
     @Test fun `closed without documents`() { documents.statuses = PospResult.Success(emptyList()); opens(PospExamPhase.NOT_READY, PospExamGate.DOCUMENTS_LEFT) }
+    @Test fun `the test user can try the closed exam, and nothing is saved`() {
+        documents.training = PospResult.Success(PospTraining(true, true, 30))
+        runTest(dispatcher) {
+            data.saveUserSsId("25674")
+            examTest0(this) { vm ->
+                assertEquals(PospExamPhase.READY, vm.now.phase)
+                toOtp(vm); assertEquals(PospExamPhase.OTP, vm.now.phase)
+                otp(vm)
+                assertEquals(PospExamPhase.CLEARED to PospExamTestRun.END_NOTICE, vm.now.phase to vm.now.notice)
+                vm.onAction(PospExamAction.OnDownloadCertificateClick); runCurrent()
+                assertTrue("no real certificate", events.single() is PospExamEvent.ShowMessage)
+                tap(vm); assertEquals(PospExamEvent.Close, events.last())
+                assertEquals(listOf("paper", "sendOtp", "verify 1234"), exam.calls)
+            }
+        }
+    }
+    @Test fun `0000 passes for the test user only`() {
+        exam.otp = PospResult.Rejected(PospRejection.OTP_INCORRECT)
+        examTest { vm -> toOtp(vm); otp(vm, "0000"); assertEquals("a real user", PospExamPhase.OTP, vm.now.phase) }
+        exam.calls.clear()
+        runTest(dispatcher) {
+            data.saveUserSsId("25674")
+            examTest0(this) { vm ->
+                toOtp(vm); otp(vm, "1111"); assertEquals(PospExamPhase.OTP, vm.now.phase)
+                otp(vm, "0000"); assertEquals(PospExamTestRun.END_NOTICE, vm.now.notice)
+                assertEquals(listOf("paper", "sendOtp", "verify 1111"), exam.calls)
+            }
+        }
+    }
     @Test fun `closed before the pan is approved`() { documents.training = PospResult.Success(PospTraining(true, true, 30)); opens(PospExamPhase.NOT_READY, PospExamGate.APPROVAL_PENDING) }
     private fun record(type: String, status: String) = PospDocumentRecord(type, status, "Yes", "", "https://files.example/$type.jpg")
     private fun addRecord(record: PospDocumentRecord) {
