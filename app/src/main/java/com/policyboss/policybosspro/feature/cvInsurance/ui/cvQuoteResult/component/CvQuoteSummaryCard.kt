@@ -391,8 +391,7 @@ private fun CvCpaRadioSelectorRow(
                     AppRadioButton(
                         selected = selected,
                         onClick = { onSelectOption(option) },
-                        selectedColor = AppColors.PrimaryBlue,
-                        selectedBorderColor = AppColors.PrimaryDark
+                        selectedColor = AppColors.PrimaryBlue
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(

@@ -318,8 +318,7 @@ fun VoluntaryExcessRadioGroup(
                     AppRadioButton(
                         selected = isSelected,
                         onClick = null,
-                        selectedColor = AppColors.PrimaryBlue,
-                        selectedBorderColor = AppColors.PrimaryDark
+                        selectedColor = AppColors.PrimaryBlue
                     )
                 }
             }

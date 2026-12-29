@@ -208,8 +208,7 @@ private fun RemoveZextraBundleSheetContent(
                                 AppRadioButton(
                                     selected = isSelected,
                                     onClick = null,
-                                    selectedColor = AppColors.PrimaryBlue,
-                                    selectedBorderColor = AppColors.PrimaryDark
+                                    selectedColor = AppColors.PrimaryBlue
                                 )
 
                                 Spacer(modifier = Modifier.width(12.dp))

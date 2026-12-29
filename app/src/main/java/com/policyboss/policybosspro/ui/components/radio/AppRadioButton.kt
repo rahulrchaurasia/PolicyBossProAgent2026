@@ -27,8 +27,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
@@ -43,8 +47,9 @@ import com.policyboss.policybosspro.ui.theme.textPrimary
  *
  * Visual behavior:
  * - Unselected: Clean circle with a light border ([unselectedBorderColor]) and transparent center.
- * - Selected: Smoothly filled with [selectedColor] (`AppColors.Primary`) framed by a crisp
- *   tonal dark border ([selectedBorderColor] = `AppColors.PrimaryDark`) with a spring scale transition.
+ * - Selected: Solid [selectedColor] circle (`AppColors.Primary`) with a white check mark
+ *   ([checkMarkColor]); both spring in together. The round shape tells it apart from the
+ *   square `AppCheckbox` (choose one vs choose many).
  */
 @Composable
 fun AppRadioButton(
@@ -55,11 +60,11 @@ fun AppRadioButton(
     size: Dp = 20.dp,
     selectedColor: Color = AppColors.Primary,
     unselectedBorderColor: Color = AppColors.BorderPrimary,
-    selectedBorderColor: Color = AppColors.PrimaryDark,
+    checkMarkColor: Color = Color.White,
     borderWidth: Dp = 1.75.dp,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }
 ) {
-    val scale by animateFloatAsState(
+    val selectionScale by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
         animationSpec = spring(
             dampingRatio = 0.72f,
@@ -70,8 +75,10 @@ fun AppRadioButton(
 
     val animatedBorderColor by animateColorAsState(
         targetValue = when {
+            // The see-through disabled fill already covers the ring area; a ring on top would show.
+            selected && !enabled -> Color.Transparent
+            selected -> selectedColor
             !enabled -> unselectedBorderColor.copy(alpha = 0.4f)
-            selected -> selectedBorderColor
             else -> unselectedBorderColor
         },
         animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
@@ -112,22 +119,37 @@ fun AppRadioButton(
             val outerRadius = size.toPx() / 2f
             val borderCenterRadius = outerRadius - (strokePx / 2f)
 
-            // 1. Draw the filled circle inset inside the border stroke so spring bounce never bleeds outside
-            if (scale > 0f) {
-                val maxFillRadius = (outerRadius - strokePx * 0.5f).coerceAtLeast(0f)
-                drawCircle(
-                    color = animatedFillColor,
-                    radius = (maxFillRadius * scale).coerceAtMost(borderCenterRadius),
-                    style = Fill
-                )
-            }
-
-            // 2. Draw the crisp outer tonal border (PrimaryDark when selected)
+            // 1. Outer ring: grey when unselected, same blue as the fill when selected
             drawCircle(
                 color = animatedBorderColor,
                 radius = borderCenterRadius,
                 style = Stroke(width = strokePx)
             )
+
+            if (selectionScale > 0f) {
+                // 2. Filled circle, capped at the outer edge so the spring bounce never bleeds outside
+                drawCircle(
+                    color = animatedFillColor,
+                    radius = (outerRadius * selectionScale).coerceAtMost(outerRadius),
+                    style = Fill
+                )
+
+                // 3. Check mark, growing with the fill
+                val w = this.size.width
+                val h = this.size.height
+                val checkPath = Path().apply {
+                    moveTo(w * 0.295f, h * 0.515f)
+                    lineTo(w * 0.435f, h * 0.65f)
+                    lineTo(w * 0.705f, h * 0.365f)
+                }
+                scale(scale = selectionScale) {
+                    drawPath(
+                        path = checkPath,
+                        color = checkMarkColor,
+                        style = Stroke(width = strokePx * 1.15f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    )
+                }
+            }
         }
     }
 }
@@ -146,7 +168,7 @@ fun AppRadioButtonOption(
     size: Dp = 20.dp,
     selectedColor: Color = AppColors.Primary,
     unselectedBorderColor: Color = AppColors.BorderPrimary,
-    selectedBorderColor: Color = AppColors.PrimaryDark,
+    checkMarkColor: Color = Color.White,
     borderWidth: Dp = 1.75.dp,
     labelStyle: TextStyle = MaterialTheme.typography.bodyMedium,
     labelColor: Color = MaterialTheme.colorScheme.textPrimary,
@@ -161,7 +183,7 @@ fun AppRadioButtonOption(
         size = size,
         selectedColor = selectedColor,
         unselectedBorderColor = unselectedBorderColor,
-        selectedBorderColor = selectedBorderColor,
+        checkMarkColor = checkMarkColor,
         borderWidth = borderWidth,
         spacing = spacing,
         interactionSource = interactionSource
@@ -186,7 +208,7 @@ fun AppRadioButtonOption(
     size: Dp = 20.dp,
     selectedColor: Color = AppColors.Primary,
     unselectedBorderColor: Color = AppColors.BorderPrimary,
-    selectedBorderColor: Color = AppColors.PrimaryDark,
+    checkMarkColor: Color = Color.White,
     borderWidth: Dp = 1.75.dp,
     spacing: Dp = 8.dp,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
@@ -211,7 +233,7 @@ fun AppRadioButtonOption(
             size = size,
             selectedColor = selectedColor,
             unselectedBorderColor = unselectedBorderColor,
-            selectedBorderColor = selectedBorderColor,
+            checkMarkColor = checkMarkColor,
             borderWidth = borderWidth,
             interactionSource = interactionSource
         )
@@ -226,7 +248,7 @@ fun AppRadioButtonOption(
 // PREVIEWS
 // =============================================================================
 
-@Preview(name = "AppRadioButton - Tonal Border States", showBackground = true)
+@Preview(name = "AppRadioButton - Check Mark States", showBackground = true)
 @Composable
 private fun AppRadioButtonPreview() {
     PolicyBossTheme {
@@ -240,7 +262,7 @@ private fun AppRadioButtonPreview() {
             ) {
                 AppRadioButtonOption(
                     selected = true,
-                    label = "Selected (Primary + PrimaryDark Border)",
+                    label = "Selected",
                     onClick = {}
                 )
 
