@@ -27,6 +27,8 @@ sealed interface HomeAction {
         val step: com.policyboss.policybosspro.feature.home.model.pospSetup.PospSetupStepType
     ) : HomeAction
     data object OnPospViewBenefitsClick : HomeAction
+    data object OnBenefitsVideoClick : HomeAction
+    data object OnBenefitsVideoCloseClick : HomeAction
 
     // Quote Section Actions
     data class OnQuoteTabSelected(val tabTitle: String) : HomeAction

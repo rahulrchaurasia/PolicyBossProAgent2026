@@ -1,11 +1,12 @@
 package com.policyboss.policybosspro.core.repository.posp
 
+import com.policyboss.policybosspro.feature.pospPayment.model.PospPaymentStatus
 import com.policyboss.policybosspro.feature.home.model.pospSetup.PospSetupStepStatus
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocListItem
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStatus
-import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStep
 import com.policyboss.policybosspro.feature.pospDocs.model.PospKycStatus
 import com.policyboss.policybosspro.feature.pospDocs.model.PospTraining
+import com.policyboss.policybosspro.feature.pospExam.model.PospExamGate
 
 /** Where the user is in POSP onboarding. Later this comes from the server. */
 data class PospStatus(
@@ -45,24 +46,53 @@ data class PospStatus(
 
     /**
      * This status with the real training. Null = the server has not told yet, or has no POSP record.
-     * The exam opens as on the website: training completed, the four documents sent, and the PAN at IIB.
+     * [hasFailedExam]: taken and not passed, so it can be taken again.
+     * [PospExamGate] tells when the exam opens. What the user must fix is explained on the exam screen.
      */
-    fun withTraining(real: PospTraining?, steps: List<PospDocListItem>): PospStatus {
+    fun withTraining(
+        real: PospTraining?,
+        steps: List<PospDocListItem>,
+        kyc: PospKycStatus?,
+        hasFailedExam: Boolean = false,
+    ): PospStatus {
         if (journey == PospJourney.COMPLETED || training.status == PospSetupStepStatus.DONE || real == null) return this
-        val areDocsSent = steps.count { it.step in EXAM_DOCUMENTS && it.status.isSubmitted } == EXAM_DOCUMENTS.size
+        val gate = PospExamGate.of(real, steps, kyc)
         val step = when {
-            real.isExamPassed -> PospStepState(PospSetupStepStatus.DONE)
+            gate == PospExamGate.PASSED -> PospStepState(PospSetupStepStatus.DONE, opensExam = true)
             !real.isStarted -> PospStepState(PospSetupStepStatus.NOT_STARTED)
             !real.isCompleted -> PospStepState(
                 PospSetupStepStatus.IN_PROGRESS, note = "${real.completedHours} of ${PospTraining.TOTAL_HOURS} hrs done"
             )
-            !areDocsSent -> PospStepState(PospSetupStepStatus.IN_PROGRESS, note = "Upload documents to unlock exam")
-            !real.isPanAtIib -> PospStepState(PospSetupStepStatus.IN_PROGRESS, note = "Exam pending approval")
-            else -> PospStepState(PospSetupStepStatus.IN_PROGRESS, note = "Start exam")
+            gate == PospExamGate.DOCUMENTS_LEFT -> PospStepState(PospSetupStepStatus.IN_PROGRESS, note = "Upload documents to unlock exam")
+            gate == PospExamGate.APPROVAL_PENDING -> PospStepState(PospSetupStepStatus.IN_PROGRESS, note = "Exam pending approval")
+            gate == PospExamGate.OPEN && hasFailedExam ->
+                PospStepState(PospSetupStepStatus.IN_PROGRESS, note = "Exam not passed, try again", opensExam = true)
+            else -> PospStepState(PospSetupStepStatus.IN_PROGRESS, note = examNote(gate), opensExam = true)
         }
         val hours = if (real.isCompleted) PospTraining.TOTAL_HOURS else real.completedHours
         val gained = PospManualStatus.TRAINING_SHARE * hours / PospTraining.TOTAL_HOURS
         return copy(training = step, progressPercent = progressPercent?.plus(gained))
+    }
+
+    /** This status with the real payment. Unknown changes nothing. */
+    fun withPayment(real: PospPaymentStatus): PospStatus {
+        if (journey == PospJourney.COMPLETED || payment.status == PospSetupStepStatus.DONE) return this
+        val step = when (real) {
+            PospPaymentStatus.PAID -> PospStepState(PospSetupStepStatus.DONE)
+            PospPaymentStatus.WAIVED -> PospStepState(PospSetupStepStatus.DONE, note = "Waived")
+            PospPaymentStatus.PLAN_NEEDED -> PospStepState(PospSetupStepStatus.NOT_STARTED, note = "Choose a plan")
+            PospPaymentStatus.DUE, PospPaymentStatus.UNKNOWN -> return this
+        }
+        val gained = if (step.status == PospSetupStepStatus.DONE) PospManualStatus.PAYMENT_SHARE else 0
+        return copy(payment = step, progressPercent = progressPercent?.plus(gained))
+    }
+
+    private fun examNote(gate: PospExamGate) = when (gate) {
+        PospExamGate.OPEN -> "Start exam"
+        PospExamGate.DOCUMENT_REJECTED -> "Re-upload document to unlock exam"
+        PospExamGate.KYC_LEFT, PospExamGate.KYC_FAILED, PospExamGate.KYC_REJECTED -> "Complete KYC to unlock exam"
+        PospExamGate.KYC_IN_REVIEW -> "KYC in review"
+        else -> null
     }
 
     private fun kycNote(kyc: PospKycStatus?) = when (kyc) {
@@ -75,9 +105,6 @@ data class PospStatus(
     }
 
     companion object {
-        /** What the website asks for before the exam. */
-        private val EXAM_DOCUMENTS = setOf(PospDocStep.SELF_PHOTO, PospDocStep.EDUCATION, PospDocStep.PAN, PospDocStep.BANK)
-
         val Completed = PospStatus(journey = PospJourney.COMPLETED, progressPercent = 100)
     }
 }
@@ -89,4 +116,6 @@ data class PospStepState(
     val status: PospSetupStepStatus = PospSetupStepStatus.NOT_STARTED,
     /** Chip text instead of the status label, e.g. "12 of 30 hrs done". */
     val note: String? = null,
+    /** Training only: the row opens the app's exam (or its result) instead of the training page. */
+    val opensExam: Boolean = false,
 )

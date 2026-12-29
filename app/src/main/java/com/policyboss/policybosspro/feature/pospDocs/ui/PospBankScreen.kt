@@ -1,5 +1,6 @@
 package com.policyboss.policybosspro.feature.pospDocs.ui
 
+import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsLock
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
@@ -29,6 +30,7 @@ fun PospBankScreen(
     state: PospBankState,
     onAction: (PospDocsAction) -> Unit,
     modifier: Modifier = Modifier,
+    lockNotice: PospNotice? = null,
 ) {
     val step = PospDocStep.BANK
     val isVerified = state.stage == PospVerifyStage.VERIFIED
@@ -60,6 +62,7 @@ fun PospBankScreen(
         isPrimaryEnabled = state.fileUri != null || state.isSaved,
         isLoading = state.isLoading,
         docUrl = state.previewUrl,
+        lockNotice = lockNotice,
         isLocked = state.isSaved,
         onDownloadDoc = { onAction(PospDocsAction.OnDownloadDocClick) },
         onRemoveDoc = { onAction(PospDocsAction.OnRemoveDocClick) },
@@ -177,5 +180,13 @@ private fun PospBankFailedPreview() {
             ),
             {}
         )
+    }
+}
+
+@Preview(name = "View only", widthDp = 375, heightDp = 1000)
+@Composable
+private fun PospBankViewOnlyPreview() {
+    PolicyBossTheme {
+        PospBankScreen(PospBankState(accountNumber = "1234567890", ifsc = "ABCD0123456", bankName = "Sample Bank", branch = "Main Branch", docUrl = "https://example.com/preview.jpg", previewUrl = "https://example.com/preview.jpg", isSaved = true), {}, lockNotice = PospDocsLock.IN_REVIEW.notice)
     }
 }

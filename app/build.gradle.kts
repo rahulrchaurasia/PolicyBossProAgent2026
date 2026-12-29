@@ -111,6 +111,7 @@ dependencies {
     implementation(libs.androidx.constraintlayout)
     implementation(libs.androidx.constraintlayout.compose)
     implementation(libs.lottie.compose)
+    implementation(libs.androidx.browser)
 
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)

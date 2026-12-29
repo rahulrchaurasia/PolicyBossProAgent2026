@@ -220,7 +220,7 @@ class PospDocsFlowTest {
             override val isConnected: Flow<Boolean> = flowOf(true)
             override fun isCurrentlyConnected() = true
         }
-        val home = LocalPospStatusRepository(data, repository)
+        val home = LocalPospStatusRepository(data, repository) { PospResult.Success(null) }
         runBlocking { home.refresh() }
         val card = PospSetupUi.from(runBlocking { home.observeStatus().first() })!!
         val viewModel = PospDocsViewModel(repository, AndroidPospFileReader(context), data, online)

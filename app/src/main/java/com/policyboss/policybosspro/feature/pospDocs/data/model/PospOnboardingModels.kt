@@ -1,5 +1,7 @@
 package com.policyboss.policybosspro.feature.pospDocs.data.model
 
+import com.policyboss.policybosspro.feature.pospPayment.model.PospPaymentStatus
+import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsLock
 import com.policyboss.policybosspro.core.network.AppError
 import com.policyboss.policybosspro.feature.pospDocs.model.PospAddressProof
 import com.policyboss.policybosspro.feature.pospDocs.model.PospMaritalStatus
@@ -40,6 +42,13 @@ enum class PospRejection {
     DOC_LOG_MISSING,
     /** The server would not start the training. */
     TRAINING_NOT_STARTED,
+    /** The server sent no chapters. */
+    TRAINING_NOT_AVAILABLE,
+    /** The server sent no exam sections or questions. */
+    EXAM_NOT_AVAILABLE,
+    CERTIFICATE_NOT_READY,
+    /** The server has no POSP record for this user. */
+    POSP_NOT_FOUND,
     /** No SSID or mobile saved: nothing was sent. */
     NOT_SIGNED_IN,
 }
@@ -175,15 +184,25 @@ class PospSavedDetails(
     val pan: String = "",
     val bank: PospSavedBank = PospSavedBank(),
     val training: PospTraining = PospTraining(),
+    val payment: PospPaymentStatus = PospPaymentStatus.UNKNOWN,
     /** The end of the documents part: comes after the agreement and its OTP. */
     val hasAppointmentLetter: Boolean = false,
     val city: String = "",
     val state: String = "",
     val addressProof: PospAddressProof? = null,
+    /** Null when there is none, or its relation is not one the app offers. */
+    val nominee: PospSavedNominee? = null,
+    /** How far the submitted application is; NONE until KYC is completed. */
+    val lock: PospDocsLock = PospDocsLock.NONE,
+    /** A reviewer turned something down, so the application has to be submitted again. */
+    val isDocumentRejected: Boolean = false,
 ) {
     /** Steps 6 and 7 reached the server. */
     val isComplete: Boolean get() = hasNominee && maritalStatus != null && hasSalesExperience != null
 }
+
+/** For [PospNomineeRelation.SELF] the name and date are "". [dob] is dd/MM/yyyy. */
+data class PospSavedNominee(val relation: PospNomineeRelation, val name: String = "", val dob: String = "")
 
 class PospSavedBank(
     val accountNumber: String = "",

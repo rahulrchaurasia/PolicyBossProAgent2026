@@ -68,7 +68,9 @@ fun OTPVerifyAccountContent(
     isResendingOtp: Boolean,
     onOtpChange: (String, Boolean) -> Unit,
     onResendClick: () -> Unit,
-    modifier : Modifier
+    modifier : Modifier,
+    /** Off where the number can't be changed. */
+    isEditIconShown: Boolean = true,
 ) {
     var hasUserInteracted by remember { mutableStateOf(false) }
 
@@ -152,13 +154,15 @@ fun OTPVerifyAccountContent(
                     style = MaterialTheme.typography.titleSmall,
                     color = AppColors.TextPrimary
                 )
-                Spacer(modifier = Modifier.width(10.dp))
-                Icon(
-                    imageVector = Icons.Outlined.Edit,
-                    contentDescription = null,
-                    tint = AppColors.PrimaryBlue,
-                    modifier = Modifier.size(18.dp)
-                )
+                if (isEditIconShown) {
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Icon(
+                        imageVector = Icons.Outlined.Edit,
+                        contentDescription = null,
+                        tint = AppColors.PrimaryBlue,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(34.dp))

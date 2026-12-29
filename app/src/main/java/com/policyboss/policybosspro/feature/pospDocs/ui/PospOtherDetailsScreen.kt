@@ -1,5 +1,9 @@
 package com.policyboss.policybosspro.feature.pospDocs.ui
 
+import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospUploadedFileActions
+import com.policyboss.policybosspro.feature.pospDocs.ui.components.VIEW_ONLY_BUTTON
+import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsLock
+import com.policyboss.policybosspro.feature.pospDocs.model.PospNotice
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,19 +37,21 @@ fun PospOtherDetailsScreen(
     state: PospOtherDetailsState,
     onAction: (PospDocsAction) -> Unit,
     modifier: Modifier = Modifier,
+    lockNotice: PospNotice? = null,
 ) {
     val step = PospDocStep.OTHER_DETAILS
+    val isEditable = lockNotice == null
     PospStepScaffold(
         stepLabel = step.label,
         title = step.title,
         subtitle = step.subtitle,
-        primaryText = "Submit",
+        primaryText = if (isEditable) "Submit" else VIEW_ONLY_BUTTON,
         onPrimaryClick = { onAction(PospDocsAction.OnPrimaryClick) },
         onBackClick = { onAction(PospDocsAction.OnBackClick) },
-        onPreviousClick = { onAction(PospDocsAction.OnPreviousClick) },
+        onPreviousClick = { onAction(PospDocsAction.OnPreviousClick) }.takeIf { isEditable },
         modifier = modifier,
         isLoading = state.isLoading,
-        belowCard = state.notice?.let { { PospNoticeBanner(it) } }
+        belowCard = (lockNotice ?: state.notice)?.let { { PospNoticeBanner(it) } }
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             PospDropdown(
@@ -55,12 +61,14 @@ fun PospOtherDetailsScreen(
                 optionLabel = { it.label },
                 onSelected = { onAction(PospDocsAction.OnMaritalStatusSelected(it)) },
                 placeholder = "Select marital status",
+                enabled = isEditable,
                 error = state.errors[PospField.MARITAL_STATUS]
             )
             PospYesNoField(
                 label = "Do you have sales experience?",
                 value = state.hasSalesExperience,
                 onSelected = { onAction(PospDocsAction.OnSalesExperienceSelected(it)) },
+                enabled = isEditable,
                 error = state.errors[PospField.SALES_EXPERIENCE]
             )
             if (state.isGstAsked) {
@@ -68,6 +76,7 @@ fun PospOtherDetailsScreen(
                     label = "Are you registered for GST?",
                     value = state.isGstRegistered,
                     onSelected = { onAction(PospDocsAction.OnGstSelected(it)) },
+                    enabled = isEditable,
                     error = state.errors[PospField.GST]
                 )
             }
@@ -81,9 +90,10 @@ fun PospOtherDetailsScreen(
                     },
                     placeholder = "15-character GST number",
                     capitalization = KeyboardCapitalization.Characters,
+                    readOnly = !isEditable,
                     error = state.errors[PospField.GST_NUMBER]
                 )
-                PospUploadBox(
+                if (isEditable) PospUploadBox(
                     fileUri = state.gstFileUri,
                     onPickClick = { onAction(PospDocsAction.OnPickFileClick(PospField.GST_FILE)) },
                     emptyText = "Upload your GST certificate",
@@ -91,8 +101,19 @@ fun PospOtherDetailsScreen(
                     height = 140.dp,
                     error = state.errors[PospField.GST_FILE]
                 )
+                else if (state.docUrl.isNotBlank()) Column {
+                    PospUploadBox(
+                        fileUri = null, onPickClick = {}, description = "GST certificate", height = 140.dp,
+                        existingDocUrl = state.previewUrl, isLocked = true
+                    )
+                    PospUploadedFileActions(
+                        fileName = "GST certificate",
+                        onDownload = { onAction(PospDocsAction.OnDownloadDocClick) },
+                        onRemove = null
+                    )
+                }
             }
-            Column {
+            if (isEditable) Column {
                 AppCheckboxOption(
                     checked = state.hasConsent,
                     label = TRAINING_CONSENT,
@@ -150,5 +171,20 @@ private fun PospOtherErrorPreview() {
         PospOtherDetailsState(isGstRegistered = true).let {
             PospOtherDetailsScreen(it.copy(errors = PospDocValidator.otherDetails(it)), {})
         }
+    }
+}
+
+@Preview(name = "View only", widthDp = 375, heightDp = 1150)
+@Composable
+private fun PospOtherViewOnlyPreview() {
+    PolicyBossTheme {
+        PospOtherDetailsScreen(
+            PospOtherDetailsState(
+                PospMaritalStatus.SINGLE, hasSalesExperience = false, isGstRegistered = true,
+                gstNumber = "27ABCPX1234Z1Z5", docUrl = "https://example.com/preview.jpg", previewUrl = "https://example.com/preview.jpg"
+            ),
+            {},
+            lockNotice = PospDocsLock.IN_REVIEW.notice
+        )
     }
 }

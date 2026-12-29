@@ -30,8 +30,6 @@ import com.policyboss.policybosspro.R
 import com.policyboss.policybosspro.ui.theme.AppColors
 import com.policyboss.policybosspro.ui.theme.PolicyBossTheme
 import com.policyboss.policybosspro.ui.theme.bodyMediumNormal
-import com.policyboss.policybosspro.ui.theme.bodyMediumSemiBold
-import com.policyboss.policybosspro.ui.theme.labelSmallNormal
 import com.policyboss.policybosspro.ui.theme.titleMediumBold
 
 /**
@@ -99,14 +97,15 @@ private fun SelectRow(
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = label,
-                style = if (selected) MaterialTheme.typography.bodyMediumSemiBold
-                else MaterialTheme.typography.bodyMediumNormal,
+                // 16 sp, as the field shows it once it is picked
+                style = if (selected) MaterialTheme.typography.labelLarge
+                else MaterialTheme.typography.bodyLarge,
                 color = if (selected) AppColors.PrimaryBlue else AppColors.TextPrimary,
             )
             if (!supportingText.isNullOrBlank()) {
                 Text(
                     text = supportingText,
-                    style = MaterialTheme.typography.labelSmallNormal,
+                    style = MaterialTheme.typography.bodyMediumNormal,
                     color = AppColors.TextSecondary,
                 )
             }
@@ -129,7 +128,7 @@ private fun PospSingleSelectSheetPreview() {
     PolicyBossTheme {
         // Sheets don't render in @Preview; this keeps the row styling visible.
         Column {
-            SelectRow("Passport", "Include the page with your name and the address page", selected = true, onClick = {})
+            SelectRow("Passport", "Include the name page and the address page", selected = true, onClick = {})
             SelectRow("Driving licence", "It must show your address", selected = false, onClick = {})
         }
     }

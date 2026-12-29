@@ -159,6 +159,17 @@ data class PospAddressState(
         line1 = line1, line2 = line2, line3 = line3, pincode = pincode, city = city, state = state,
     )
 
+    /** Asked before the proof is removed: says exactly what goes, and whether the address stays. */
+    val removeMessage: String
+        get() {
+            val files = if (backDocUrl.isNotBlank()) "Both sides of your ${proof?.label ?: "address proof"} will be removed."
+            else "Your uploaded address proof will be removed."
+            // The server didn't send the address, so there is nothing to keep
+            val next = if (line1.isBlank()) "You'll need to enter your address and upload a proof again before you can submit."
+            else "Your address will stay. You'll need to choose and upload a proof again before you can submit."
+            return "$files $next"
+        }
+
     /** Submit stays off until the files the chosen proof needs are there. */
     val hasRequiredFiles: Boolean
         get() = proof != null && frontUri != null && (!proof.needsBackSide || backUri != null)
@@ -231,6 +242,9 @@ data class PospOtherDetailsState(
     val isLoading: Boolean = false,
     val errors: PospErrors = emptyMap(),
     val notice: PospNotice? = null,
+    /** The GST certificate on the server, "" when none. */
+    val docUrl: String = "",
+    val previewUrl: String = "",
 ) {
     val needsGstDetails: Boolean get() = isGstAsked && isGstRegistered == true
 

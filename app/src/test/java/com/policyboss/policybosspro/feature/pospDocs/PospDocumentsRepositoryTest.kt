@@ -239,6 +239,34 @@ class PospDocumentsRepositoryTest {
         listOf("""{"POSP_USER":null}""", "{}", no).forEach { assertEquals(null, answering(it).getSavedDetails().data()) }
     }
 
+    @Test fun `the saved nominee is read back`() = runTest {
+        suspend fun nominee(fields: String) = answering("""{"POSP_USER":{$fields}}""").getSavedDetails().data()!!.nominee
+        assertEquals(
+            PospSavedNominee(PospNomineeRelation.MOTHER, "Asha K Test", "05/06/1960"),
+            nominee(""""Nominee_Relationship":"Mother","Nominee_First_Name":"Asha ","Nominee_Middle_Name":"K","Nominee_Last_Name":"Test","Nominee_DOB_On_Pan":"1960-06-05"""")
+        )
+        assertEquals(
+            PospSavedNominee(PospNomineeRelation.SPOUSE, "Asha", ""),
+            nominee(""""Nominee_Relationship":"spouse","Nominee_First_Name":"Asha","Nominee_Middle_Name":null,"Nominee_Last_Name":"","Nominee_DOB_On_Pan":""""")
+        )
+        assertEquals(PospSavedNominee(PospNomineeRelation.SELF), nominee(""""Nominee_Relationship":"SELF","Nominee_First_Name":"Old""""))
+        assertEquals(null, nominee(""""Nominee_Relationship":"Select""""))
+    }
+
+    @Test fun `the lock follows the server's review flags`() = runTest {
+        suspend fun details(fields: String) = answering("""{"POSP_USER":{$fields}}""").getSavedDetails().data()!!
+        assertEquals(PospDocsLock.NONE, details("").lock)
+        assertEquals(PospDocsLock.NONE, details(""""Is_Document_Uploaded":"No"""").lock)
+        assertEquals(PospDocsLock.IN_REVIEW, details(""""Is_Document_Uploaded":"Yes","Is_Doc_Verified":"No"""").lock)
+        assertEquals(PospDocsLock.VERIFIED, details(""""Is_Document_Uploaded":"Yes","Is_Doc_Verified":"Yes","Is_Doc_Approved":"No"""").lock)
+        assertEquals(PospDocsLock.APPROVED, details(""""Is_Doc_Verified":"Yes","Is_Doc_Approved":"Yes"""").lock)
+        assertEquals(PospDocsLock.KYC_DONE, details(""""KYC_Status":"SUCCESS","Is_KYC_Rejected":"No","Is_Document_Uploaded":"No"""").lock)
+        assertEquals(PospDocsLock.NONE, details(""""KYC_Status":"SUCCESS","Is_KYC_Rejected":"Yes"""").lock)
+        assertEquals(PospDocsLock.NONE, details(""""KYC_Status":"Pending"""").lock)
+        assertEquals(PospDocsLock.IN_REVIEW, details(""""KYC_Status":"SUCCESS","Is_Document_Uploaded":"Yes"""").lock)
+        assertEquals(true, details(""""Is_Document_Rejected":"Yes"""").isDocumentRejected)
+    }
+
     @Test fun `a nominee that is saved already is not sent again`() = runTest {
         answering(ok).saveProfileDetails(PospProfileDetails(null, "", "", PospMaritalStatus.SINGLE, true, true))
         assertEquals(setOf("User_Id", "Marital_Status", "Is_Sale_Experience", "Is_GST_Registration"), sent.single().form.keys)

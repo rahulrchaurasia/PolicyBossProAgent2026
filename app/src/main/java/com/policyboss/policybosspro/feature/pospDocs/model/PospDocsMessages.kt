@@ -8,7 +8,6 @@ import com.policyboss.policybosspro.feature.pospDocs.data.model.PospResult
 object PospDocsMessages {
 
     const val CANNOT_OPEN_FILE = "We couldn't open this file. Choose another one."
-    const val ALREADY_SUBMITTED = "You've already submitted this document."
     const val NOMINEE_FIRST = "Please add the nominee details first."
     const val CODE_SENT_AGAIN = "We've sent the code again."
 
@@ -92,6 +91,10 @@ object PospDocsMessages {
         PospRejection.DOC_LOG_MISSING ->
             "This account isn't set up for POSP document upload yet. Please complete POSP registration, or contact support."
         PospRejection.TRAINING_NOT_STARTED -> "We couldn't start your training. Contact support."
+        PospRejection.TRAINING_NOT_AVAILABLE -> "We couldn't load the training. Please try again, or contact support."
+        PospRejection.EXAM_NOT_AVAILABLE -> "We couldn't load the exam questions. Please try again, or contact support."
+        PospRejection.CERTIFICATE_NOT_READY -> "Your certificate isn't ready yet. Please try again later."
+        PospRejection.POSP_NOT_FOUND -> "We couldn't find your POSP details. Please try again later, or contact support."
         PospRejection.NOT_SIGNED_IN -> "We couldn't find your account details. Log in again."
     }
 }

@@ -27,6 +27,12 @@ import com.policyboss.policybosspro.core.repository.register.RegisterRepositoryI
 import com.policyboss.policybosspro.core.repository.syncContact.SyncContactRepository
 import com.policyboss.policybosspro.core.repository.syncContact.SyncContactRepositoryImpl
 import dagger.Binds
+import com.policyboss.policybosspro.feature.pospExam.data.PospExamRepository
+import com.policyboss.policybosspro.feature.pospExam.data.PospExamRepositoryImpl
+import com.policyboss.policybosspro.feature.pospPayment.data.PospPaymentRepository
+import com.policyboss.policybosspro.feature.pospPayment.data.PospPaymentRepositoryImpl
+import com.policyboss.policybosspro.feature.pospTraining.data.PospTrainingRepository
+import com.policyboss.policybosspro.feature.pospTraining.data.PospTrainingRepositoryImpl
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
@@ -48,6 +54,18 @@ abstract class RepositoryModule {
     abstract fun bindPospDocumentsRepository(
         pospDocumentsRepositoryImpl: PospDocumentsRepositoryImpl
     ): PospDocumentsRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindPospExamRepository(impl: PospExamRepositoryImpl): PospExamRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindPospTrainingRepository(impl: PospTrainingRepositoryImpl): PospTrainingRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindPospPaymentRepository(impl: PospPaymentRepositoryImpl): PospPaymentRepository
 
     @Binds
     abstract fun bindPospFileReader(reader: AndroidPospFileReader): PospFileReader

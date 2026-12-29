@@ -1,5 +1,6 @@
 package com.policyboss.policybosspro.feature.home
 
+import com.policyboss.policybosspro.feature.pospPayment.model.PospPaymentStatus
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStep
 import com.policyboss.policybosspro.feature.pospDocs.model.PospTraining
 import com.policyboss.policybosspro.feature.pospDocs.model.PospKycStatus
@@ -95,10 +96,13 @@ class PospSetupCardTest {
         return AppDataManager(store)
     }
 
+    private var pastExam: PospResult<Boolean?> = PospResult.Success(null)
+    private var pastExamCalls = 0
+
     private fun createViewModel(appDataManager: AppDataManager) = HomeViewModel(
         appDataManager = appDataManager,
         homeRepository = fakeHomeRepository,
-        pospStatusRepository = LocalPospStatusRepository(appDataManager, documents),
+        pospStatusRepository = LocalPospStatusRepository(appDataManager, documents) { pastExamCalls++; pastExam },
         connectivityObserver = fakeConnectivityObserver
     )
 
@@ -191,7 +195,42 @@ class PospSetupCardTest {
         }
     }
 
+    @Test
+    fun `the video id is read from any usual YouTube link`() {
+        listOf(
+            "https://www.youtube.com/watch?v=abcDEF_12-3", "https://youtu.be/abcDEF_12-3?si=x", "https://m.youtube.com/watch?app=m&v=abcDEF_12-3&t=5",
+            "https://youtube.com/shorts/abcDEF_12-3", " https://www.youtube.com/embed/abcDEF_12-3 ",
+        ).forEach { assertEquals(it, "abcDEF_12-3", PospSetupLinks.benefitsVideoId(it)) }
+        listOf(null, "", "https://www.youtube.com/user/policyboss", "https://evil.example/watch?v=abcDEF_12-3", "https://youtu.be/abcDEF_12-3extra")
+            .forEach { assertNull(it, PospSetupLinks.benefitsVideoId(it)) }
+    }
+
     // ---- Home ViewModel ----
+
+    @Test
+    fun `view benefits shows the video card, which opens and closes`() = runTest(testDispatcher) {
+        val viewModel = createViewModel(createAppDataManager())
+        advanceUntilIdle()
+
+        viewModel.openBenefits("abcDEF_12-3")
+        assertEquals("abcDEF_12-3", viewModel.uiState.value.benefitsVideoId)
+        viewModel.onAction(HomeAction.OnBenefitsVideoClick)
+        assertEquals(HomeUiEvent.NavigateToBenefitsVideo("abcDEF_12-3"), viewModel.uiEvent.first())
+        assertEquals("the card is still there after the video", "abcDEF_12-3", viewModel.uiState.value.benefitsVideoId)
+        viewModel.onAction(HomeAction.OnBenefitsVideoCloseClick)
+        assertNull(viewModel.uiState.value.benefitsVideoId)
+    }
+
+    @Test
+    fun `view benefits opens the page while there is no video`() = runTest(testDispatcher) {
+        val viewModel = createViewModel(createAppDataManager())
+        advanceUntilIdle()
+
+        viewModel.openBenefits(null)
+
+        assertNull(viewModel.uiState.value.benefitsVideoId)
+        assertEquals(HomeUiEvent.NavigateToWebView("https://www.policyboss.com/posp", "POSP Benefits"), viewModel.uiEvent.first())
+    }
 
     @Test
     fun `documents step opens the app's own screens in debug builds`() = runTest(testDispatcher) {
@@ -201,6 +240,26 @@ class PospSetupCardTest {
         viewModel.onAction(HomeAction.OnPospSetupStepClick(PospSetupStepType.DOCS_KYC))
 
         assertEquals(HomeUiEvent.NavigateToPospDocs, viewModel.uiEvent.first())
+    }
+
+    @Test
+    fun `training step opens the app's own screens in debug builds`() = runTest(testDispatcher) {
+        val viewModel = createViewModel(createAppDataManager())
+        advanceUntilIdle()
+
+        viewModel.onAction(HomeAction.OnPospSetupStepClick(PospSetupStepType.TRAINING_EXAM))
+
+        assertEquals(HomeUiEvent.NavigateToPospTraining, viewModel.uiEvent.first())
+    }
+
+    @Test
+    fun `pay step opens the app's own screen in debug builds`() = runTest(testDispatcher) {
+        val viewModel = createViewModel(createAppDataManager())
+        advanceUntilIdle()
+
+        viewModel.onAction(HomeAction.OnPospSetupStepClick(PospSetupStepType.PAYMENT))
+
+        assertEquals(HomeUiEvent.NavigateToPospPayment, viewModel.uiEvent.first())
     }
 
     @Test
@@ -259,6 +318,19 @@ class PospSetupCardTest {
     }
 
     @Test
+    fun `payment row follows the server, and unknown changes nothing`() {
+        fun row(real: PospPaymentStatus) =
+            PospStage.JUST_REGISTERED.status.withPayment(real).let { Triple(it.payment.status, it.payment.note, it.progressPercent) }
+        assertEquals(Triple(PospSetupStepStatus.NOT_STARTED, null, 20), row(PospPaymentStatus.UNKNOWN))
+        assertEquals(Triple(PospSetupStepStatus.NOT_STARTED, null, 20), row(PospPaymentStatus.DUE))
+        assertEquals(Triple(PospSetupStepStatus.NOT_STARTED, "Choose a plan", 20), row(PospPaymentStatus.PLAN_NEEDED))
+        assertEquals(Triple(PospSetupStepStatus.DONE, null, 40), row(PospPaymentStatus.PAID))
+        assertEquals(Triple(PospSetupStepStatus.DONE, "Waived", 40), row(PospPaymentStatus.WAIVED))
+        assertEquals(100, PospStage.KYC_DONE.status.withPayment(PospPaymentStatus.PAID).progressPercent)
+        assertEquals(PospStatus.Completed, PospStatus.Completed.withPayment(PospPaymentStatus.PAID))
+    }
+
+    @Test
     fun `percentage grows with the documents but leaves room for kyc`() {
         val sent = Array(7) { PospDocStatus.VERIFIED }
         assertEquals(20, PospStage.JUST_REGISTERED.status.withDocuments(steps()).progressPercent)
@@ -309,8 +381,8 @@ class PospSetupCardTest {
     @Test
     fun `training chip and percentage follow the server`() {
         val sent = steps(*Array(7) { PospDocStatus.VERIFIED })
-        fun check(training: PospTraining?, items: List<PospDocListItem>, status: PospSetupStepStatus, note: String?, percent: Int) {
-            val result = PospStage.JUST_REGISTERED.status.withTraining(training, items)
+        fun check(training: PospTraining?, items: List<PospDocListItem>, status: PospSetupStepStatus, note: String?, percent: Int, kyc: PospKycStatus? = PospKycStatus.DONE) {
+            val result = PospStage.JUST_REGISTERED.status.withTraining(training, items, kyc)
             assertEquals(Triple(status, note, percent), Triple(result.training.status, result.training.note, result.progressPercent))
         }
         check(null, sent, PospSetupStepStatus.NOT_STARTED, null, 20)
@@ -320,7 +392,30 @@ class PospSetupCardTest {
         check(PospTraining(true, true, 30), sent, PospSetupStepStatus.IN_PROGRESS, "Exam pending approval", 50)
         check(PospTraining(true, true, 30, isPanAtIib = true), sent, PospSetupStepStatus.IN_PROGRESS, "Start exam", 50)
         check(PospTraining(true, true, 30, true, isExamPassed = true), sent, PospSetupStepStatus.DONE, null, 50)
-        assertEquals(PospStatus.Completed, PospStatus.Completed.withTraining(PospTraining(), sent))
+        assertEquals(PospStatus.Completed, PospStatus.Completed.withTraining(PospTraining(), sent, null))
+        val ready = PospTraining(true, true, 30, isPanAtIib = true)
+        val rejected = steps(*Array(7) { if (it == 1) PospDocStatus.REJECTED else PospDocStatus.VERIFIED })
+        check(ready, rejected, PospSetupStepStatus.IN_PROGRESS, "Re-upload document to unlock exam", 50)
+        listOf(PospKycStatus.NOT_DONE, PospKycStatus.FAILED, PospKycStatus.REJECTED).forEach {
+            check(ready, sent, PospSetupStepStatus.IN_PROGRESS, "Complete KYC to unlock exam", 50, it)
+        }
+        check(ready, sent, PospSetupStepStatus.IN_PROGRESS, "KYC in review", 50, PospKycStatus.IN_REVIEW)
+        check(ready, sent, PospSetupStepStatus.IN_PROGRESS, null, 50, kyc = null)
+    }
+
+    @Test
+    fun `the app's exam opens when it is open, passed, or needs the user to fix something`() {
+        val sent = steps(*Array(7) { PospDocStatus.VERIFIED })
+        fun opens(training: PospTraining, items: List<PospDocListItem> = sent, kyc: PospKycStatus? = PospKycStatus.DONE) =
+            PospSetupUi.from(PospStage.JUST_REGISTERED.status.withTraining(training, items, kyc))!!
+                .steps.first { it.type == PospSetupStepType.TRAINING_EXAM }.opensExam
+        assertFalse(opens(PospTraining(true, completedHours = 12)))
+        assertFalse(opens(PospTraining(true, true, 30, isPanAtIib = true), steps()))
+        assertFalse(opens(PospTraining(true, true, 30)))
+        assertTrue(opens(PospTraining(true, true, 30, isPanAtIib = true)))
+        assertTrue(opens(PospTraining(true, true, 30), kyc = PospKycStatus.REJECTED))
+        assertTrue("the exam screen asks again", opens(PospTraining(true, true, 30), kyc = null))
+        assertTrue(opens(PospTraining(true, true, 30, true, isExamPassed = true)))
     }
 
     @Test
@@ -337,6 +432,34 @@ class PospSetupCardTest {
         assertEquals("12 of 30 hrs done", note())
         data.saveUserMobile("9123456780"); advanceUntilIdle()
         assertNull(note())
+    }
+
+    @Test
+    fun `home says when the exam was not passed`() = runTest(testDispatcher) {
+        val data = createAppDataManager()
+        data.saveUserMobile("9876543210")
+        documents.statuses = PospResult.Success(
+            listOf("PROFILE", "QUALIFICATION", "PAN", "POSP_ACC_DOC").map { PospDocumentRecord(it, "Approved", "Yes", "", "https://files.example/$it.jpg") }
+        )
+        documents.kyc = PospResult.Success(PospKycStatus.DONE)
+        fun training(isPanAtIib: Boolean) {
+            documents.saved = PospResult.Success(
+                PospSavedDetails("", false, null, null, null, "", false, "", "", "", "", training = PospTraining(true, true, 30, isPanAtIib = isPanAtIib))
+            )
+        }
+        val viewModel = createViewModel(data)
+        fun note() = viewModel.uiState.value.pospSetup!!.steps.first().note
+        fun refresh() { viewModel.refreshPospStatus(); advanceUntilIdle() }
+
+        training(isPanAtIib = false); refresh()
+        assertEquals("Exam pending approval", note()); assertEquals("a closed exam has no result", 0, pastExamCalls)
+        training(isPanAtIib = true); refresh()
+        assertEquals("Start exam", note())
+        pastExam = PospResult.Success(false); refresh()
+        assertEquals("Exam not passed, try again", note())
+        assertTrue(viewModel.uiState.value.pospSetup!!.steps.first().opensExam)
+        pastExam = PospResult.Failed(ErrorMessages.of(ErrorKind.TIMEOUT)); refresh()
+        assertEquals("offline keeps it", "Exam not passed, try again", note())
     }
 
     @Test

@@ -293,10 +293,33 @@ class HomeViewModel @Inject constructor(
         pospStatusJob = viewModelScope.launch { pospStatusRepository.refresh() }
     }
 
+    /** Shows the video card, or the benefits page while there is no video. */
+    internal fun openBenefits(videoId: String?) {
+        if (videoId != null) {
+            _uiState.update { it.copy(benefitsVideoId = videoId) }
+        } else {
+            PospSetupLinks.benefitsUrl()?.let {
+                _uiEvent.trySend(HomeUiEvent.NavigateToWebView(it, PospSetupConfig.BENEFITS_TITLE))
+            }
+        }
+    }
+
     /** The documents form needs the user's ssid from the saved session, so the link is built here. */
     private fun openPospStep(step: PospSetupStepType) {
         if (step == PospSetupStepType.DOCS_KYC && PospSetupConfig.USE_NATIVE_DOCS) {
             sendEvent(HomeUiEvent.NavigateToPospDocs)
+            return
+        }
+        if (_uiState.value.pospSetup?.steps?.any { it.type == step && it.opensExam } == true) {
+            sendEvent(HomeUiEvent.NavigateToPospExam)
+            return
+        }
+        if (step == PospSetupStepType.TRAINING_EXAM && PospSetupConfig.USE_NATIVE_DOCS) {
+            sendEvent(HomeUiEvent.NavigateToPospTraining)
+            return
+        }
+        if (step == PospSetupStepType.PAYMENT && PospSetupConfig.USE_NATIVE_DOCS) {
+            sendEvent(HomeUiEvent.NavigateToPospPayment)
             return
         }
         viewModelScope.launch {
@@ -311,7 +334,7 @@ class HomeViewModel @Inject constructor(
             if (url != null) {
                 _uiEvent.send(HomeUiEvent.NavigateToWebView(url, PospSetupLinks.titleFor(step)))
             } else if (step == PospSetupStepType.PAYMENT) {
-                // Payment has no destination yet; the row is still tappable, so say so
+                // Release builds do not take the payment yet; the row is still tappable, so say so
                 _uiEvent.send(HomeUiEvent.ShowSnackbar("Payment is coming soon."))
             }
         }
@@ -338,6 +361,14 @@ class HomeViewModel @Inject constructor(
             }
 
             is HomeAction.OnPospSetupStepClick -> openPospStep(action.step)
+
+            is HomeAction.OnPospViewBenefitsClick -> openBenefits(PospSetupLinks.benefitsVideoId())
+
+            is HomeAction.OnBenefitsVideoClick -> _uiState.value.benefitsVideoId?.let {
+                _uiEvent.trySend(HomeUiEvent.NavigateToBenefitsVideo(it))
+            }
+
+            is HomeAction.OnBenefitsVideoCloseClick -> _uiState.update { it.copy(benefitsVideoId = null) }
 
             is HomeAction.OnRegistrationNumberChange -> {
                 val allowBh = VehicleRegistrationValidator.allowsBhSeries(_uiState.value.selectedQuoteTab)

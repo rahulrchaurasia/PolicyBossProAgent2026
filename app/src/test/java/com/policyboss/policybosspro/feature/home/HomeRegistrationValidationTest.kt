@@ -1,5 +1,6 @@
 package com.policyboss.policybosspro.feature.home
 
+import com.policyboss.policybosspro.feature.pospDocs.data.model.PospResult
 import com.policyboss.policybosspro.feature.pospDocs.FakePospDocumentsRepository
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -85,7 +86,7 @@ class HomeRegistrationValidationTest {
         return HomeViewModel(
             appDataManager = appDataManager,
             homeRepository = fakeHomeRepository,
-            pospStatusRepository = LocalPospStatusRepository(appDataManager, FakePospDocumentsRepository()),
+            pospStatusRepository = LocalPospStatusRepository(appDataManager, FakePospDocumentsRepository()) { PospResult.Success(null) },
             connectivityObserver = fakeConnectivityObserver
         )
     }

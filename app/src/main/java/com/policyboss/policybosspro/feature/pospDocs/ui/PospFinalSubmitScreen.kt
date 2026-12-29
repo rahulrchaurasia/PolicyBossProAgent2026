@@ -20,7 +20,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +41,7 @@ import com.policyboss.policybosspro.feature.pospDocs.model.PospFinalState
 import com.policyboss.policybosspro.feature.pospDocs.model.PospNotice
 import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospDocumentTopBar
 import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospNoticeBanner
+import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospSuccessContent
 import com.policyboss.policybosspro.ui.components.button.PrimaryCTAButton
 import com.policyboss.policybosspro.ui.components.otpVerify.OTPVerifyAccountContent
 import com.policyboss.policybosspro.ui.theme.AppColors
@@ -219,40 +219,11 @@ private fun OtpPhase(state: PospFinalState, onAction: (PospDocsAction) -> Unit) 
 
 @Composable
 private fun DonePhase(onAction: (PospDocsAction) -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxSize().background(AppColors.Surface).navigationBarsPadding(),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
-                PhaseIcon(Icons.Outlined.CheckCircle)
-                Spacer(modifier = Modifier.height(24.dp))
-                Text(
-                    text = "You're all set!",
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = AppColors.TextPrimary,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Your POSP registration is submitted. The appointment letter has been emailed to you.",
-                    style = MaterialTheme.typography.bodyMediumNormal,
-                    color = AppColors.TextSecondary,
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
-        PrimaryCTAButton(
-            text = "Done",
-            onClick = { onAction(PospDocsAction.OnPrimaryClick) },
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
-            textStyle = MaterialTheme.typography.labelMediumSemiBold,
-            containerColor = AppColors.PrimaryBlue,
-            contentColor = AppColors.White,
-            arrowBackgroundColor = AppColors.White,
-            arrowTint = AppColors.PrimaryBlue
-        )
-    }
+    PospSuccessContent(
+        title = "You're all set!",
+        message = "Your POSP registration is submitted. We'll email your appointment letter to you. Your documents are now being verified.",
+        onDoneClick = { onAction(PospDocsAction.OnPrimaryClick) }
+    )
 }
 
 @Preview(name = "Start training", widthDp = 375, heightDp = 812)

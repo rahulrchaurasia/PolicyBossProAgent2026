@@ -114,7 +114,9 @@ fun PospSetupCard(
                 }
             }
 
-            BossCoinsBanner(coins = state.bossCoins)
+            // It asks for the payment, so not once that is done
+            val isPaymentDone = state.steps.any { it.type == PospSetupStepType.PAYMENT && it.status == PospSetupStepStatus.DONE }
+            if (!isPaymentDone) BossCoinsBanner(coins = state.bossCoins)
         }
     }
 }

@@ -414,4 +414,18 @@ object AppColors {
     val PospSetupBannerBorder = Color(0xFFD5E3F7)
     val PospSetupRingTrack = Color(0xFFE3EDFB)
     val PospSetupDotBorder = Color(0xFFB9CCF0)
+
+    // ===================================================
+    // POSP EXAM (picked from the Figma screenshots; check against Figma)
+    val PospExamHeroTop = Color(0xFF4B8DF1)
+    val PospExamHeroBottom = Color(0xFFA9D6E3)
+    val PospExamButton = Color(0xFF4B8DF1)
+    val PospExamBadgeStart = Color(0xFFAFD2F9)
+    val PospExamBadgeEnd = Color(0xFFCFFBE6)
+    val PospExamFailTop = Color(0xFFF5BDB9)
+    val PospExamFailBottom = Color(0xFFFBF0EF)
+    val PospExamFailBadge = Color(0xFFEA4234)
+    val PospExamPage = Color(0xFFF9FAFB)
+    val PospExamCard = Color(0xFFFAFAFA)
+    val PospExamOptionSelected = Color(0xFFF1F8FE)
 }

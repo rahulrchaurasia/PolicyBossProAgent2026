@@ -22,7 +22,6 @@ import com.policyboss.policybosspro.feature.pospDocs.data.model.PospSavedDetails
 import com.policyboss.policybosspro.feature.pospDocs.data.model.PospVerifiedByApi
 import com.policyboss.policybosspro.feature.pospDocs.model.PospNomineeRelation
 import com.policyboss.policybosspro.feature.pospDocs.util.PospDocValidator
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonElement
 import okhttp3.MediaType
@@ -384,22 +383,7 @@ class PospDocumentsRepositoryImpl internal constructor(
     private suspend fun <T> call(
         request: suspend PospOnboardingApi.(PospUser) -> Response<JsonElement>,
         read: (JsonElement) -> PospResult<T>,
-    ): PospResult<T> {
-        val user = currentUser()
-        if (user.ssId.isBlank() || user.ssId == "0" || user.mobile.isBlank()) {
-            return rejected(PospRejection.NOT_SIGNED_IN)
-        }
-        return try {
-            val response = api.request(user)
-            val body = response.body()
-            if (response.isSuccessful && body != null) read(body)
-            else PospResult.Failed(ErrorMessages.forHttpCode(response.code()))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            PospResult.Failed(ErrorMessages.forThrowable(e))
-        }
-    }
+    ): PospResult<T> = callPosp(api, currentUser(), request, read)
 
     private fun textParts(vararg fields: Pair<String, String>) =
         fields.map { (name, value) -> MultipartBody.Part.createFormData(name, value) }

@@ -1,8 +1,9 @@
 package com.policyboss.policybosspro.feature.pospDocs.ui
 
+import com.policyboss.policybosspro.feature.pospDocs.ui.components.PospDocStepIcon
+import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsLock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,17 +12,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountBalance
-import androidx.compose.material.icons.outlined.Assignment
-import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.FamilyRestroom
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
@@ -63,6 +55,8 @@ fun PospDocumentListScreen(
         subtitle = "Just a few quick uploads to get you verified",
         primaryText = when {
             hasError -> "Try again"
+            state.lock == PospDocsLock.RECORD_MISSING -> "Check again"
+            state.isWaitingForReview -> "Done"
             state.isStarted -> "Continue"
             else -> "Start with face verification"
         },
@@ -72,7 +66,8 @@ fun PospDocumentListScreen(
         onBackClick = { onAction(PospDocsAction.OnBackClick) },
         modifier = modifier,
         isLoading = state.isLoading,
-        belowCard = (state.errorMessage?.let { PospNotice("Couldn't load your documents", it) } ?: state.notice)
+        belowCard = (state.errorMessage?.let { PospNotice("Couldn't load your documents", it) } ?: state.notice
+            ?: state.lock.notice.takeIf { state.isWaitingForReview || state.lock == PospDocsLock.KYC_DONE || state.lock == PospDocsLock.RECORD_MISSING })
             ?.let { notice -> { PospNoticeBanner(notice) } }
     ) {
         state.items.forEachIndexed { index, item ->
@@ -100,19 +95,7 @@ private fun PospDocumentRow(item: PospDocListItem, onClick: () -> Unit, enabled:
             // Show the uploaded document itself, so the user recognises what's attached.
             PospDocThumbnail(docUrl = item.previewUrl, modifier = Modifier.size(44.dp))
         } else {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .background(AppColors.BlueTintBackground, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = item.step.icon,
-                    contentDescription = null,
-                    tint = AppColors.PrimaryBlue,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
+            PospDocStepIcon(step = item.step)
         }
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
@@ -156,17 +139,6 @@ private fun PospDocumentRow(item: PospDocListItem, onClick: () -> Unit, enabled:
         }
     }
 }
-
-private val PospDocStep.icon: ImageVector
-    get() = when (this) {
-        PospDocStep.SELF_PHOTO -> Icons.Outlined.PhotoCamera
-        PospDocStep.EDUCATION -> Icons.Outlined.School
-        PospDocStep.PAN -> Icons.Outlined.Badge
-        PospDocStep.ADDRESS -> Icons.Outlined.Home
-        PospDocStep.BANK -> Icons.Outlined.AccountBalance
-        PospDocStep.NOMINEE -> Icons.Outlined.FamilyRestroom
-        PospDocStep.OTHER_DETAILS -> Icons.Outlined.Assignment
-    }
 
 private val PospDocStatus.textColor: Color
     get() = when (this) {
@@ -218,4 +190,19 @@ private fun PospListLoadingPreview() {
 @Composable
 private fun PospListErrorPreview() {
     PolicyBossTheme { PospDocumentListScreen(PospDocListState(errorMessage = "Check your connection and try again."), {}) }
+}
+
+@Preview(name = "POSP details missing", widthDp = 375, heightDp = 1100)
+@Composable
+private fun PospListRecordMissingPreview() {
+    PolicyBossTheme { PospDocumentListScreen(previewProgress.copy(lock = PospDocsLock.RECORD_MISSING), {}) }
+}
+
+@Preview(name = "Submitted", widthDp = 375, heightDp = 1100)
+@Composable
+private fun PospListSubmittedPreview() {
+    PolicyBossTheme {
+        val items = PospDocStep.entries.map { PospDocListItem(it, PospDocStatus.VERIFICATION_PENDING) }
+        PospDocumentListScreen(PospDocListState(items, lock = PospDocsLock.IN_REVIEW), {})
+    }
 }

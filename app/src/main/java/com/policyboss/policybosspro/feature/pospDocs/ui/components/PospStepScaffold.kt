@@ -36,6 +36,9 @@ import com.policyboss.policybosspro.ui.theme.labelMediumSemiBold
 
 private val CardOverlap = 100.dp
 
+/** The button of a step that can only be viewed: it leads back to the list. */
+const val VIEW_ONLY_BUTTON = "Back to documents"
+
 /**
  * The layout shared by every POSP document step: blue header, a white card over its curved edge,
  * a light page, and the buttons fixed at the bottom.
@@ -150,7 +153,7 @@ fun PospStepScaffold(
 }
 
 /** Moves this up over the element above it, and takes that much less height. */
-private fun Modifier.overlapPrevious(overlap: Dp): Modifier = layout { measurable, constraints ->
+internal fun Modifier.overlapPrevious(overlap: Dp): Modifier = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints)
     val shift = overlap.roundToPx()
     layout(placeable.width, (placeable.height - shift).coerceAtLeast(0)) { placeable.place(0, -shift) }

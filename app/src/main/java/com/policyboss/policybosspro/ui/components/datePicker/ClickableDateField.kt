@@ -21,6 +21,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.policyboss.policybosspro.R
@@ -46,7 +47,11 @@ fun ClickableDateField(
     iconRes: Int = R.drawable.ic_calendar,
     enabled: Boolean = true,
     isError: Boolean = false,
-    errorMessage: String? = null
+    errorMessage: String? = null,
+    // The POSP forms pass the text style of their other fields, and the height it needs
+    textStyle: TextStyle = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Normal),
+    placeholderStyle: TextStyle? = null,
+    fieldHeight: Dp = 52.dp,
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -68,11 +73,15 @@ fun ClickableDateField(
                 readOnly = true,
                 enabled = enabled,
                 placeholder = {
-                    Text(
-                        text = placeholder,
-                        color = AppColors.TextPlaceholder,
-                        fontSize = 14.sp
-                    )
+                    if (placeholderStyle != null) {
+                        Text(text = placeholder, style = placeholderStyle, color = AppColors.TextPlaceholder)
+                    } else {
+                        Text(
+                            text = placeholder,
+                            color = AppColors.TextPlaceholder,
+                            fontSize = 14.sp
+                        )
+                    }
                 },
                 trailingIcon = {
                     Icon(
@@ -82,9 +91,7 @@ fun ClickableDateField(
                         modifier = Modifier.size(20.dp)
                     )
                 },
-                textStyle = TextStyle(
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Normal,
+                textStyle = textStyle.copy(
                     color = if (enabled) AppColors.TextPrimary else Color(0xFF64748B)
                 ),
                 shape = RoundedCornerShape(12.dp),
@@ -104,7 +111,7 @@ fun ClickableDateField(
                 isError = isError,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .height(fieldHeight)
             )
 
             // Transparent overlay intercepts click reliably across the entire container

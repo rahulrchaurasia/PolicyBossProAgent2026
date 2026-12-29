@@ -26,7 +26,7 @@ data class PospSetupUi(
                 progressPercent = status.progressPercent,
                 // The three modules run in parallel; the card lists them Training, Documentation, Pay.
                 steps = listOf(
-                    PospSetupStep(PospSetupStepType.TRAINING_EXAM, status.training.status, status.training.note),
+                    PospSetupStep(PospSetupStepType.TRAINING_EXAM, status.training.status, status.training.note, status.training.opensExam),
                     PospSetupStep(PospSetupStepType.DOCS_KYC, status.docsKyc.status, status.docsKyc.note),
                     PospSetupStep(PospSetupStepType.PAYMENT, status.payment.status, status.payment.note),
                 ),
@@ -42,6 +42,8 @@ data class PospSetupStep(
     val status: PospSetupStepStatus = PospSetupStepStatus.NOT_STARTED,
     /** Overrides the chip text, e.g. "12 of 30 hrs done" from the server. */
     val note: String? = null,
+    /** Opens the app's exam instead of the training page. */
+    val opensExam: Boolean = false,
 )
 
 enum class PospSetupStepType(val title: String) {
@@ -68,7 +70,7 @@ object PospSetupConfig {
     const val DOCS_KYC_TITLE = "Documents & KYC"
 
     /**
-     * Debug builds open the app's own document screens; release builds keep the website form.
+     * Debug builds open the app's own document and training screens; release builds keep the website form.
      * TODO(before release): switch on for release once the flow is checked with a test user on the real server.
      */
     val USE_NATIVE_DOCS: Boolean = BuildConfig.DEBUG
@@ -76,8 +78,15 @@ object PospSetupConfig {
     /** Not known yet: Pay stays disabled while this is null. */
     val PAYMENT_URL: String? = null
 
-    /** Temporary: the website's public POSP page, until the Figma "view benefits" screens are built. */
+    /**
+     * The YouTube video "View Benefits" plays, as a normal YouTube link. It must allow embedding.
+     * Not known yet: while this is null, "View Benefits" opens [BENEFITS_URL].
+     */
+    val BENEFITS_VIDEO_URL: String? = null
+
+    /** The website's public POSP page, opened while there is no video. */
     val BENEFITS_URL: String? = "https://www.policyboss.com/posp"
+    const val BENEFITS_TITLE = "POSP Benefits"
 }
 
 /** Where each part of the card leads; null = not known yet, so it stays disabled. */
@@ -107,4 +116,11 @@ object PospSetupLinks {
     }
 
     fun benefitsUrl(): String? = PospSetupConfig.BENEFITS_URL
+
+    /** The video's id from any usual YouTube link (watch, youtu.be, shorts, embed, live), or null. */
+    fun benefitsVideoId(link: String? = PospSetupConfig.BENEFITS_VIDEO_URL): String? =
+        link?.let { YOUTUBE_ID.find(it.trim())?.groupValues?.get(1) }
+
+    private val YOUTUBE_ID =
+        Regex("""^https://(?:(?:www\.|m\.)?youtube\.com/(?:watch\?(?:[^#]*&)?v=|shorts/|embed/|live/)|youtu\.be/)([\w-]{11})(?![\w-])""")
 }

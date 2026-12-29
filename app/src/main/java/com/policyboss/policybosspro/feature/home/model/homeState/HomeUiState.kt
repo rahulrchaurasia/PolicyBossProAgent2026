@@ -26,6 +26,8 @@ data class HomeUiState(
 
     // "Complete POSP set up" card; null = hidden
     val pospSetup: PospSetupUi? = null,
+    /** The small "View Benefits" video card shown over Home; null hides it. */
+    val benefitsVideoId: String? = null,
 
     // Earnings
     val earningsSummary: EarningsSummary = EarningsSummary(),

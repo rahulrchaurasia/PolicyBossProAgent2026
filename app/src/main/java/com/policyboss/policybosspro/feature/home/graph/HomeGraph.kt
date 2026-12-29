@@ -1,5 +1,6 @@
 package com.policyboss.policybosspro.feature.home.graph
 
+import com.policyboss.policybosspro.feature.pospBenefits.navigation.pospBenefitsVideoScreen
 import android.widget.Toast
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
@@ -44,6 +45,9 @@ import com.policyboss.policybosspro.feature.syncContact.ui.SyncContactsRoute
 import com.policyboss.policybosspro.feature.syncContact.ui.SyncProcessingRoute
 import com.policyboss.policybosspro.feature.syncContact.ui.dashboard.SyncContactDashboardRoute
 import com.policyboss.policybosspro.feature.pospDocs.navigation.pospDocsGraph
+import com.policyboss.policybosspro.feature.pospExam.navigation.pospExamScreen
+import com.policyboss.policybosspro.feature.pospPayment.navigation.pospPaymentScreen
+import com.policyboss.policybosspro.feature.pospTraining.navigation.pospTrainingScreen
 import com.policyboss.policybosspro.navigation.AppNavigator
 import com.policyboss.policybosspro.navigation.Dest
 import androidx.navigation.toRoute
@@ -126,13 +130,29 @@ fun NavGraphBuilder.homeGraph(
                 onNavigateToPospDocs = {
                     appNavigator.navigateTo(Dest.PospDocsGraph) { launchSingleTop = true }
                 },
+                onNavigateToPospExam = {
+                    appNavigator.navigateTo(Dest.PospExam) { launchSingleTop = true }
+                },
+                onNavigateToPospTraining = {
+                    appNavigator.navigateTo(Dest.PospTraining) { launchSingleTop = true }
+                },
+                onNavigateToPospPayment = {
+                    appNavigator.navigateTo(Dest.PospPayment) { launchSingleTop = true }
+                },
+                onNavigateToBenefitsVideo = { videoId ->
+                    appNavigator.navigateTo(Dest.PospBenefitsVideo(videoId)) { launchSingleTop = true }
+                },
                 onNavigateToWebView = { url, title ->
                     appNavigator.navigateTo(Dest.CommonWebView(url = url, title = title))
                 }
             )
         }
 
+        pospBenefitsVideoScreen(appNavigator)
         pospDocsGraph(appNavigator)
+        pospExamScreen(appNavigator)
+        pospTrainingScreen(appNavigator)
+        pospPaymentScreen(appNavigator)
 
         composable<Dest.Menu>(
             // 1. Moving FORWARD into Menu (Appears from Bottom to Top)

@@ -1,6 +1,9 @@
 package com.policyboss.policybosspro.feature.pospDocs.data.model
 
+import com.policyboss.policybosspro.feature.pospPayment.data.PospPaymentMapper
+import com.policyboss.policybosspro.feature.pospDocs.model.PospDocsLock
 import com.policyboss.policybosspro.core.network.NetworkConstants
+import com.policyboss.policybosspro.feature.pospDocs.model.PospNomineeRelation
 import com.policyboss.policybosspro.feature.pospDocs.model.PospAddressProof
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStatus
 import com.policyboss.policybosspro.feature.pospDocs.model.PospMaritalStatus
@@ -148,6 +151,7 @@ object PospOnboardingMapper {
                 branch = user.known("Bank_Branch"),
             ),
             training = training(user),
+            payment = PospPaymentMapper.status(user),
             city = user.known("Present_City"),
             state = user.known("Present_State"),
             // The server keeps the code; the name is what the address save sends
@@ -155,6 +159,30 @@ object PospOnboardingMapper {
                 PospAddressProof.entries.firstOrNull { it.code.toString() == type || it.apiName == type }
             },
             hasAppointmentLetter = user.text("Is_Appointment_Letter_Generated") == "Yes",
+            nominee = savedNominee(user),
+            lock = when {
+                user.text("Is_Doc_Approved") == "Yes" -> PospDocsLock.APPROVED
+                user.text("Is_Doc_Verified") == "Yes" -> PospDocsLock.VERIFIED
+                // Despite its name, "Yes" only after the final submit, not after the uploads
+                user.text("Is_Document_Uploaded") == "Yes" -> PospDocsLock.IN_REVIEW
+                user.text("KYC_Status").equals("SUCCESS", ignoreCase = true) && !user.text("Is_KYC_Rejected").equals("Yes", ignoreCase = true) ->
+                    PospDocsLock.KYC_DONE
+                else -> PospDocsLock.NONE
+            },
+            isDocumentRejected = user.text("Is_Document_Rejected") == "Yes",
+        )
+    }
+
+    /** Sent as one `Nominee_Name`; the server returns it in parts, which the website joins again. */
+    private fun savedNominee(user: JsonElement): PospSavedNominee? {
+        val relation = PospNomineeRelation.entries
+            .firstOrNull { it.label.equals(user.text("Nominee_Relationship"), ignoreCase = true) } ?: return null
+        if (relation == PospNomineeRelation.SELF) return PospSavedNominee(relation)
+        return PospSavedNominee(
+            relation = relation,
+            name = listOf("Nominee_First_Name", "Nominee_Middle_Name", "Nominee_Last_Name")
+                .map { user.known(it) }.filter { it.isNotEmpty() }.joinToString(" "),
+            dob = toUiDate(user.text("Nominee_DOB_On_Pan")),
         )
     }
 
@@ -222,6 +250,14 @@ object PospOnboardingMapper {
 
     /** The document the API calls [docType]; the last entry wins, as on the website. */
     private fun List<PospDocumentRecord>.latest(docType: PospDocType) = lastOrNull { it.docType == docType.name }
+
+    /** KYC has an entry in the document log too, where a reviewer can reject it. */
+    fun isKycRejected(records: List<PospDocumentRecord>): Boolean =
+        records.lastOrNull { it.docType == "KYC" }?.let(::status) == PospDocStatus.REJECTED
+
+    /** KYC was done or started, and nobody rejected it. */
+    fun hasKyc(records: List<PospDocumentRecord>): Boolean =
+        records.lastOrNull { it.docType == "KYC" }?.hasFile == true && !isKycRejected(records)
 
     /** The document a step uploads, or null for a step with no document (nominee). Shared by status, remove and download. */
     fun docTypeFor(step: PospDocStep): PospDocType? = when (step) {

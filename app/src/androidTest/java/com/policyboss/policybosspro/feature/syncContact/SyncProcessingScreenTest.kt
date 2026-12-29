@@ -93,6 +93,7 @@ class SyncProcessingScreenTest {
         composeTestRule.onNodeWithTag("ContactsFetchedSuccessContent").assertIsDisplayed()
         composeTestRule.onNodeWithText("Congratulations!").assertIsDisplayed()
         composeTestRule.onNodeWithTag("DiscoverPolicyBossButton").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Sync Contact DashBoard").assertIsDisplayed()
 
         // 4. Verify Lottie Animation Composables (Confetti + Checkmark badge) are present in node hierarchy and visible
         composeTestRule.onNodeWithTag("SyncSuccessLottieAnimation").assertIsDisplayed()

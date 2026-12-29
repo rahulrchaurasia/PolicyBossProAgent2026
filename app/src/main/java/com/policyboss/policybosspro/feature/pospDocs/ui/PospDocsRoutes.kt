@@ -1,5 +1,7 @@
 package com.policyboss.policybosspro.feature.pospDocs.ui
 
+import com.policyboss.policybosspro.feature.pospDocs.model.PospNotice
+import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStep
 import android.Manifest
 import android.app.DownloadManager
 import android.content.Context
@@ -68,6 +70,7 @@ fun PospSelfPhotoRoute(viewModel: PospDocsViewModel, onEvent: (PospDocsEvent) ->
     PospDocsEvents(viewModel, onEvent)
     PospSelfPhotoScreen(
         state = state,
+        lockNotice = lockNotice(viewModel, PospDocStep.SELF_PHOTO),
         onAction = { action ->
             if (action is PospDocsAction.OnPickFileClick) {
                 if (!state.isLoading) picker.open()
@@ -88,6 +91,7 @@ fun PospEducationRoute(viewModel: PospDocsViewModel, onEvent: (PospDocsEvent) ->
     PospDocsEvents(viewModel, onEvent)
     PospEducationScreen(
         state = state,
+        lockNotice = lockNotice(viewModel, PospDocStep.EDUCATION),
         onAction = { action ->
             if (action is PospDocsAction.OnPickFileClick) {
                 if (!state.isLoading) picker.open()
@@ -108,6 +112,7 @@ fun PospPanRoute(viewModel: PospDocsViewModel, onEvent: (PospDocsEvent) -> Unit)
     PospDocsEvents(viewModel, onEvent)
     PospPanScreen(
         state = state,
+        lockNotice = lockNotice(viewModel, PospDocStep.PAN),
         onAction = { action ->
             if (action is PospDocsAction.OnPickFileClick) {
                 if (!state.isLoading) picker.open()
@@ -128,6 +133,7 @@ fun PospBankRoute(viewModel: PospDocsViewModel, onEvent: (PospDocsEvent) -> Unit
     PospDocsEvents(viewModel, onEvent)
     PospBankScreen(
         state = state,
+        lockNotice = lockNotice(viewModel, PospDocStep.BANK),
         onAction = { action ->
             if (action is PospDocsAction.OnPickFileClick) {
                 if (!state.isLoading) picker.open()
@@ -150,6 +156,7 @@ fun PospAddressRoute(viewModel: PospDocsViewModel, onEvent: (PospDocsEvent) -> U
     PospDocsEvents(viewModel, onEvent)
     PospAddressScreen(
         state = state,
+        lockNotice = lockNotice(viewModel, PospDocStep.ADDRESS),
         onAction = { action ->
             if (action is PospDocsAction.OnPickFileClick) {
                 if (!state.isLoading) {
@@ -168,7 +175,11 @@ fun PospNomineeRoute(viewModel: PospDocsViewModel, onEvent: (PospDocsEvent) -> U
     val state by viewModel.nominee.collectAsStateWithLifecycle()
     BackHandler { viewModel.onNomineeAction(PospDocsAction.OnBackClick) }
     PospDocsEvents(viewModel, onEvent)
-    PospNomineeScreen(state = state, onAction = viewModel::onNomineeAction)
+    PospNomineeScreen(
+        state = state,
+        onAction = viewModel::onNomineeAction,
+        lockNotice = lockNotice(viewModel, PospDocStep.NOMINEE)
+    )
 }
 
 @Composable
@@ -181,6 +192,7 @@ fun PospOtherDetailsRoute(viewModel: PospDocsViewModel, onEvent: (PospDocsEvent)
     PospDocsEvents(viewModel, onEvent)
     PospOtherDetailsScreen(
         state = state,
+        lockNotice = lockNotice(viewModel, PospDocStep.OTHER_DETAILS),
         onAction = { action ->
             if (action is PospDocsAction.OnPickFileClick) {
                 if (!state.isLoading) picker.open()
@@ -198,7 +210,12 @@ fun PospDocumentsUploadedRoute(viewModel: PospDocsViewModel, onEvent: (PospDocsE
     val state by viewModel.kyc.collectAsStateWithLifecycle()
     // Runs again on every return from the KYC page
     LaunchedEffect(viewModel) { viewModel.loadKyc() }
-    PospDocumentsUploadedScreen(state = state, onAction = viewModel::onUploadedAction)
+    val list by viewModel.list.collectAsStateWithLifecycle()
+    PospDocumentsUploadedScreen(
+        state = state,
+        onAction = viewModel::onUploadedAction,
+        canChangeDocuments = list.canChangeDocuments
+    )
 }
 
 @Composable
@@ -208,6 +225,13 @@ fun PospFinalSubmitRoute(viewModel: PospDocsViewModel, onEvent: (PospDocsEvent) 
     BackHandler { viewModel.onFinalAction(PospDocsAction.OnBackClick) }
     PospDocsEvents(viewModel, onEvent)
     PospFinalSubmitScreen(state = state, onAction = viewModel::onFinalAction)
+}
+
+/** Why [step] can only be viewed, or null while it can change. */
+@Composable
+private fun lockNotice(viewModel: PospDocsViewModel, step: PospDocStep): PospNotice? {
+    val list by viewModel.list.collectAsStateWithLifecycle()
+    return list.lockNotice(step)
 }
 
 @Composable
@@ -236,7 +260,7 @@ private fun PospDocsEvents(viewModel: PospDocsViewModel, onEvent: (PospDocsEvent
  * (declared maxSdkVersion=28), so older devices can save too. Returns a `(url, fileName) -> Unit`.
  */
 @Composable
-private fun rememberPospDownloader(
+internal fun rememberPospDownloader(
     snackbar: SnackbarHostState,
     scope: CoroutineScope,
 ): (String, String) -> Unit {
