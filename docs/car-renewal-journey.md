@@ -3,7 +3,11 @@
 What happens on each car insurance screen, and why. For requests and responses, see the
 [Car API reference](car-api-reference.md).
 
-**Written from the code on:** 30 Dec 2026. All names, car numbers and prices here are invented.
+**Checked on:** 30 Dec 2026, against the code and on a phone, with one real car search.
+
+**About the pictures and prices.** One car is followed from start to end: a Mahindra Scorpio-N, diesel,
+registered in July 2025. The prices are real answers from that day and will change. The customer name,
+car number and CRN are replaced with samples. A red number in a picture matches the table under it.
 
 **Contents**
 
@@ -76,19 +80,13 @@ flowchart TD
 
 ## 4. Home: Get Quotes
 
-**What it looks like**
+<img src="images/car/01-home.jpg" alt="Get Quotes card on Home" width="333">
 
-```text
-┌──────────────────────────────────────┐
-│ Get Quotes                           │
-│  [ Car ]   [ TW ]   [ CV ]           │
-│  ┌────────────────────────────────┐  │
-│  │ Enter registration number      │  │
-│  └────────────────────────────────┘  │
-│           ( Get quotes )             │
-│   I don't have a registration number │
-└──────────────────────────────────────┘
-```
+| No. | Part | What it does |
+|---|---|---|
+| 1 | Car number | Typed by the agent; the app adds the dashes |
+| 2 | Get quotes | Checks the number, then finds the car (case A) |
+| 3 | I don't have a registration number | For a car without a number (case B) |
 
 ### Case A: the agent types a car number
 
@@ -116,6 +114,8 @@ of them is missing, the form is not locked.
 
 A sheet asks "How would you like to continue?"
 
+<img src="images/car/02-no-number.jpg" alt="How would you like to continue" width="305">
+
 | Choice | Next |
 |---|---|
 | "Continue without a registration number" | Popup: "Without vehicle number you will only allow to view quotes." Then an empty form |
@@ -137,32 +137,42 @@ A sheet asks "How would you like to continue?"
 
 ## 5. New Car form
 
-**What it looks like**
+<img src="images/car/03-form-top.jpg" alt="Top of the New Car form after a car number search" width="333">
 
-```text
-┌────────────────────────────────────────────────┐
-│ Vahan data: MARUTI, SWIFT, PETROL              │  after a lookup
-│ Customer name     [ Asha Verma ]               │
-│ Car details       [ Maruti Swift … ]           │
-│ Registered on     (•) Individual  ( ) Company  │
-│ Policy  [ TP ]  [ OD ]  [ Comprehensive ]      │
-│ Do You Have Existing … Policy?   Yes / No      │
-│ ┌ Policy ────────────────────────────────────┐ │
-│ │ Expiry Date / Previous Insurer             │ │
-│ │ Policy TP Insurer                          │ │  OD only
-│ │ Claim?  Yes / No   |   NCB                 │ │  OD, Comprehensive
-│ └────────────────────────────────────────────┘ │
-│ ┌ Car Registration ──────────────────────────┐ │
-│ │ RTO / Registration / Manufacture           │ │
-│ │ CNG-LPG kit value                          │ │  outside kit only
-│ └────────────────────────────────────────────┘ │
-│ [x] Consent                    ( View Quote )  │
-└────────────────────────────────────────────────┘
-```
+| No. | Field | In this case | Where it came from |
+|---|---|---|---|
+| 1 | Vahan Data | Scorpio-N, diesel, 2184 CC | Government record. Shown only after a search |
+| 2 | Customer name | Locked | Government record |
+| 3 | Car Details | Scorpio-N Z8 Select | Government record; the pencil opens the car lists |
+| 4 | Preferred policy | **OD** | Chosen by the app: the car is under 3 years old |
+| 5 | Existing policy | **Yes** | Chosen by the app: a previous insurer was found |
+
+<img src="images/car/04-form-rest.jpg" alt="Policy card and Car Registration card" width="672">
+
+| No. | Field | In this case | Changes the price? |
+|---|---|---|---|
+| 6 | Expiry Date | 03-Jul-2028 | Yes: expired policies lose NCB |
+| 7 | Previous Insurer | SBI General | Sent to insurers |
+| 8 | Policy TP Insurer | Empty, must be filled | Sent for OD only |
+| 9 | Claim in previous policy | No | Yes: a claim removes NCB |
+| 10 | NCB | 0% | Yes: a discount on own damage |
+| 11 | RTO | MH05 - Kalyan | Yes |
+| 12 | Registration date | Locked | Yes: age of the car |
+| 13 | Manufacturing date | Locked | Yes: age of the car |
+
+**Choosing another car.** The pencil on Car Details opens three lists, one after the other:
+
+<img src="images/car/07-car-lists.jpg" alt="Make and model list, fuel list, variant list" width="924">
+
+The make found in the search is shown first. The variant decides the engine size and the car value, so
+it changes the price. The API behind each list is in the
+[Car API reference](car-api-reference.md#37-list-apis).
 
 ### 5.1 Policy type: what shows and hides
 
 For a used car, with or without a number:
+
+<img src="images/car/05-policy-types.jpg" alt="The form with TP, OD and Comprehensive" width="924">
 
 | Field | TP | OD | Comprehensive |
 |---|---|---|---|
@@ -188,6 +198,10 @@ year is less than 3). Otherwise Comprehensive.
 |---|---|---|
 | Yes | Expiry and insurer appear, filled from the lookup if known | What is on the form |
 | No | They are cleared; claim becomes No, NCB 0% | Expiry = today minus 91 days, insurer 0, claim "yes", NCB 0, break-in "yes" |
+
+<img src="images/car/06-existing-no.jpg" alt="Existing policy No, for OD and Comprehensive" width="615">
+
+With **No**, OD still asks for the TP insurer. Comprehensive hides the whole Policy card.
 
 After a lookup, the answer starts as Yes only when the record has a previous insurer.
 
@@ -263,6 +277,13 @@ is shown and the empty fields turn red.
 
 Consent is ticked when the form opens.
 
+**The server can also say no.** In this case the policy ends on 03-Jul-2028, so the server answered that
+it is too early. The form stays as it was, and the agent can correct the date:
+
+<img src="images/car/09-too-early.jpg" alt="Quote Validation Notice" width="305">
+
+For the prices below, the policy type was changed to Comprehensive and the expiry date to 20 Jan 2027.
+
 **API used:** [premium_initiate](car-api-reference.md#32-premium_initiate), then summary and list.<br/>
 **In the code:** `NewCarScreen.kt`, `NewCarUiState.shouldShow…`, `formErrorMessage`, `handleGetQuotes`
 
@@ -270,31 +291,33 @@ Consent is ticked when the form opens.
 
 ## 6. Results screen
 
-**What it looks like**
+<img src="images/car/11-results-top.jpg" alt="Top of the results and the buttons that change the price" width="700">
 
-```text
-┌────────────────────────────────────────────────┐
-│ ‹ Top plans                           Feedback │
-│ Quotes are valid upto 31 Dec 2026…             │
-│ 12 Quotes                ₹10,400 Min. Premiums │
-│ ┌────────────────────────────────────────────┐ │
-│ │ Zextra Switch                       [ ON ] │ │
-│ │ Special Zextra Bundle … included    [edit] │ │
-│ │ Vahan Data / variant                [edit] │ │
-│ │ CRN: 100001                        MH 02 … │ │
-│ │ Car Value | Addons | Additional Cover      │ │
-│ └────────────────────────────────────────────┘ │
-│ Recommended: Insurer A                         │
-│   Premium  ₹10,700 (crossed out)  ₹10,400      │
-│   Reduced by ₹300 with Zextra                  │
-│   [ ] Compare    Share    Policy Details       │
-│                  ( Buy Now )                   │
-│ Other 11 quotes …                              │
-│ Edit  |  Filters (2)  |  Sort by  |  Share     │
-└────────────────────────────────────────────────┘
-```
+| No. | Part | Meaning |
+|---|---|---|
+| 1 | Quotes and Min. Premiums | How many insurers gave a price, and the lowest one |
+| 2 | Zextra switch | On at the start for an individual |
+| 3 | CPA line | The cover now selected; the pencil changes it |
+| 4 | CRN | Reference number of this search |
+| 5 | Car Value (IDV) | "Auto" = the lowest value; opens Set IDV |
+| 6 | Addons | Opens Add-ons |
+| 7 | Additional Cover | Opens Additional Cover |
+
+**One quote card, with Zextra on**
+
+<img src="images/car/12-card-parts.jpg" alt="IFFCO Tokio quote card with Zextra on" width="362">
+
+| No. | Part | How it is made |
+|---|---|---|
+| 1 | Premium | Insurer price ₹9,827 + Zextra ₹300. Before GST |
+| 2 | Crossed-out price | Price with this insurer's own CPA |
+| 3 | Reduced by | 10,157 − 10,127 = ₹30 |
+| 4 | Car Value (IDV) | Value this insurer used |
+| 5 | Zextra Switch Cover | Price of the bundle |
 
 ### 6.1 How the list fills
+
+<img src="images/car/10-quote-loader.jpg" alt="Loader while prices are fetched" width="305">
 
 | Stage | What is shown |
 |---|---|
@@ -319,6 +342,8 @@ Prices are valid until 11:59 PM the next day.
 | Text under the switch | Special Zextra Bundle (CPA + RSA) included | Insurer CPA included | CPA: Don't have Personal Accident cover |
 | Owner Driver PA tick | Off | **On** | Off |
 
+<img src="images/car/13-cover-status.jpg" alt="Switch and CPA line for the three choices" width="924">
+
 **How to change it**
 
 | Action | What opens |
@@ -326,6 +351,8 @@ Prices are valid until 11:59 PM the next day.
 | Turn Zextra **off**, or tap the pencil | "Remove Zextra Bundle?" sheet: choose Insurer CPA or No CPA, then Confirm |
 | Turn Zextra **on** | "Bundle Information" popup: the agent confirms the bundle |
 | Close the sheet or popup | Nothing changes |
+
+<img src="images/car/15-cover-popups.jpg" alt="The Remove Zextra sheet and the Bundle Information popup" width="924">
 
 After Confirm, new prices are fetched on the same screen.
 
@@ -337,7 +364,9 @@ After Confirm, new prices are fetched on the same screen.
 | Addons | "Select" or "3 Selected" | Add-ons | TP |
 | Additional Cover | "Select" or "2 Selected" | Additional Cover | Never |
 
-For TP only Additional Cover is left, because car value and add-ons belong to own damage.
+For TP only Additional Cover is left, because car value and add-ons belong to own damage:
+
+<img src="images/car/22-tp-results.jpg" alt="Results for TP" width="305">
 
 ### 6.4 Other actions
 
@@ -352,9 +381,17 @@ For TP only Additional Cover is left, because car value and add-ons belong to ow
 | Share in the bottom bar | PDF of the ticked quotes. None ticked: "Select atleast 1 Insurer" |
 | Feedback | 4 or 5 stars is saved as Positive, 3 or less as Negative |
 
+**After Edit**, Car Details turns grey and cannot be changed:
+
+<img src="images/car/27-edit-locked.jpg" alt="Form opened with Edit" width="305">
+
 ### 6.5 Buy Now
 
 A sheet shows the plan, IDV, NCB, premium parts and Final Premium. Confirm opens the insurer's page.
+
+<img src="images/car/24-buy-now.jpg" alt="Buy Now summary for Zuno" width="305">
+
+Here 11,095 + 7,897 + GST 3,419 = **₹22,411**. The card showed ₹18,992, because the card is before GST.
 
 | Blocked when | Message |
 |---|---|
@@ -379,11 +416,23 @@ A sheet shows the plan, IDV, NCB, premium parts and Final Premium. Confirm opens
 
 ### 7.2 What each group has
 
+The pictures show one change at a time, starting from No CPA with no filters.
+
 **Set IDV.** Slider and number field, between the lowest and highest value the insurers allow. A
 value outside is moved to the nearest limit. If it is not changed, the server picks the value.
 
+<img src="images/car/16-idv.jpg" alt="Car value filter and its result" width="615">
+
+| Future Generali | Car value | Card price |
+|---|---|---|
+| Before | ₹13,58,180 | ₹9,713 |
+| After | ₹18,00,000 | **₹10,304** |
+
+A higher car value means a higher own damage premium.
+
 **Add-ons.** 17 add-ons and "Select All". Zero Depreciation also asks for the claim limit: 1, 2 or
-Unlimited. It starts at 1 each time it is ticked.
+Unlimited. It starts at 1 each time it is ticked. Pictures and sums are in
+[9.5](#95-à-la-carte-pay-only-for-what-is-ticked) and [9.6](#96-buffet-pay-for-the-whole-plan).
 
 **Additional Cover**
 
@@ -395,9 +444,18 @@ Unlimited. It starts at 1 each time it is ticked.
 | Personal Accident for Occupants | Both | No, ₹50,000, ₹1,00,000, ₹2,00,000 |
 | Electrical and Non-Electrical Accessories | Both | ₹10,000 to ₹50,000 each |
 
+<img src="images/car/19-additional-cover.jpg" alt="Additional Cover filter and its result" width="615">
+
+SBI General: 9,710 + legal liability 350 + passenger cover 350 = **₹10,410**.
+
 **Discounts.** Anti Theft Device, Garage Benefit, Pay As You Drive, automobile association member, and
 Voluntary Excess (₹2,500 to ₹15,000). Pay As You Drive opens two more fields: odometer reading and
 kilometres to insure. Turning it off clears both.
+
+<img src="images/car/20-discount.jpg" alt="Discount filter and its result" width="615">
+
+SBI General: ₹9,710 became **₹9,075**, which is ₹635 less. The card shows a discount of ₹793. The two
+differ because the 20% NCB is taken after this discount: 793 less 20% is about 634.
 
 ### 7.3 Apply, Reset, Back
 
@@ -425,6 +483,15 @@ Apply is off while an accessory amount or a Pay As You Drive value is not valid.
 | Choose No CPA | Unticks Owner Driver PA | Sheet |
 | Choose Insurer CPA in **OD** | Asks for prices once with Insurer CPA, then the choice shows No CPA | Sheet |
 | Switch Individual / Company on the form | Sets that owner's default choice and removes the cover the other owner cannot have | No |
+
+**Example: ticking RSA while Zextra is on**
+
+<img src="images/car/21-rsa-turns-zextra-off.jpg" alt="RSA ticked, then Zextra is off" width="672">
+
+| No. | What happened |
+|---|---|
+| 1 | The agent ticked RoadSide Assistance and tapped Apply |
+| 2 | Zextra turned off by itself, and the choice became No CPA |
 
 RoadSide Assistance and Zextra never stay on together, because Zextra already includes it.
 
@@ -460,67 +527,79 @@ are saved on the server first, then new prices are fetched.
 > **Remember:** the big "Premium" on a card is **before GST**. The price with GST is "Final Premium",
 > in the Buy Now sheet and in policy details.
 
-Every example uses the same invented quote:
-
-```json
-{
-  "Premium_Breakup": {
-    "net_premium": 10000,
-    "service_tax": 1800,
-    "final_premium": 11800,
-    "rsa_cpa_bundle_breakup": { "bundle_net_premium": 400 }
-  }
-}
-```
+The prices below are from the same car, on 30 Dec 2026. The app keeps the decimals and rounds only what
+it shows, so a sum can differ by ₹1.
 
 ### 9.1 No CPA, no add-ons
 
 **Rule:** show the insurer's price as it is.
 
-| | Amount |
+```json
+{
+  "Insurer_Id": 17,
+  "Premium_Breakup": { "net_premium": 9709.74, "service_tax": 1747.75, "final_premium": 11457 }
+}
+```
+
+| SBI General | Amount |
 |---|---|
-| Card price (`net_premium`) | **₹10,000** |
-| GST (`service_tax`) | ₹1,800 |
-| Final Premium | ₹11,800 |
+| Card price (`net_premium`) | **₹9,710** |
+| GST (`service_tax`) | ₹1,748 |
+| Final Premium | ₹11,457 |
 
 ### 9.2 Insurer CPA
 
 **Rule:** the app asks for CPA (`is_pa_od = yes`), and the insurer includes it in the price. The app
-adds nothing. If this insurer's CPA is ₹700, the new answer is:
+adds nothing.
 
-| | Amount |
-|---|---|
-| Card price | 10,000 + 700 = **₹10,700** |
-| GST | ₹1,926 |
-| Final Premium | ₹12,626 |
+<img src="images/car/14-cover-cards.jpg" alt="SBI General with Insurer CPA and with No CPA" width="672">
+
+| No. | SBI General | Insurer CPA | No CPA |
+|---|---|---|---|
+| 1 | Card price | **₹10,035** | **₹9,710** |
+| 2 | CPA, already inside the price | ₹325 | Not included |
 
 ### 9.3 Zextra
 
 **Rule:** card price = insurer price + bundle price. The app does this addition.
 
-| | Amount |
+```json
+{
+  "Insurer_Id": 7,
+  "Premium_Breakup": {
+    "net_premium": 9827,
+    "service_tax": 1768.86,
+    "final_premium": 11596,
+    "rsa_cpa_bundle_breakup": { "bundle_net_premium": 300 }
+  }
+}
+```
+
+| IFFCO Tokio | Amount |
 |---|---|
-| Card price | 10,000 + 400 = **₹10,400** |
-| Final Premium in policy details | ₹11,800 |
-| Bundle, shown separately | ₹400 |
+| Card price | 9,827 + 300 = **₹10,127** |
+| Final Premium in policy details | ₹11,596 |
+| Bundle, shown separately | ₹300 |
 
-The bundle is **not** inside Net, GST or Final Premium in policy details. It has its own section,
-"Bundle · not included in Final Premium".
+The bundle is **not** inside Net, GST or Final Premium in policy details. It has its own section there.
 
-**"Reduced by ₹300 with Zextra"** compares the bundle with the insurer's own CPA price, which comes
+**"Reduced by ₹30 with Zextra"** compares the bundle with the insurer's own CPA price, which comes
 from a separate [rates file](car-api-reference.md#38-motor_pb_ratesjson):
 
 ```text
-Saving      = insurer's CPA 700 − bundle 400 = 300
-Crossed out = card price 10,400 + 300        = 10,700
-Not shown when the bundle is not cheaper, or the insurer's rate is not known.
+Saving      = insurer's CPA 330 − bundle 300 = 30
+Crossed out = card price 10,127 + 30         = 10,157
 ```
+
+It is not shown when the bundle is not cheaper, or when the insurer is not in the rates file. SBI General
+is not in that file, so its card shows only the price.
 
 ### 9.4 The three side by side
 
-| | No CPA | Insurer CPA | Zextra |
+| IFFCO Tokio | No CPA | Insurer CPA | Zextra |
 |---|---|---|---|
-| Card price | ₹10,000 | ₹10,700 | ₹10,400 |
+| Card price | ₹9,827 | ₹10,157 | ₹10,127 |
+| Extra cover | None | CPA ₹330 | CPA + RSA ₹300 |
 | Who adds the cover price | Nobody | Insurer | App |
 | `is_pa_od` | no | yes | no |
 | `is_bundle_cpa_rsa` | no | no | yes |
@@ -529,29 +608,34 @@ Not shown when the bundle is not cheaper, or the insurer's rate is not known.
 
 **Rule:** add each ticked add-on that the insurer prices, then 18% GST on those add-ons.
 
+Ticked: Zero Depreciation, Engine Protection, Consumables.
+
+<img src="images/car/17-addons-alacarte.jpg" alt="Add-ons filter, Zuno card and IFFCO Tokio card" width="982">
+
 ```json
 {
+  "Insurer_Id": 46,
   "Addon_Mode": "ALACARTE",
+  "Premium_Breakup": { "net_premium": 10206, "service_tax": 1837.08 },
   "Addon_List": {
-    "addon_zero_dep_cover": 2000,
-    "addon_consumable_cover": 500,
-    "addon_key_lock_cover": 100
+    "addon_zero_dep_cover": 5699,
+    "addon_engine_protector_cover": 1727,
+    "addon_consumable_cover": 1250,
+    "addon_key_lock_cover": 518
   }
 }
 ```
 
-Ticked: Zero Depreciation, Consumables and Tyre Cover.
-
-| Step | Sum | Result |
+| Zuno | Sum | Result |
 |---|---|---|
-| Add-ons | 2,000 + 500 | 2,500 |
-| Card price | 10,000 + 2,500 | **₹12,500** |
-| GST | 1,800 + 18% of 2,500 | ₹2,250 |
-| Final Premium | 12,500 + 2,250 | **₹14,750** |
+| Add-ons (2) | 5,699 + 1,727 + 1,250 | 8,676 |
+| Card price (1) | 10,206 + 8,676 | **₹18,882** |
+| GST | 1,837 + 18% of 8,676 | ₹3,399 |
+| Final Premium | 18,882 + 3,399 | **₹22,281** |
 
 - Key Cover has a price but is not ticked, so it is not charged.
-- Tyre Cover is ticked but not sold by this insurer, so it shows "N/A" and adds nothing.
-- With Zextra on, the card shows 12,500 + 400 = ₹12,900.
+- **IFFCO Tokio** sells only Zero Depreciation here: 9,827 + 3,030 = **₹12,857**. The other two show "N/A"
+  and add nothing. It looks cheapest, but it covers less.
 
 ### 9.6 Buffet: pay for the whole plan
 
@@ -561,37 +645,44 @@ Ticked: Zero Depreciation, Consumables and Tyre Cover.
 2. if equal, the **cheapest**;
 3. if still equal, the one with **fewer add-ons**.
 
-**Example 1: the same number of matches, so the cheaper plan wins.** Ticked: Zero Depreciation.
+The same three add-ons are ticked:
+
+<img src="images/car/18-addons-buffet.jpg" alt="Future Generali, SBI General, and the extra add-ons popup" width="982">
+
+**SBI General** has these plans, among others:
+
+| Plan | Matches | Price | |
+|---|---|---|---|
+| Gold | 1 of 3 (Zero Depreciation) | ₹4,676 | |
+| **GoldPlus** | **3 of 3** | **₹6,845** | Chosen: most matches |
+| Titanium | 2 of 3 | ₹7,794 | Fewer matches |
+| TitaniumPlus | 3 of 3 | ₹8,743 | Same matches, but costs more |
 
 ```json
 {
+  "Insurer_Id": 17,
   "Addon_Mode": "BUFFET",
-  "Plan_List": [
-    { "Plan_Name": "A", "Plan_Addon_Premium": 3000,
-      "Plan_Addon_Breakup": { "addon_zero_dep_cover": 1500, "addon_consumable_cover": 1500 } },
-    { "Plan_Name": "B", "Plan_Addon_Premium": 3500,
-      "Plan_Addon_Breakup": { "addon_zero_dep_cover": 3500 } }
-  ]
+  "Plan_List": [ {
+    "Plan_Name": "GoldPlus", "Plan_Addon_Premium": 6844.73,
+    "Plan_Addon_Breakup": {
+      "addon_zero_dep_cover": 3796, "addon_engine_protector_cover": 949,
+      "addon_consumable_cover": 1220, "addon_road_assist_cover": 130,
+      "addon_key_lock_cover": 500, "addon_personal_belonging_loss_cover": 250 }
+  } ]
 }
 ```
 
-| Step | Sum | Result |
+| SBI General | Sum | Result |
 |---|---|---|
-| Winner | Both match 1, and A costs less | Plan A |
-| Card price | 10,000 + 3,000 | **₹13,000** |
-| GST | 1,800 + 18% of 3,000 | ₹2,340 |
-| Final Premium | 13,000 + 2,340 | **₹15,340** |
+| Card price (1) | 9,709.74 + 6,844.73 | **₹16,554** |
+| GST | 1,747.75 + 18% of 6,844.73 | ₹2,980 |
+| Final Premium | 16,554 + 2,980 | **₹19,534** |
 
-Consumables was not ticked but is part of plan A. The card shows a **+1** chip: "Extra Add-ons Included".
+The plan also has RoadSide Assistance, Key Cover and Loss of Personal Belonging. They were not ticked,
+so the card shows **+3**. Tapping it opens "Extra Add-ons Included".
 
-**Example 2: more matches beat a lower price.** Ticked: Zero Depreciation, Engine Protection, Tyre Cover.
-
-| Plan | Contains | Matches | Price |
-|---|---|---|---|
-| C | Zero Depreciation, Engine, Consumables | 2 | ₹4,000 |
-| **D** | Zero Depreciation, Engine, Consumables, Tyre | **3** | ₹6,000 |
-
-Plan D wins. Card price ₹16,000, GST ₹2,880, Final Premium ₹18,880, with Consumables as the extra.
+**Future Generali:** plan ZD-CN-E has exactly the three ticked add-ons for ₹4,754, so the card price is
+9,713 + 4,754 = **₹14,467**, with no extras.
 
 The app uses `Plan_Addon_Premium` for the plan price. It never adds up the single add-on prices.
 
@@ -629,6 +720,17 @@ so the order can change after ticking add-ons or switching Zextra.
 
 ### 10.1 Policy details
 
+<img src="images/car/23-policy-details.jpg" alt="Policy details for Future Generali with Zextra on" width="953">
+
+| No. | Part | Future Generali, Zextra on |
+|---|---|---|
+| 1 | Net Insurance Premium | ₹9,714 |
+| 2 | GST | ₹1,748 |
+| 3 | Final Premium | 9,714 + 1,748 = **₹11,462** |
+| 4 | Bundle Details | ₹300, not inside the Final Premium |
+
+The card for this quote shows ₹10,013: 9,713 + 300. The ₹1 difference from box 1 is only rounding.
+
 | Section | Contains |
 |---|---|
 | Section I | Basic third party premium, kit, TPPD discount |
@@ -644,6 +746,10 @@ For TP, Section IV shows "N/A", and IDV and NCB are hidden. For an individual on
 OD, a note says the customer already has a PA cover of 15 lakhs or no valid driving license.
 
 ### 10.2 Compare
+
+<img src="images/car/25-compare.jpg" alt="Compare Zuno and HDFC ERGO" width="305">
+
+HDFC ERGO: 4,523 (A) + 7,897 (B) + 7,174 (C) + 3,527 (D) = **₹23,121**, the price on its blue button.
 
 Up to 3 insurers side by side: Own Damage (A), Third Party (B), Addon Details (C) and GST (D). Add-ons
 are a separate section here, while policy details keeps them inside Section IV. A missing amount shows
@@ -706,7 +812,15 @@ A failed re-quote never shows sample prices. The choices stay, and Retry uses th
 | 6 | With claim = Yes, the NCB percent is still sent | Backend: is it ignored? |
 | 7 | When a car is not found, the message says to enter details manually, but that screen has only Try again and close | App |
 | 8 | Earnings are not in the quote APIs, so the earnings part of the card stays hidden | Backend |
-| 9 | A card listing the insurers that refused, with reasons, is built but no screen shows it | Business |
+| 9 | The search can return an expiry date far in the future (03-Jul-2028 here, exactly 3 years after a new car's first policy). It looks like the end date of the 3-year third party cover. The server then says it is too early, until the agent corrects the date | Backend: which date should come? |
+| 10 | A card listing the insurers that refused, with reasons, is built but no screen shows it | Business |
 
-This document was checked against the code and tests, not against every screen on a phone. The
-screens above are simple sketches; real screenshots can be added later.
+**What was checked how**
+
+| Checked on the phone | Checked only in the code |
+|---|---|
+| Car number search, form, TP / OD / Comprehensive fields | New car, and a used car without a number |
+| Results for Comprehensive and TP | Results for OD |
+| Zextra, Insurer CPA, No CPA | Company as the owner |
+| IDV, add-ons, additional cover, discount, RSA rule | What happens when fetching prices fails |
+| Policy details, Compare, Buy Now summary | The insurer's page after Buy Now |
