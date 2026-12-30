@@ -11,6 +11,7 @@ import com.policyboss.policybosspro.feature.pospDocs.model.PospQualification
 import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStep
 import com.policyboss.policybosspro.feature.pospDocs.model.PospKycStatus
 import com.policyboss.policybosspro.feature.pospDocs.model.PospTraining
+import com.policyboss.policybosspro.feature.pospTraining.model.PospTrainingTime
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -207,9 +208,8 @@ object PospOnboardingMapper {
         return PospTraining(
             isStarted = isCompleted || user.text("Training_Start_Date").isNotEmpty(),
             isCompleted = isCompleted,
-            // "12:30:00" -> 12
-            completedHours = (user.text("Completed_Hours").substringBefore(':').toIntOrNull() ?: 0)
-                .coerceIn(0, PospTraining.TOTAL_HOURS),
+            completedSeconds = (PospTrainingTime.parse(user.text("Completed_Hours")) ?: 0)
+                .coerceAtMost(PospTraining.TOTAL_SECONDS),
             isPanAtIib = user.text("POSP_UploadingDateAtIIB").isNotEmpty(),
             isExamPassed = user.text("Exam_Status") == "Completed",
         )

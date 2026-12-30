@@ -83,7 +83,8 @@ private val previewState = PospTrainingState(
     phase = PospTrainingPhase.DASHBOARD,
     course = PospTrainingCourse(12, 30 * 3600, listOf(previewSection(3, "General Insurance"), previewSection(20, "Life Insurance"))),
     progress = PospTrainingProgress(
-        PospTrainingStatus.STARTED, 17 * 3600 + 25 * 60, mapOf("General Insurance" to 15 * 3600, "Life Insurance" to 2 * 3600 + 25 * 60), null
+        PospTrainingStatus.STARTED, 17 * 3600 + 25 * 60, mapOf("General Insurance" to 15 * 3600, "Life Insurance" to 2 * 3600 + 25 * 60), null,
+        startedOn = java.time.LocalDate.of(2026, 12, 28)
     ),
     openSectionId = 20,
     readerSeconds = 17 * 3600 + 25 * 60 + 9,

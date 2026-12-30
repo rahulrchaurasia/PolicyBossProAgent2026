@@ -7,6 +7,7 @@ import com.policyboss.policybosspro.feature.pospDocs.model.PospDocStatus
 import com.policyboss.policybosspro.feature.pospDocs.model.PospKycStatus
 import com.policyboss.policybosspro.feature.pospDocs.model.PospTraining
 import com.policyboss.policybosspro.feature.pospExam.model.PospExamGate
+import com.policyboss.policybosspro.feature.pospTraining.model.PospTrainingTime
 
 /** Where the user is in POSP onboarding. Later this comes from the server. */
 data class PospStatus(
@@ -61,7 +62,8 @@ data class PospStatus(
             gate == PospExamGate.PASSED -> PospStepState(PospSetupStepStatus.DONE, opensExam = true)
             !real.isStarted -> PospStepState(PospSetupStepStatus.NOT_STARTED)
             !real.isCompleted -> PospStepState(
-                PospSetupStepStatus.IN_PROGRESS, note = "${real.completedHours} of ${PospTraining.TOTAL_HOURS} hrs done"
+                PospSetupStepStatus.IN_PROGRESS,
+                note = "${PospTrainingTime.label(real.completedSeconds)} of ${PospTrainingTime.label(PospTraining.TOTAL_SECONDS)} done"
             )
             gate == PospExamGate.DOCUMENTS_LEFT -> PospStepState(PospSetupStepStatus.IN_PROGRESS, note = "Upload documents to unlock exam")
             gate == PospExamGate.APPROVAL_PENDING -> PospStepState(PospSetupStepStatus.IN_PROGRESS, note = "Exam pending approval")
@@ -69,8 +71,8 @@ data class PospStatus(
                 PospStepState(PospSetupStepStatus.IN_PROGRESS, note = "Exam not passed, try again", opensExam = true)
             else -> PospStepState(PospSetupStepStatus.IN_PROGRESS, note = examNote(gate), opensExam = true)
         }
-        val hours = if (real.isCompleted) PospTraining.TOTAL_HOURS else real.completedHours
-        val gained = PospManualStatus.TRAINING_SHARE * hours / PospTraining.TOTAL_HOURS
+        val seconds = if (real.isCompleted) PospTraining.TOTAL_SECONDS else real.completedSeconds
+        val gained = PospManualStatus.TRAINING_SHARE * seconds / PospTraining.TOTAL_SECONDS
         return copy(training = step, progressPercent = progressPercent?.plus(gained))
     }
 
@@ -114,7 +116,7 @@ enum class PospJourney { PENDING, COMPLETED }
 
 data class PospStepState(
     val status: PospSetupStepStatus = PospSetupStepStatus.NOT_STARTED,
-    /** Chip text instead of the status label, e.g. "12 of 30 hrs done". */
+    /** Chip text instead of the status label, e.g. "12h 5m of 30h done". */
     val note: String? = null,
     /** Training only: the row opens the app's exam (or its result) instead of the training page. */
     val opensExam: Boolean = false,

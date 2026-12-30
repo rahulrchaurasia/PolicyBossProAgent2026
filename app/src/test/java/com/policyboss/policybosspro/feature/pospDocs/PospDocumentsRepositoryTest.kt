@@ -315,9 +315,9 @@ class PospDocumentsRepositoryTest {
     @Test fun `training is read the same from both servers, and started like the website`() = runTest {
         mapOf(
             """"Training_Status":"","Training_Start_Date":null,"Completed_Hours":null""" to PospTraining(),
-            """"Training_Status":"Started","Training_Start_Date":"2026-12-18T16:02:50.000Z","Completed_Hours":"12:30:00"""" to PospTraining(isStarted = true, completedHours = 12),
-            """"Training_Status":"Completed","Training_Start_Date":"2026-12-18T16:02:50.000Z","Completed_Hours":"30:00:00","Exam_Status":"","POSP_UploadingDateAtIIB":null""" to PospTraining(true, true, 30),
-            """"Training_Status":"Completed","Completed_Hours":"30:00:00","Exam_Status":"Completed","POSP_UploadingDateAtIIB":"2026-12-22T00:00:00.000Z"""" to PospTraining(true, true, 30, isPanAtIib = true, isExamPassed = true),
+            """"Training_Status":"Started","Training_Start_Date":"2026-12-18T16:02:50.000Z","Completed_Hours":"12:30:00"""" to PospTraining(isStarted = true, completedSeconds = 12 * 3600 + 30 * 60),
+            """"Training_Status":"Completed","Training_Start_Date":"2026-12-18T16:02:50.000Z","Completed_Hours":"30:00:00","Exam_Status":"","POSP_UploadingDateAtIIB":null""" to PospTraining(true, true, 30 * 3600),
+            """"Training_Status":"Completed","Completed_Hours":"30:00:00","Exam_Status":"Completed","POSP_UploadingDateAtIIB":"2026-12-22T00:00:00.000Z"""" to PospTraining(true, true, 30 * 3600, isPanAtIib = true, isExamPassed = true),
         ).forEach { (fields, training) ->
             assertEquals(PospResult.Success(training), answering("""{"Status":"Success","data":{$fields}}""").getTraining())
             assertEquals(training, answering("""{"POSP_USER":{$fields}}""").getSavedDetails().data()!!.training)

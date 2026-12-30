@@ -19,6 +19,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import org.junit.Assert.assertEquals
+import java.time.LocalDate
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -94,12 +95,14 @@ class PospTrainingRepositoryTest {
         val timer = """{"Status":"Success","data":{"General_Insurance":"02:00:01","Life_Insurance":"00:30:00"}}"""
         val p = (repository { if ("timer" in it) timer else user("Started", "2026-12-18T16:02:50.000Z", "02:30:01") }.getProgress() as PospResult.Success).data
         assertEquals(PospTrainingStatus.STARTED, p.status); assertEquals(9001, p.completedSeconds)
+        assertEquals(LocalDate.of(2026, 12, 18), p.startedOn)
         assertEquals(mapOf("General Insurance" to 7201, "Life Insurance" to 1800), p.sectionSeconds)
         assertEquals(PospTrainingPlace(3, 2, 7), p.last)
         assertEquals(listOf("GET onboarding/get_posp_user_status?Ss_Id=101", "GET onboarding/get_section_timer/?User_Id=101"), sent)
 
         val none = (repository { if ("timer" in it) no else user("Started", "2026-12-18", "00:00:00") }.getProgress() as PospResult.Success).data
         assertTrue("a missing section time is left out, not 0", none.sectionSeconds.isEmpty())
+        assertNull((repository { if ("timer" in it) no else user("Started", "odd", "00:00:00") }.getProgress() as PospResult.Success).data.startedOn)
         assertEquals(PospTrainingStatus.NOT_STARTED, (repository { user("", "", "") }.getProgress() as PospResult.Success).data.status)
         assertTrue(repository { no }.getProgress() is PospResult.Failed)
     }

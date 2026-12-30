@@ -12,6 +12,7 @@ import com.policyboss.policybosspro.feature.pospTraining.model.PospTrainingStatu
 import com.policyboss.policybosspro.feature.pospTraining.model.PospTrainingTime
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import java.time.LocalDate
 
 /** Reads the training API with the field names of the website's training pages. */
 internal object PospTrainingMapper {
@@ -66,6 +67,8 @@ internal object PospTrainingMapper {
             sectionSeconds = sections,
             last = if (place.any { it == null || it <= 0 }) null else PospTrainingPlace(place[0]!!, place[1]!!, place[2]!!),
             isExamPassed = user.text("Exam_Status") == "Completed",
+            // Indian time, although the server marks it "Z": so the date is taken as written
+            startedOn = runCatching { LocalDate.parse(user.text("Training_Start_Date").take(10)) }.getOrNull(),
         )
     }
 

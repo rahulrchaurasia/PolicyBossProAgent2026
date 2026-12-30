@@ -7,13 +7,13 @@ package com.policyboss.policybosspro.feature.pospDocs.model
 data class PospTraining(
     val isStarted: Boolean = false,
     val isCompleted: Boolean = false,
-    /** Whole hours, 0..[TOTAL_HOURS]. */
-    val completedHours: Int = 0,
+    /** Reading time, 0..[TOTAL_SECONDS]. */
+    val completedSeconds: Int = 0,
     /** The exam opens only after the user's PAN is registered with IIB. */
     val isPanAtIib: Boolean = false,
     val isExamPassed: Boolean = false,
 ) {
     companion object {
-        const val TOTAL_HOURS = 30
+        const val TOTAL_SECONDS = 30 * 3600
     }
 }

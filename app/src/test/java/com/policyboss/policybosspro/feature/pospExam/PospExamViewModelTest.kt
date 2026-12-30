@@ -36,7 +36,7 @@ class PospExamViewModelTest {
     private val failed = PospResult.Failed(ErrorMessages.of(ErrorKind.TIMEOUT))
     private val done = PospResult.Success(Unit)
     private val documents = FakePospDocumentsRepository().apply {
-        training = PospResult.Success(PospTraining(true, true, 30, isPanAtIib = true))
+        training = PospResult.Success(PospTraining(true, true, 30 * 3600, isPanAtIib = true))
         kyc = PospResult.Success(PospKycStatus.DONE)
         statuses = PospResult.Success(listOf("PROFILE", "QUALIFICATION", "PAN", "POSP_ACC_DOC").map {
             PospDocumentRecord(it, "Approved", "Yes", "", "https://files.example/$it.jpg")
@@ -213,7 +213,7 @@ class PospExamViewModelTest {
     }
     @Test fun `closed without documents`() { documents.statuses = PospResult.Success(emptyList()); opens(PospExamPhase.NOT_READY, PospExamGate.DOCUMENTS_LEFT) }
     @Test fun `the test user can try the closed exam, and nothing is saved`() {
-        documents.training = PospResult.Success(PospTraining(true, true, 30))
+        documents.training = PospResult.Success(PospTraining(true, true, 30 * 3600))
         runTest(dispatcher) {
             data.saveUserSsId("25674")
             examTest0(this) { vm ->
@@ -241,7 +241,7 @@ class PospExamViewModelTest {
             }
         }
     }
-    @Test fun `closed before the pan is approved`() { documents.training = PospResult.Success(PospTraining(true, true, 30)); opens(PospExamPhase.NOT_READY, PospExamGate.APPROVAL_PENDING) }
+    @Test fun `closed before the pan is approved`() { documents.training = PospResult.Success(PospTraining(true, true, 30 * 3600)); opens(PospExamPhase.NOT_READY, PospExamGate.APPROVAL_PENDING) }
     private fun record(type: String, status: String) = PospDocumentRecord(type, status, "Yes", "", "https://files.example/$type.jpg")
     private fun addRecord(record: PospDocumentRecord) {
         documents.statuses = PospResult.Success((documents.statuses as PospResult.Success).data + record)
@@ -251,7 +251,7 @@ class PospExamViewModelTest {
         mapOf(
             PospKycStatus.NOT_DONE to PospExamGate.KYC_LEFT, PospKycStatus.FAILED to PospExamGate.KYC_FAILED,
             PospKycStatus.REJECTED to PospExamGate.KYC_REJECTED, PospKycStatus.IN_REVIEW to PospExamGate.KYC_IN_REVIEW,
-        ).forEach { (kyc, gate) -> assertEquals(gate, PospExamGate.of(PospTraining(true, true, 30, true), sentSteps, kyc)) }
+        ).forEach { (kyc, gate) -> assertEquals(gate, PospExamGate.of(PospTraining(true, true, 30 * 3600, true), sentSteps, kyc)) }
         documents.kyc = PospResult.Success(PospKycStatus.FAILED)
         opens(PospExamPhase.NOT_READY, PospExamGate.KYC_FAILED)
     }
@@ -273,7 +273,7 @@ class PospExamViewModelTest {
     }
     @Test fun `an unknown kyc result is an error, not an open exam`() { documents.kyc = failed; opens(PospExamPhase.NOT_READY) }
 
-    @Test fun `passed before opens the certificate`() { documents.training = PospResult.Success(PospTraining(true, true, 30, true, isExamPassed = true)); opens(PospExamPhase.CLEARED) }
+    @Test fun `passed before opens the certificate`() { documents.training = PospResult.Success(PospTraining(true, true, 30 * 3600, true, isExamPassed = true)); opens(PospExamPhase.CLEARED) }
     @Test fun `failed before opens try again`() { exam.past = PospResult.Success(false); opens(PospExamPhase.FAILED) }
 
     @Test fun `a pass the server missed is reported once more`() {

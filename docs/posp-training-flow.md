@@ -43,7 +43,8 @@ flowchart TD
 
 | Screen | Shows | Button |
 |---|---|---|
-| Dashboard | Total time, time per section, chapters with page counts | Start training / Resume training / Go to exam / Get certificate |
+| Home card | Total time with minutes, e.g. "21m of 30h done" | Opens the training |
+| Dashboard | Total time, time left, start date, time per section, chapters with page counts | Start training / Resume training / Go to exam / Get certificate |
 | Reader | Section, running clock, chapter, page number, text, pictures, tables | Previous / Next (or Previous chapter / Next chapter) |
 | Loading, failed | Progress circle, or the reason | Try again |
 

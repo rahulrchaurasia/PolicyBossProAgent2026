@@ -59,7 +59,7 @@ class PospTrainingScreenTest {
     @Test
     fun homeCard_showsTheRealTraining() {
         val sent = PospDocStep.entries.map { PospDocListItem(it, PospDocStatus.VERIFIED) }
-        var training by mutableStateOf(PospTraining(isStarted = true, completedHours = 12))
+        var training by mutableStateOf(PospTraining(isStarted = true, completedSeconds = 12 * 3600))
         var steps by mutableStateOf(emptyList<PospDocListItem>())
         var kyc by mutableStateOf<PospKycStatus?>(null)
         compose.setContent {
@@ -70,8 +70,8 @@ class PospTrainingScreenTest {
                 )
             }
         }
-        compose.onNodeWithText("12 of 30 hrs done").assertIsDisplayed()
-        training = PospTraining(isStarted = true, isCompleted = true, completedHours = 30)
+        compose.onNodeWithText("12h of 30h done").assertIsDisplayed()
+        training = PospTraining(isStarted = true, isCompleted = true, completedSeconds = 30 * 3600)
         compose.onNodeWithText("Upload documents to unlock exam").assertIsDisplayed()
         screenshot("home_documents_left")
         steps = sent

@@ -52,8 +52,11 @@ import com.policyboss.policybosspro.ui.theme.AppColors
 import com.policyboss.policybosspro.ui.theme.bodyMediumNormal
 import com.policyboss.policybosspro.ui.theme.labelMediumSemiBold
 import com.policyboss.policybosspro.ui.theme.titleMediumBold
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 private val CardOverlap = 100.dp
+private val StartDate = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 
 /** Total time, the two sections with their chapters, and one button for the next thing to do. */
 @Composable
@@ -138,6 +141,22 @@ private fun TotalCard(state: PospTrainingState) = TrainingCard {
     }
     Spacer(modifier = Modifier.height(12.dp))
     TimeBar(done, total)
+    if (state.status == PospTrainingStatus.STARTED) {
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = "${PospTrainingTime.label((total - done).coerceAtLeast(0))} left",
+            style = MaterialTheme.typography.bodyMediumNormal,
+            color = AppColors.TextPrimary
+        )
+    }
+    state.progress?.startedOn?.let {
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "Started on ${it.format(StartDate)}",
+            style = MaterialTheme.typography.bodyMediumNormal,
+            color = AppColors.TextSecondary
+        )
+    }
 }
 
 @Composable

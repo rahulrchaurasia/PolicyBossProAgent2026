@@ -1,6 +1,7 @@
 package com.policyboss.policybosspro.feature.pospTraining.model
 
 import androidx.compose.runtime.Immutable
+import java.time.LocalDate
 
 /** The course as the server sends it: two sections, their chapters, and every page. */
 @Immutable
@@ -36,6 +37,8 @@ data class PospTrainingProgress(
     /** Where the user stopped reading. */
     val last: PospTrainingPlace?,
     val isExamPassed: Boolean = false,
+    /** Null when the server hasn't told it. */
+    val startedOn: LocalDate? = null,
 )
 
 /** Numbers as the server knows them, not list positions. */

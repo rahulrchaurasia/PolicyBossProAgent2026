@@ -387,13 +387,16 @@ class PospSetupCardTest {
         }
         check(null, sent, PospSetupStepStatus.NOT_STARTED, null, 20)
         check(PospTraining(), sent, PospSetupStepStatus.NOT_STARTED, null, 20)
-        check(PospTraining(true, completedHours = 12), sent, PospSetupStepStatus.IN_PROGRESS, "12 of 30 hrs done", 32)
-        check(PospTraining(true, true, 30), steps(), PospSetupStepStatus.IN_PROGRESS, "Upload documents to unlock exam", 50)
-        check(PospTraining(true, true, 30), sent, PospSetupStepStatus.IN_PROGRESS, "Exam pending approval", 50)
-        check(PospTraining(true, true, 30, isPanAtIib = true), sent, PospSetupStepStatus.IN_PROGRESS, "Start exam", 50)
-        check(PospTraining(true, true, 30, true, isExamPassed = true), sent, PospSetupStepStatus.DONE, null, 50)
+        check(PospTraining(true, completedSeconds = 12 * 3600), sent, PospSetupStepStatus.IN_PROGRESS, "12h of 30h done", 32)
+        check(PospTraining(true, completedSeconds = 21 * 60 + 5), sent, PospSetupStepStatus.IN_PROGRESS, "21m of 30h done", 20)
+        check(PospTraining(true, completedSeconds = 12 * 3600 + 5 * 60), sent, PospSetupStepStatus.IN_PROGRESS, "12h 5m of 30h done", 32)
+        check(PospTraining(true), sent, PospSetupStepStatus.IN_PROGRESS, "0m of 30h done", 20)
+        check(PospTraining(true, true, 30 * 3600), steps(), PospSetupStepStatus.IN_PROGRESS, "Upload documents to unlock exam", 50)
+        check(PospTraining(true, true, 30 * 3600), sent, PospSetupStepStatus.IN_PROGRESS, "Exam pending approval", 50)
+        check(PospTraining(true, true, 30 * 3600, isPanAtIib = true), sent, PospSetupStepStatus.IN_PROGRESS, "Start exam", 50)
+        check(PospTraining(true, true, 30 * 3600, true, isExamPassed = true), sent, PospSetupStepStatus.DONE, null, 50)
         assertEquals(PospStatus.Completed, PospStatus.Completed.withTraining(PospTraining(), sent, null))
-        val ready = PospTraining(true, true, 30, isPanAtIib = true)
+        val ready = PospTraining(true, true, 30 * 3600, isPanAtIib = true)
         val rejected = steps(*Array(7) { if (it == 1) PospDocStatus.REJECTED else PospDocStatus.VERIFIED })
         check(ready, rejected, PospSetupStepStatus.IN_PROGRESS, "Re-upload document to unlock exam", 50)
         listOf(PospKycStatus.NOT_DONE, PospKycStatus.FAILED, PospKycStatus.REJECTED).forEach {
@@ -409,27 +412,27 @@ class PospSetupCardTest {
         fun opens(training: PospTraining, items: List<PospDocListItem> = sent, kyc: PospKycStatus? = PospKycStatus.DONE) =
             PospSetupUi.from(PospStage.JUST_REGISTERED.status.withTraining(training, items, kyc))!!
                 .steps.first { it.type == PospSetupStepType.TRAINING_EXAM }.opensExam
-        assertFalse(opens(PospTraining(true, completedHours = 12)))
-        assertFalse(opens(PospTraining(true, true, 30, isPanAtIib = true), steps()))
-        assertFalse(opens(PospTraining(true, true, 30)))
-        assertTrue(opens(PospTraining(true, true, 30, isPanAtIib = true)))
-        assertTrue(opens(PospTraining(true, true, 30), kyc = PospKycStatus.REJECTED))
-        assertTrue("the exam screen asks again", opens(PospTraining(true, true, 30), kyc = null))
-        assertTrue(opens(PospTraining(true, true, 30, true, isExamPassed = true)))
+        assertFalse(opens(PospTraining(true, completedSeconds = 12 * 3600)))
+        assertFalse(opens(PospTraining(true, true, 30 * 3600, isPanAtIib = true), steps()))
+        assertFalse(opens(PospTraining(true, true, 30 * 3600)))
+        assertTrue(opens(PospTraining(true, true, 30 * 3600, isPanAtIib = true)))
+        assertTrue(opens(PospTraining(true, true, 30 * 3600), kyc = PospKycStatus.REJECTED))
+        assertTrue("the exam screen asks again", opens(PospTraining(true, true, 30 * 3600), kyc = null))
+        assertTrue(opens(PospTraining(true, true, 30 * 3600, true, isExamPassed = true)))
     }
 
     @Test
     fun `home keeps the known training when only the details call fails`() = runTest(testDispatcher) {
         val data = createAppDataManager()
         data.saveUserMobile("9876543210")
-        documents.saved = PospResult.Success(PospSavedDetails("", false, null, null, null, "", false, "", "", "", "", training = PospTraining(true, completedHours = 12)))
+        documents.saved = PospResult.Success(PospSavedDetails("", false, null, null, null, "", false, "", "", "", "", training = PospTraining(true, completedSeconds = 12 * 3600)))
         val viewModel = createViewModel(data)
         fun note() = viewModel.uiState.value.pospSetup!!.steps.first().note
         viewModel.refreshPospStatus(); advanceUntilIdle()
-        assertEquals("12 of 30 hrs done", note())
+        assertEquals("12h of 30h done", note())
         documents.saved = PospResult.Failed(ErrorMessages.of(ErrorKind.TIMEOUT))
         viewModel.refreshPospStatus(); advanceUntilIdle()
-        assertEquals("12 of 30 hrs done", note())
+        assertEquals("12h of 30h done", note())
         data.saveUserMobile("9123456780"); advanceUntilIdle()
         assertNull(note())
     }
@@ -444,7 +447,7 @@ class PospSetupCardTest {
         documents.kyc = PospResult.Success(PospKycStatus.DONE)
         fun training(isPanAtIib: Boolean) {
             documents.saved = PospResult.Success(
-                PospSavedDetails("", false, null, null, null, "", false, "", "", "", "", training = PospTraining(true, true, 30, isPanAtIib = isPanAtIib))
+                PospSavedDetails("", false, null, null, null, "", false, "", "", "", "", training = PospTraining(true, true, 30 * 3600, isPanAtIib = isPanAtIib))
             )
         }
         val viewModel = createViewModel(data)
