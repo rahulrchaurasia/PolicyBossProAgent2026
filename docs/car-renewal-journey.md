@@ -140,24 +140,24 @@ A sheet asks "How would you like to continue?"
 **What it looks like**
 
 ```text
-┌──────────────────────────────────────┐
-│ ✓ Vahan data: MARUTI, SWIFT, PETROL  │  only after a lookup
-│ Customer name      [ Asha Verma    ] │
-│ Car details        [ Maruti Swift… ] │
-│ Registered on      (•) Individual  ( ) Company
-│ Preferred policy   [ TP ][ OD ][ Comprehensive ]
-│ Do You Have Existing … Policy?  Yes / No
-│ ┌ Policy ──────────────────────────┐ │
-│ │ Expiry Date / Previous Insurer   │ │
-│ │ Policy TP Insurer                │ │  OD only
-│ │ Claim?  Yes / No   |  NCB        │ │  OD, Comprehensive
-│ └──────────────────────────────────┘ │
-│ ┌ Car Registration ────────────────┐ │
-│ │ RTO / Registration / Manufacture │ │
-│ │ CNG-LPG kit value                │ │  outside kit only
-│ └──────────────────────────────────┘ │
-│ [x] Consent          ( View Quote )  │
-└──────────────────────────────────────┘
+┌────────────────────────────────────────────────┐
+│ Vahan data: MARUTI, SWIFT, PETROL              │  after a lookup
+│ Customer name     [ Asha Verma ]               │
+│ Car details       [ Maruti Swift … ]           │
+│ Registered on     (•) Individual  ( ) Company  │
+│ Policy  [ TP ]  [ OD ]  [ Comprehensive ]      │
+│ Do You Have Existing … Policy?   Yes / No      │
+│ ┌ Policy ────────────────────────────────────┐ │
+│ │ Expiry Date / Previous Insurer             │ │
+│ │ Policy TP Insurer                          │ │  OD only
+│ │ Claim?  Yes / No   |   NCB                 │ │  OD, Comprehensive
+│ └────────────────────────────────────────────┘ │
+│ ┌ Car Registration ──────────────────────────┐ │
+│ │ RTO / Registration / Manufacture           │ │
+│ │ CNG-LPG kit value                          │ │  outside kit only
+│ └────────────────────────────────────────────┘ │
+│ [x] Consent                    ( View Quote )  │
+└────────────────────────────────────────────────┘
 ```
 
 ### 5.1 Policy type: what shows and hides
@@ -273,25 +273,25 @@ Consent is ticked when the form opens.
 **What it looks like**
 
 ```text
-┌──────────────────────────────────────┐
-│ ‹ Top plans                 Feedback │
-│ Quotes are valid upto 31 Dec 2026…   │
-│ 12 Quotes        ₹10,400 Min. Premiums
-│ ┌──────────────────────────────────┐ │
-│ │ Zextra Switch            [ ON ]  │ │
-│ │ Special Zextra Bundle … included ✎ │
-│ │ Vahan Data / variant ✎           │ │
-│ │ CRN: 100001            MH 02 …   │ │
-│ │ Car Value (IDV) | Addons | Additional Cover
-│ └──────────────────────────────────┘ │
-│ ★ Recommended: Insurer A             │
-│   Premium  ₹10,700  ₹10,400          │
-│   Reduced by ₹300 with Zextra        │
-│   [ ] Compare   Share  Policy Details│
-│              ( Buy Now )             │
-│ Other 11 quotes …                    │
-│ Edit   | Filters (2) | Sort by | Share
-└──────────────────────────────────────┘
+┌────────────────────────────────────────────────┐
+│ ‹ Top plans                           Feedback │
+│ Quotes are valid upto 31 Dec 2026…             │
+│ 12 Quotes                ₹10,400 Min. Premiums │
+│ ┌────────────────────────────────────────────┐ │
+│ │ Zextra Switch                       [ ON ] │ │
+│ │ Special Zextra Bundle … included    [edit] │ │
+│ │ Vahan Data / variant                [edit] │ │
+│ │ CRN: 100001                        MH 02 … │ │
+│ │ Car Value | Addons | Additional Cover      │ │
+│ └────────────────────────────────────────────┘ │
+│ Recommended: Insurer A                         │
+│   Premium  ₹10,700 (crossed out)  ₹10,400      │
+│   Reduced by ₹300 with Zextra                  │
+│   [ ] Compare    Share    Policy Details       │
+│                  ( Buy Now )                   │
+│ Other 11 quotes …                              │
+│ Edit  |  Filters (2)  |  Sort by  |  Share     │
+└────────────────────────────────────────────────┘
 ```
 
 ### 6.1 How the list fills
